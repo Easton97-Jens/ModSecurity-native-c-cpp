@@ -1,0 +1,377 @@
+# Repository concept
+
+**Language:** English | [Deutsch](repository-concept.de.md)
+
+This page defines the target architecture and preserves dated assessment
+observations. Historical run labels and the test-placement inventory below
+are not a live status dashboard or the current default test selection. For
+current setup, removed settings, and active testing, read
+[Migration](migration.md), [Testing and evidence](testing-and-evidence.md),
+and the [body-inspection matrix](body-inspection-review-matrix.md).
+
+## Authority, scope, and claim discipline
+
+This document defines the target concept for four directly integrated C/C++
+connectors: the Apache and NGINX modules, the HAProxy HTX filter compiled into
+the host, and the patched lighttpd module. They share the product contract and
+the independent test Framework. The current [architecture](architecture.md),
+connector guides, and run evidence provide the implementation and status
+boundaries. This concept does not claim production readiness, CRS completeness,
+complete HTTP/2 or HTTP/3 coverage, or uniform strict post-commit behavior.
+
+### Claim labels
+
+Use the following labels in this document and in future decisions. A label
+describes the strength and scope of the cited repository evidence; it never
+widens a claim beyond that evidence.
+
+| Label | Meaning | Prohibited inference |
+| --- | --- | --- |
+| `verified` | Directly established by inspected source/contract material or by an explicitly scoped canonical evidence record with a profile and run ID. | Production readiness or coverage outside the cited scope. |
+| `documented_not_runtime_verified` | Documented by prose, configuration, metadata, or a generated/informational record without matching current runtime proof for the stated behavior. | Treating a capability declaration, build, or configuration load as PASS. |
+| `compatibility_only` | Retained alternate or historical route whose semantics and evidence do not substitute for the selected route. | Relabeling it as selected-route P1--P4 evidence. |
+| `unknown` | The inspected repository material does not establish the fact or the current promotion state. | Guessing host behavior, ownership, or readiness. |
+| `out_of_scope` | Deliberately outside the selected host-family HTTP/1.1 core, one named logical profile, or this documentation change. | Calling it unsupported, implemented, or verified without separate work. |
+
+### Source hierarchy and evidence boundary
+
+| Source class | Authority for this concept | Current status |
+| --- | --- | --- |
+| Product source, checked-in contracts, and focused tests | Implementation ownership, lifecycle invariants, and build/contract behavior. | `verified` for the cited source contract; not runtime proof by itself. |
+| Current architecture and connector guides | Current selected route and documented boundary. | `verified` as documentation structure; runtime claims still require run evidence. |
+| `reports/current/readiness.md` | Current readiness status; no selected-core run is on record for the current sources, so every connector is `NOT EXECUTED`. | `unknown` for every runtime status until a new run records its evidence revision; never a production claim. |
+| `connectors/*/capabilities.json` and generated capability catalogs | Capability and source-boundary declarations. | `documented_not_runtime_verified`; never a runtime promotion on their own. |
+| `reports/testing/generated/` | Generator-managed report snapshots. | `unknown` for current promotion when report freshness says `stale`, `skipped`, or `skipped_stale_input`. |
+| `.codex/context/` and local `AGENTS.md` | Local work assistance and Codex instructions. | `out_of_scope` as a versioned product source; they do not replace this concept. |
+
+## Product vision and explicit non-goals
+
+The product applies a shared libModSecurity transaction contract to four
+server or proxy host APIs. Host-specific hooks, filters, configuration, build,
+installation, and client-visible actions belong to each native adapter.
+libModSecurity supplies the rule engine and transaction operations; the
+repository supplies the Apache, NGINX, HAProxy HTX, and patched lighttpd host
+integrations. Each selected profile remains separately evidenced.
+
+The Framework submodule owns the entire test implementation, including connector-specific tests, fixtures, native programs, test adapters, provisioning, selection, orchestration, evidence tooling and reports. The Parent owns productive code, configuration, build and delivery plus small pinned-Framework entrypoints. Product event producers remain productive code; test capture and normalization belong to Framework. See [the explicit test interface](test-ownership-migration.md).
+
+This repository is not a second general-purpose test platform, a replacement
+for libmodsecurity, a universal host ABI, a place for generated runtime output,
+or a guarantee that every host, protocol, rule set, configuration, or late
+intervention mode is supported in production.
+
+## Monorepo boundary and change routing
+
+The boundary is intentionally simple:
+
+```text
+Parent repository:
+How is the product built and attached to the selected host?
+
+Framework repository:
+How is the product checked for correct, secure, and consistent behavior?
+```
+
+| Boundary | Owner and contents | Does not own | Change destination |
+| --- | --- | --- | --- |
+| Parent repository | Product connector source, `common/`, product build/configuration/dependencies, installation, packaging, deployment and small pinned-Framework Make/CI entrypoints. | Tests, fixtures, test harnesses, inventory, evidence processing or test-report generators. | This repository. |
+| `modules/ModSecurity-test-Framework` | All tests and test infrastructure, including connector-specific cases/adapters, native/Go/compile tests, fixtures, provisioning, selection, execution, validation and reports. | Product implementation, productive host configuration or promotion without observed evidence. | Independent Framework repository and Change Record. |
+| External host and ModSecurity sources | Pinned or selected upstream host/engine inputs, licenses, provenance, and external runtime dependencies. | Parent product source ownership unless imported with explicit attribution. | The relevant external source process and parent provenance records. |
+| External build, cache, runtime, log, and evidence roots | Invocation-local outputs selected by documented variables such as `BUILD_ROOT`, `EVIDENCE_ROOT`, and `VERIFIED_RUN_ROOT`. | Versioned source, secrets, or durable product documentation. | Outside either checkout. |
+| Generated reports and inventories | Generator-owned output under paths such as `reports/testing/generated/`. | Manual corrections or new runtime results. | Their generator/source contract, never a hand edit. |
+| Manually maintained documentation and Change Records | Bilingual product guidance, decisions, current report summaries, and traceability. | Raw payloads, secrets, or a substitute for generated evidence. | This repository with English/German companions. |
+
+Put a connector-neutral product rule in `common/` only when it can compile and
+operate without a host SDK. Put a host API action, host object lifetime,
+host-config parser, build/packaging behavior, or host-specific runtime seam in
+`connectors/<name>/`. Put a reusable case, normalizer, runner, or schema in
+the Framework. All tests of product build, configuration, artifacts, paths, security and adapter behavior belong to Framework; Parent keeps the productive contracts and small pinned entrypoints.
+
+## Component and dependency model
+
+The target is one shared contract with four host-specific native adapters.
+
+| Component | Responsibility | Allowed dependencies | Forbidden coupling |
+| --- | --- | --- | --- |
+| `common/` | Host-neutral C-first contracts, runtime support, lifecycle phases, limits, decision/event shapes, logging/redaction, and mapper contracts. | libmodsecurity-facing neutral code and standard C facilities. | Host SDK objects, host hooks, filter registration, server ABI, host buffer ownership, or host-specific late action. |
+| `connectors/apache/` | Apache module, APR/request-pool handling, hooks/filters, Apache configuration, APXS build, packaging/install inputs, and Apache seam. | `common/`, libmodsecurity, Apache/APR APIs, parent build/configuration. | NGINX/HAProxy/lighttpd API assumptions or a duplicated shared contract. |
+| `connectors/nginx/` | NGINX HTTP module, request/location configuration, filter/access wiring, NGINX pools, build and install inputs. | `common/`, libmodsecurity, NGINX APIs, parent build/configuration. | Apache expression semantics, other host SDKs, or retained host buffers in Common. |
+| <code>connectors/haproxy/</code> | Native HTX overlay/filter, mapping and host build integration. | <code>common/</code>, libmodsecurity and HAProxy HTX APIs. | External agent or service assumptions in the native route. |
+| <code>connectors/lighttpd/</code> | Patched lighttpd module, mapper, host patch and matching build integration. | <code>common/</code>, libmodsecurity and the selected lighttpd APIs. | Treating a module build as runtime evidence. |
+| `ci/` | Product maintenance/build/delivery support and small authenticated Framework entrypoints. | Test orchestration, fixtures, collectors or test validators. | Product code and exact pinned Framework interfaces. |
+| `config/` | Product configuration and analysis inputs. | Test selection/rules/fixtures (Framework), runtime secrets or generated evidence. | Product configuration tools. |
+| Framework `connector_suite/` | Former Parent tests, test infrastructure, inventory and connector-specific adapters. | Product runtime dependencies. | Explicit `TEST_ROOT`, `CONNECTOR_ROOT`, revision, profile and external output roots. |
+| `reports/` | Current manually maintained reports, Change Records, generated report locations, and source-backed inventories. | Source contracts and Framework generators. | Manual modification of generated outputs or storage of raw payloads/secrets. |
+| Framework submodule | Complete test scope and infrastructure, including host-specific test mechanisms. | Parent productive code/build/delivery. | Explicit product inputs and independently validated evidence. |
+
+## Connector contract and finished product
+
+Every `connectors/<name>/` directory is the host-specific product adapter. It
+must adapt shared rules; it must not independently reinvent shared lifecycle,
+limit, decision, logging/redaction, error, or ownership semantics. Source,
+build, configuration, packaging, installation, documentation, and a
+Framework-facing execution seam together define the product for that host.
+
+| Finished-product requirement | Required meaning | Evidence boundary |
+| --- | --- | --- |
+| Reproducible build | A documented target can build the selected connector with its declared inputs. | A build is not host traffic evidence. |
+| Documented dependencies | Host, libmodsecurity, toolchain, and external roots are named without secret or workstation assumptions. | Discovery is not a runtime result. |
+| Documented installation and packaging | The host-specific load/install path is explicit. | Installation text is not an installed-host assertion. |
+| Versioned configuration | Selected host and Common/engine inputs are versioned and referenced. | A configuration file is not a capability result. |
+| Complete host attachment | The selected host integration has its hooks, filter/service/middleware, mapper, and action path. | Source presence is not a lifecycle PASS. |
+| P1--P4 lifecycle in supported scope | The host maps only the documented phase scope and EOS/commit boundaries. | Scope excludes unselected protocol or strict behavior. |
+| Ownership and cleanup | Resource owners, borrowed data, error paths, and one-time finish/destroy rules are documented. | A static rule is not resilience evidence. |
+| Defined intervention and errors | Requested engine action and actual host action/error mapping are distinguishable. | An engine decision does not prove a client-visible action. |
+| English and German documentation | Reader-facing product guidance has complete paired versions. | Structural parity alone does not prove semantic behavior. |
+| Framework integration | The connector supplies an adapter seam and artifacts consumable by the Framework. | A Framework starter or generated report is not host promotion. |
+| Test and evidence path | Build/configuration/smoke/lifecycle/evidence targets and result boundaries are documented. | One layer does not promote another. |
+| No unsupported readiness claim | Known evidence limits and `NOT EXECUTED` work remain visible. | No connector becomes production ready by declaration. |
+
+## Actual data flow and lifecycle
+
+The following is the actual shared shape evidenced by the Common runtime,
+connector guides, and selected-run contract. A host can use a hook, filter,
+service, or middleware, but it may not bypass the ownership and phase rules.
+
+```text
+Client
+  -> selected Host or Proxy
+  -> Connector hook, filter, service, or middleware
+  -> Host mapper
+  -> Common Runtime and/or libmodsecurity
+  -> requested decision and host intervention or forwarding
+  -> logging and cleanup
+  -> invocation-local raw evidence
+  -> Framework normalization
+  -> validation and reports
+```
+
+The Common runtime owns its engine, rules, configuration strings, and internal
+transaction metadata. It borrows a mapped request/response or body chunk only
+for the corresponding call. The host owns its objects, buffers, wire behavior,
+and committed-response semantics.
+
+| Step | Data consumed and committed boundary | One-time rule | Result boundary |
+| --- | --- | --- | --- |
+| P1 | Connection metadata, URI, and request headers before an eligible request action. | Process connection/URI/headers once per transaction; do not reuse a completed request context. | A pre-request decision can be host-actionable only before that host commits the relevant response. |
+| P2 | Bounded request-body chunks; the phase finishes at the selected request EOS. | Chunks may repeat; `finish_request_body` is exactly once and no append follows it. | A selected P2 result does not prove general host streaming or forwarding behavior. |
+| P3 | Response status and headers before or at the host's header-commit boundary. | Process response headers once before P4. | A requested action is only client-visible when the host can still change the response. |
+| P4 | Bounded response-body chunks after P3; the phase finishes at selected response EOS. Apache appends each data bucket once and immediately passes the normalized pre-EOS prefix to the next filter; only the terminal EOS fragment waits for P4 finish. | Chunks may repeat; <code>finish_response_body</code> or unobserved completion is exactly once and no append follows it. Apache forwards or discards the terminal EOS fragment exactly once after that finish. | Post-commit action is host-specific; Safe records a conservative actual result rather than rewriting a committed response. Apache treats a successful next-filter pass as commitment, so an EOS-only result after a prefix follows the shared late-action rule. |
+| Logging and cleanup | Final transaction state, bounded metadata, actual host action, and artifact provenance. | `finish` freezes the Common flow; destroy is idempotent at the ownership boundary. | Logs/events are payload-safe scoped artifacts, not a general runtime guarantee. |
+
+| Host distinction | Selected documented behavior | Status |
+| --- | --- | --- |
+| Apache | Request/output filters borrow APR buckets; P2 finishes at EOS; P4 appends each data bucket once, preserves pre-EOS metadata, and passes that prefix to the next filter. The terminal EOS fragment alone performs the one P4 finish. <code>r-&gt;sent_bodyct</code>/<code>eos_sent</code> are not commit proof for this filter. | <code>implemented</code> source contract and focused wiring test; current native-host evidence is pending. |
+| NGINX | The host first supplies the request body; the connector iterates it, so P2 is not end-to-end request streaming. Response chains use filter/EOS handling. | `verified` source contract; do not claim request streaming. |
+| HAProxy | Native HTX forwards current blocks and finalizes at HTTP end. | Source contract; runtime behavior remains run-specific. |
+| lighttpd | The patched native module receives borrowed entity-body ranges and one EOS from the matched host. | Source contract; hosted P1–P4 behavior requires selected run evidence. |
+
+No selected-core run is on record for the current sources. The run of
+2026-07-12 was removed from `reports/current/` as stale; the
+[reports index](../reports/README.md#historical-artifacts) names the revision
+that still contains it. A new run must pass
+`make check-four-native-core-completion` and record its evidence revision
+before any runtime label is promoted. The selected core stays limited to the
+listed HTTP/1.1 paths and cases. It does not assert per-chunk P4 decisions,
+HTTP/2/HTTP/3, CRS, a complete catalog, strict post-commit enforcement, or
+production readiness.
+
+## Ownership and cleanup invariants
+
+Ownership is a product contract. A connector must release every resource on
+success, terminal intervention, parser failure, host cancellation, and startup
+failure without retaining a host pointer past its valid callback.
+
+| Resource | Owner | Borrower or consumer | Required cleanup invariant |
+| --- | --- | --- | --- |
+| Host request/response object | Selected host | Connector mapper and Common call boundary | Never retain the host object in `common/`; release it by the host's lifecycle. |
+| Apache APR pools, request context, and brigades | Apache/request pool | Apache adapter during hook/filter execution | Allocate request-lifetime state in the request pool; normalize at first EOS, pass pre-EOS data/metadata to the next filter immediately, and release or discard only the terminal EOS fragment after the one P4 finish. Release the transaction at request cleanup. |
+| NGINX request pool, location configuration, and chains | NGINX | NGINX adapter and Common call boundary | Store request context/redirect copy in `r->pool`; do not retain chain-buffer pointers after the filter call; clean transaction with request pool cleanup. |
+| HAProxy HTX blocks and filter context | HAProxy owns HTX; filter owns its own context/snapshots | HTX adapter and Common call boundary | Borrow only current HTX data; free transaction and bounded snapshots on detach, reset, reply, and error. |
+| ModSecurity/Common transaction | Common runtime transaction object and native engine transaction | Connector invokes phase APIs | Finish only after required EOS state, then destroy exactly once; cleanup native transaction even on an error path. |
+| Engine/runtime, rules, and runtime configuration strings | `common/` runtime | Connector setup/shutdown | Create once for the configured owner scope; close event file, engine, rules, and copied configuration during runtime destroy. |
+| Intervention and redirect URL | Host adapter owns host materialization; Common decision only carries bounded data | Host action mapper | Copy redirect/location into the host-owned request lifetime before use; do not retain caller-owned URL pointers. |
+| Request/response body buffers | Host | Common append call | Pass bounded views/copies only for the call and track counters/truncation. A connector must not retain a cross-callback full response buffer. Apache holds only its terminal EOS fragment during that filter invocation, not a full response across callbacks. |
+| Raw evidence and logs | Invocation-selected external evidence/log root | Parent producer and Framework consumer | Keep payload-free, scoped by connector/profile/run ID, redact secrets, and do not commit runtime outputs. |
+
+The Common API rejects body append after finalization, response body work before
+response headers, duplicate host-action recording, and transaction finish with
+an unfinished selected streaming/EOS phase. Those are `verified` source
+invariants. A connector must preserve them even where its host callback model
+differs.
+
+## Connector profile crosswalk
+
+The direct route, any separate composite profile, and their evidence are
+separate columns on purpose. Do not infer selected-route support from an
+alternate profile or stale capability manifest.
+
+| Connector | Direct product path | Separate composite or compatibility path | Host integration and engine boundary | Supported phase scope and boundary | Runtime/evidence status | Known boundary | Build, check, smoke, and lifecycle targets |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Apache | `native-httpd-module` | No separate named alternate route is selected; the deprecated legacy MIME directive is not a gate-bypass route. | Native httpd module with Common/libmodsecurity mapping. | P1--P4; P4 forwards each bounded pre-EOS prefix and finishes once at EOS. | Source/wiring evidence is current; native-host runtime evidence is pending. | An EOS-only P4 action after a forwarded prefix is late: Safe records log-only and Strict uses the recorded abort path, neither is promoted to client-visible runtime evidence. H1/H2 runner existence is not evidence. | `build-apache`, `check-config-apache`, `start-smoke-apache`, `runtime-smoke-apache`, `full-lifecycle-apache`, `evidence-check-apache` |
+| NGINX | `native-nginx-http-module` | No separate named alternate route is selected; Apache syntax is not compatible. | Native NGINX HTTP module with Common/libmodsecurity mapping. | P1--P4; host-prepared P2 body and filter/EOS P4. | Current report says `PASS`; it is `documented_not_runtime_verified` here, as are capability declarations. | Request body is not end-to-end streamed by the selected adapter; strict/protocol claims remain separate. | `build-nginx`, `check-config-nginx`, `start-smoke-nginx`, `runtime-smoke-nginx`, `full-lifecycle-nginx`, `evidence-check-nginx` |
+| HAProxy | <code>native-htx-filter</code> / <code>haproxy-htx</code> | None | Native HTX filter and Common/libmodsecurity mapping. | P1–P4 on HTX/EOS, subject to run evidence. | Current selected-host run status comes from the readiness report. | Late action remains host- and evidence-specific. | <code>build-haproxy</code>, <code>full-lifecycle-haproxy-htx</code> |
+| lighttpd | <code>lighttpd-patched</code> / <code>patched-native-lighttpd</code> | None | Patched module maps borrowed entity ranges to Common/libmodsecurity. | P1–P4 in the selected HTTP/1 identity-range scope, subject to run evidence. | Current selected-host run status comes from the readiness report. | Compression, HTTP/2, and strict client abort require separate evidence. | <code>build-lighttpd</code>, <code>full-lifecycle-lighttpd-patched</code> |
+
+The root Makefile retains native lifecycle targets for the four selected
+hosts. Use the explicit native profile identity in evidence and documentation.
+
+## Configuration contract and security-relevant defaults
+
+Configuration has separate host/connector, Common Runtime, and ModSecurity
+Engine layers. A value at one layer does not implicitly configure another.
+
+| Configuration location or input | Owner | Purpose | Status and boundary |
+| --- | --- | --- | --- |
+| `connectors/<name>/`, `examples/<name>/`, and versioned profile files | Parent connector | Host syntax, host-specific service/middleware/filter configuration, installation/build inputs, and selected profiles. | `verified` as versioned configuration; a load does not prove traffic. |
+| `common/runtime/msconnector_runtime*.c` and `examples/common/` | Parent `common/` | Neutral `key=value` runtime configuration, limits, event path, and engine rule source. | `verified` parser/source contract; a key is not a host directive. |
+| Framework `connector_suite/common/rules/` and product rule/configuration inputs | Framework test fixtures / Parent productive configuration | Targeted fixture rules are Framework-owned; productive rules are explicit product inputs. | `documented_not_runtime_verified` until used by matching scoped evidence. |
+| `modules/ModSecurity-test-Framework/tests/` and Framework variables | Framework | Reusable cases, rules, schemas, catalog selection, runner defaults, and normalization. | Framework-owned test inputs; parent records the host-specific effective configuration. |
+| `BUILD_ROOT`, `EVIDENCE_ROOT`, `VERIFIED_RUN_ROOT`, ports, binary paths, and UDS paths | Invocation/CI operator | External build/cache/runtime/log/evidence location and host launch values. | Local/runtime values; never versioned secrets or capability proof. |
+| Secrets, credentials, cookies, tokens, and private keys | External secret mechanism | Runtime authentication or private deployment input when required. | `out_of_scope` for versioned examples, reports, and this concept. |
+
+| Control | Source-backed default or selected value | Security effect and classification |
+| --- | --- | --- |
+| `enabled` | Common Runtime default `off`. | It is fail-open with respect to Common enforcement until explicitly enabled; it is not a repository-wide host failure policy. |
+| Header limits and `max_event_json_bytes` | Common Runtime defaults bound header/event metadata. | Body working buffers are incremental and do not select a total inspection limit. |
+| `SecResponseBodyLimit` / `SecResponseBodyLimitAction` | Engine rule configuration only; no connector option or default. | libModSecurity alone decides response inspection limit, Reject, and ProcessPartial. |
+| `SecRequestBodyLimit` / `SecRequestBodyLimitAction` / `SecRequestBodyNoFilesLimit` | Engine rule configuration only; no connector option or default. | Native libModSecurity selects request inspection and preserves actual DetectionOnly semantics; bounded authorization host profiles remain separately documented limitations. |
+| `default_block_status` and `default_error_status` | Common Runtime defaults `403` and `500`. | For a disruptive native intervention without a redirect URL, an allowed engine block status is preserved; every other status maps to an allowed `default_block_status`, otherwise `403`. A nonempty redirect URL preserves a 3xx status or maps another status to `302`. This canonicalization does not replace the separate Common `invalid_engine_response` policy and does not prove a uniform fail-closed response. |
+| `response_body_mode` and `phase4_mode` | Common Runtime defaults `none` and `off`. | No P4 input is processed by default. `off` preserves native intervention/error handling; explicitly selected `safe` or `strict` governs the supported late action, not body-size limits. Native engine Reject results and genuine errors remain failures. |
+| `rules_remote_key` / `rules_remote_url` and external downloads | Policy A: registered configuration inputs are technically disabled. | Any nonempty remote-rule configuration is rejected before a loader, download, origin fallback, or secret forwarding path; a future policy would require separate review and evidence. |
+
+The shared source defaults are defined in
+`common/include/msconnector/options.h`. An explicitly selected Safe or Strict
+example is not a change to the source default.
+
+The documented selected core reports Safe P4 as requested `deny`, actual
+`log_only`, visible HTTP 200, and no connection abort after a committed
+response. This is a bounded late-intervention observation, not a global
+availability or security default, and it must not be used to characterize an
+unrun Apache native-host P4 result.
+
+## Test, evidence, and report model
+
+| Layer | What it can establish | What it cannot establish |
+| --- | --- | --- |
+| Syntax check | The checked file parses under the named tool. | Product behavior, host traffic, or security. |
+| Contract test | The explicit source, schema, path, privacy, or wiring contract. | A real host execution. |
+| Unit test | A focused function or component behavior with test-controlled inputs. | A host lifecycle or production result. |
+| Build | The selected source/build stage completes. | Configuration loading or traffic behavior. |
+| Configuration check | Selected configuration parses or loads. | Request/response behavior or rule coverage. |
+| Smoke test | The narrow host/service exercise named by its target. | Full lifecycle, catalog completeness, or promotion. |
+| Runtime test | Its explicitly recorded host observation. | Other profiles, protocols, or unrecorded capabilities. |
+| Full-lifecycle test | The selected profile and required artifact production. | Production readiness, complete matrix, CRS, or all protocols. |
+| Canonical evidence | A run-scoped result bound to connector, selected profile, rules, configuration, run ID, and required artifacts. | A new run or a wider product claim. |
+| Generated report | A generator's representation of its declared inputs. | Current truth when its inputs are stale or absent. |
+| Production release decision | A separately reviewed operational decision. | Automatic consequence of any preceding layer. |
+
+All former Parent test classes now belong to Framework, including repository
+governance, product contracts, connector-specific seams and provisioning tests.
+The earlier placement assessment and recommendations to retain tests in Parent
+are superseded by [the test interface](test-ownership-migration.md).
+Historical tests and reports retain their original evidence scope; relocating
+them creates no new runtime evidence.
+
+Current generated reports must be interpreted with freshness. The generated
+`report-freshness.generated.md` identifies the older run
+`2026-06-16T19-12-00Z-614c8049` and marks many reports `stale`, `skipped`, or
+`skipped_stale_input`. Therefore those snapshots are `unknown` for current
+promotion. They neither override nor independently verify the bounded current
+core report; refresh them only through their generators after valid inputs are
+available.
+
+## Security model
+
+| Boundary | Required rule |
+| --- | --- |
+| Untrusted HTTP data | Treat request/response method, URI, headers, body ranges, status, and protocol metadata as untrusted; validate bounded neutral mappings before Common/runtime use. |
+| Limits and buffering | Enforce documented header/body/event limits and preserve no connector-owned complete response buffer across callbacks. A terminal EOS fragment may be held only for its one bounded finalization call. |
+| Paths and symlinks | Use safe external roots; validate artifact/config paths and do not let generated/runtime output escape the selected root. |
+| Downloads and provenance | Use explicit workflows, declared source/pins/checksums where provided, and no silent system-binary or network fallback. |
+| Intervention ownership | Separate requested engine decision from confirmed host action; copy redirect data into the host owner; do not fabricate a client-visible result after commit. |
+| TLS redirects and headers | Apply host validation before setting redirect/location output; do not log redirect tokens or untrusted header values without sanitization. |
+| Logging and redaction | Keep events/results payload-free and bounded; omit bodies, cookies, authorization, credentials, private keys, and secret configuration. |
+| CI and workflows | Pin actions and validate repository paths/contracts; CI success is not a host runtime security claim. |
+| Failure policy | Document a host-specific fail-open/fail-closed decision; do not infer one from Common defaults or Safe P4 behavior. |
+
+No confirmed security finding is promoted by this concept. Unconfirmed scanner
+candidates or historical notes remain unconfirmed until a source-to-sink
+analysis and the applicable evidence record validate them.
+
+## Extension rules for a feature or new connector
+
+Use this order for a new connector or a material cross-connector feature:
+
+1. Describe the host integration model and set the architecture boundary.
+2. Declare the selected lifecycle phases, commit boundary, and explicit exclusions.
+3. Reuse `common/` contracts for neutral lifecycle, limits, decisions, logging, and errors.
+4. Implement host-specific mappers, hooks/filters/services/middleware, and actions in `connectors/<name>/`.
+5. Document ownership, borrowed data, intervention/redirect lifetime, and cleanup on success and error paths.
+6. Provide reproducible build, packaging/installation, and versioned configuration.
+7. Add product-contract tests and host-specific test adapters in Framework; keep productive host behavior in Parent.
+8. Create or adapt the Framework adapter; reuse Framework cases, schemas, runners, and normalizers.
+9. Analyze trust boundaries, limits, redaction, downloads, transport permissions, and failure policy.
+10. Add complete English and German product, connector, configuration, lifecycle, and limitation documentation.
+11. Run the required source/contract/configuration checks and produce scoped runtime evidence when making a runtime claim.
+12. Generate reports through their generator and distinguish fresh canonical artifacts from stale snapshots.
+13. Update the Change Record and any affected ADR, then reconcile both with the final diff and actual checks.
+
+## Historical assessment of target-concept deviations
+
+The following rows record an earlier six-host assessment. They are historical
+observations and do not define the current four-native inventory.
+
+| Area | Desired state | Current observed state | Deviation | Recommended follow-up | Priority | Repository |
+| --- | --- | --- | --- | --- | --- | --- |
+| Binding target concept | One explicit product-monorepo target source. | Current architecture is current-state focused; no target concept existed. | Addressed by this document, pending review/acceptance. | Keep this concept current and link future ADRs. | High | Parent |
+| ADR process | Small versioned ADR process for durable cross-connector choices. | No ADR directory/process was found. | Addressed by `docs/decisions/README.md`; no retrospective ADRs are created. | Accept `ADR-001` through `ADR-005` only when each decision is ready. | Medium | Parent |
+| Capability integration modes | Selected profile and capability metadata agree. | HAProxy, Envoy, Traefik, and lighttpd manifests name legacy/alternate modes while current route docs name selected native routes. | `documented_not_runtime_verified` metadata divergence. | Align metadata/manifests and generators in a separate reviewed change. | High | Parent |
+| Runtime report provenance | A current profile-matching canonical artifact set backs any runtime label. | Current reports record no selected-core run; the stale 2026-07-12 results were removed. | Runtime status is `unknown`. | Run the selected core and record its evidence revision before promoting any runtime status. | High | Parent + Framework |
+| Generated report freshness | Current reports derive from fresh inputs for the checked revisions. | Many generated reports cite the older `2026-06-16T19-12-00Z-614c8049` input and are `stale` or skipped. | They are `unknown` for current promotion. | Reproduce/refresh through the generator with valid inputs; do not hand edit. | High | Parent + Framework |
+| Common design note | Current design notes describe selected product routes. | `common/docs/design.md` and `common/docs/design.de.md` now state the current Common boundary and distinguish compatibility material from selected routes. | Addressed by `CR-20260714-common-design-note` and the Common design-note contract in `check-bilingual-docs`. | Keep the note synchronized with the binding concept, architecture, and connector guides when selected routes change. | Medium | Parent |
+| Test boundary | All tests and test infrastructure belong to Framework; Parent retains product and pinned entrypoints. | Implemented in the migration worktree; final integration and host validation remain required. | See `docs/test-ownership-migration.md`. | Complete revision-bound validation and independent PR delivery. | High | Parent + Framework |
+| Generator/output ownership | Framework owns test-report generators; outputs are declared external run artifacts or generator-managed versioned snapshots. | Existing historical Parent reports remain historical. | Runtime freshness is unverified until inputs are revalidated. | Regenerate through the declared Framework generator; never hand edit generated evidence. | Medium | Parent + Framework |
+| Connector self-sufficiency | Every connector and `common/` can form a documented buildable/installable product. | Root targets and connector material exist, but packaging/install completeness is not established uniformly by a single current evidence record. | `documented_not_runtime_verified`. | Audit each connector's build/packaging/install contract and record bounded results. | Medium | Parent |
+| Uniform observable contracts | Shared phase, limit, intervention, logging, cleanup, configuration, and evidence meaning across hosts. | Host implementations necessarily differ; selected core is bounded and strict/protocol coverage is incomplete. | Differences are allowed only when explicit; broader equivalence is `out_of_scope`. | Add targeted evidence/ADR work for strict behavior and protocol scopes. | Medium | Parent + Framework |
+
+## Definitions and known limits
+
+| Term | Binding definition |
+| --- | --- |
+| supported | A feature is supported only for the named connector, selected profile, documented scope, and required evidence level; it is never implied by source presence alone. |
+| selected profile | The explicit profile/target identity used by the root lifecycle contract for a connector, such as `native-htx-filter`. |
+| compatibility path | A separately retained alternate, legacy, example, or migration route that cannot substitute for a selected profile. |
+| experimental | An explicitly labeled non-stable scope requiring its own evidence and limitations; this document does not silently label any selected core route experimental. |
+| runtime verified | A run-scoped claim backed by the required canonical host artifacts, selected profile, effective configuration, rule input, and result/event validation. |
+| not executed | A deliberate non-run status; it is not PASS, FAIL, or unsupported. |
+| blocked | A declared prerequisite is absent, unsafe, or intentionally unavailable; it is not a negative capability result. |
+| unknown | The repository evidence does not establish the current fact, behavior, freshness, or promotion state. |
+| production ready | A separate release/operations decision with its own evidence and risk acceptance; no selected core PASS automatically means this. |
+| generated evidence | Output produced by a declared generator from identified inputs; it remains valid only within its freshness/provenance contract and is never hand edited. |
+| manually maintained documentation | Versioned reader-facing prose or Change Record maintained by people/agents, bilingual when required, and not a replacement for raw or generated runtime artifacts. |
+
+Known limits are restricted to repository evidence: the selected evidence is an
+HTTP/1.1 compact core; extended catalogs are `NOT EXECUTED`; generated report
+freshness is uneven; strict post-commit enforcement, CRS, complete HTTP/2/3,
+compression/unselected buffers, complete matrix coverage, long-running
+resilience, and production readiness are `out_of_scope` unless separate
+evidence says otherwise. Capability/compatibility declarations must not be
+used to bypass those limits.
+
+## Decision process and related references
+
+Use the bilingual [ADR guidance](decisions/README.md) for durable decisions;
+the recommended first decisions are the parent/Framework boundary,
+host-neutral `common/`, shared P1--P4 semantics, connector self-sufficiency,
+and parent-versus-Framework tests. Do not backfill a large historical ADR set
+without a focused decision task.
+
+Read this document before a material architecture, lifecycle, connector, test
+boundary, or security change. Then read the current
+[architecture](architecture.md), [configuration](configuration.md),
+[testing and evidence](testing-and-evidence.md),
+[operations and security](operations-and-security.md), applicable connector
+guide, current report, and related Change Record. The local Codex context is
+only working support; this versioned concept is the product's target-state
+source.

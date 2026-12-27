@@ -1,0 +1,301 @@
+{
+  "schema_version": 1,
+  "connector": "nginx",
+  "host_name": "nginx",
+  "integration_mode": "native-nginx-http-module",
+  "transaction_contract_profile": "nginx",
+  "metadata_source": "connectors/nginx/metadata.c",
+  "source_contract": [
+    "connectors/nginx/metadata.c",
+    "connectors/nginx/src/ngx_http_modsecurity_access.c",
+    "connectors/nginx/src/ngx_http_modsecurity_header_filter.c",
+    "connectors/nginx/src/ngx_http_modsecurity_body_filter.c",
+    "connectors/nginx/src/ngx_http_modsecurity_module.c",
+    "connectors/nginx/harness/run_nginx_smoke.sh"
+  ],
+  "host_model_constraints": [
+    "NGINX passes a response through the body filter in buffer chains. The connector holds up to 64 KiB until Phase 4 is decided and forwards a larger response while it is inspected.",
+    "HTTP/3 needs a build with --with-http_v3_module and a TLS library with QUIC support.",
+    "Results of local live tests are not canonical run evidence."
+  ],
+  "capabilities": {
+    "connection_metadata": {
+      "state": "implemented_not_asserted",
+      "reason": "The native request path maps NGINX connection endpoints into the ModSecurity transaction; canonical evidence is pending."
+    },
+    "request_headers": {
+      "state": "implemented_not_asserted",
+      "reason": "The access handler maps NGINX request headers and invokes request-header processing; canonical evidence is pending."
+    },
+    "request_body_buffered": {
+      "state": "implemented_not_asserted",
+      "reason": "The request-body callback appends buffered NGINX body buffers and completes Phase 2; canonical body evidence is pending."
+    },
+    "request_body_streaming": {
+      "state": "not_implemented",
+      "reason": "Body buffers are accumulated for a completed request-body phase rather than exposed as streaming ModSecurity phase execution."
+    },
+    "response_headers": {
+      "state": "implemented_not_asserted",
+      "reason": "The NGINX header filter invokes response-header processing; canonical Phase-3 evidence is pending."
+    },
+    "response_body_buffered": {
+      "state": "implemented_not_asserted",
+      "reason": "The bounded body filter invokes response-body processing and applies the configured Phase-4 policy; canonical evidence is pending."
+    },
+    "response_body_streaming": {
+      "state": "implemented_not_asserted",
+      "reason": "The body filter appends each buffer once; file-only buffers are read through one 32 KiB scratch range. A response is held up to 64 KiB; a larger one is forwarded while it is inspected. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "phase1": {
+      "state": "implemented_not_asserted",
+      "reason": "Phase 1 decides the request line and headers before the request reaches the backend. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "phase2": {
+      "state": "implemented_not_asserted",
+      "reason": "Phase 2 decides the request body, with a Content-Length and chunked. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "phase3": {
+      "state": "implemented_not_asserted",
+      "reason": "Phase 3 decides the status and headers of the response before they are sent. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "phase4": {
+      "state": "implemented_not_asserted",
+      "reason": "The response body filter invokes bounded ModSecurity Phase 4; canonical behavioral evidence is pending."
+    },
+    "phase4_rule_evaluation": {
+      "state": "implemented_not_asserted",
+      "reason": "A Phase-4 rule on the response body is evaluated once at the end of the response. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "phase4_pre_commit_deny": {
+      "state": "implemented_not_asserted",
+      "reason": "A response of up to 64 KiB is held until Phase 4 is decided, so the status or redirect of the rule replaces it before commitment. Streaming media types are exempt. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "late_intervention": {
+      "state": "implemented_not_asserted",
+      "reason": "After a part of the response was forwarded, safe logs the match, and strict and off cut off the response. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "late_intervention_log_only": {
+      "state": "implemented_not_asserted",
+      "reason": "In safe mode a match after commitment is logged and the complete response is delivered. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "late_intervention_abort": {
+      "state": "implemented_not_asserted",
+      "reason": "In strict and off mode a match after commitment cuts off the response: HTTP/1 closes the connection, HTTP/2 and HTTP/3 reset the stream. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "late_intervention_status_metadata": {
+      "state": "implemented_not_asserted",
+      "reason": "The Phase-4 path can emit intervention metadata, but no canonical event yet proves separate requested WAF status, original host status, visible client status, requested action, and actual action."
+    },
+    "deny": {
+      "state": "implemented_not_asserted",
+      "reason": "A deny rule answers with its status in all four phases before commitment. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "redirect": {
+      "state": "implemented_not_asserted",
+      "reason": "A redirect rule answers with its status and the Location header in all four phases before commitment. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "drop": {
+      "state": "not_implemented",
+      "reason": "The NGINX intervention mapper does not preserve a distinct ModSecurity drop action."
+    },
+    "abort_connection": {
+      "state": "implemented_not_asserted",
+      "reason": "A match after commitment in strict or off mode cuts off the response: HTTP/1 closes the connection, HTTP/2 and HTTP/3 reset the stream. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "log_only": {
+      "state": "implemented_not_asserted",
+      "reason": "A rule that does not block leaves the request and the response unchanged. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "transaction_id": {
+      "state": "implemented_not_asserted",
+      "reason": "NGINX complex-value transaction IDs are used when creating transactions; canonical event correlation evidence is pending."
+    },
+    "event_jsonl": {
+      "state": "implemented_not_asserted",
+      "reason": "Decisions are written to a bounded JSONL file with metadata only, without body contents. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "config_inline_rules": {
+      "state": "implemented_not_asserted",
+      "reason": "The modsecurity_rules directive loads inline rules through libmodsecurity; canonical config evidence is pending."
+    },
+    "config_rules_file": {
+      "state": "implemented_not_asserted",
+      "reason": "The connector loads its rules from a local file. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "config_remote_rules": {
+      "state": "not_implemented",
+      "reason": "Remote rule loading is disabled by the common security policy; only inline and local file rules are supported."
+    },
+    "transport_metadata": {
+      "state": "implemented_not_asserted",
+      "reason": "The native filters retain response status and commitment state, but no canonical transport run has recorded it."
+    },
+    "request_body_incremental_ingest": {
+      "state": "implemented_not_asserted",
+      "reason": "Fresh main-request reads deliver decoded native buffers to libModSecurity before NGINX retains the complete body."
+    },
+    "response_body_incremental_ingest": {
+      "state": "implemented_not_asserted",
+      "reason": "Each block of the response body goes to the engine once, before it is forwarded. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "phase4_end_of_stream_evaluation": {
+      "state": "implemented_not_asserted",
+      "reason": "Phase 4 finishes exactly once at the end of the response, before a held response is released. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "content_type_scope": {
+      "state": "implemented_not_asserted",
+      "reason": "ModSecurity selects response MIME inspection through SecResponseBodyMimeType and SecResponseBodyAccess; there is no connector-owned MIME allowlist. NGINX offers response bytes through the bounded P4 path in off, safe, and strict modes. Real-host coverage of engine MIME selection is pending."
+    },
+    "header_limits": {
+      "state": "implemented_not_asserted",
+      "reason": "Native HTTP/1 parsing and connector header limits have dedicated count and byte boundary runners."
+    },
+    "request_body_limits": {
+      "state": "implemented_not_asserted",
+      "reason": "Native P2 passes decoded bytes to libModSecurity. Dedicated cases cover at-limit, reject and partial retention."
+    },
+    "response_body_limits": {
+      "state": "implemented_not_asserted",
+      "reason": "libModSecurity exclusively owns response inspection limits and Reject/ProcessPartial through SecResponseBodyLimit and SecResponseBodyLimitAction; the connector forwards full chunks with checked counters. Fresh native-host limit evidence remains required."
+    },
+    "no_full_response_buffering": {
+      "state": "implemented_not_asserted",
+      "reason": "The connector holds at most 64 KiB until Phase 4 is decided and forwards a larger response while it is inspected. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "first_byte_before_response_end": {
+      "state": "implemented_not_asserted",
+      "reason": "A response larger than 64 KiB and an event stream reach the client before the backend has ended them. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "http1_content_length": {
+      "state": "implemented_not_asserted",
+      "reason": "Responses with a Content-Length arrive unchanged or with the status of the rule. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "http1_chunked": {
+      "state": "implemented_not_asserted",
+      "reason": "Chunked requests and responses arrive unchanged or with the status of the rule. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "keep_alive": {
+      "state": "implemented_not_asserted",
+      "reason": "Several requests on one connection keep separate decisions. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "parallel_requests": {
+      "state": "implemented_not_asserted",
+      "reason": "Allowed and blocked requests with 32 parallel clients keep separate decisions. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "http2": {
+      "state": "implemented_not_asserted",
+      "reason": "Phases 1 to 4 decide HTTP/2 requests over TLS and h2c. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "http2_downstream": {
+      "state": "implemented_not_asserted",
+      "reason": "Phases 1 to 4 decide HTTP/2 requests of the client. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "http2_upstream": {
+      "state": "not_implemented",
+      "reason": "No native NGINX connector upstream HTTP/2 matrix is implemented."
+    },
+    "http2_tls_alpn": {
+      "state": "implemented_not_asserted",
+      "reason": "HTTP/2 over TLS is negotiated with ALPN. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "http2_cleartext_h2c": {
+      "state": "implemented_not_asserted",
+      "reason": "HTTP/2 without TLS works with prior knowledge. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "http2_multiplexing": {
+      "state": "not_implemented",
+      "reason": "Allowed, blocked, and cut-off streams on one connection keep separate decisions. A local live test on NGINX 1.31.11 passed. The state stays not_implemented because the Framework case catalog has no NGINX runner for this case."
+    },
+    "http2_stream_reset": {
+      "state": "not_implemented",
+      "reason": "A match after commitment resets only its own stream; the other streams of the connection complete. A local live test on NGINX 1.31.11 passed. The state stays not_implemented because the Framework case catalog has no NGINX runner for this case."
+    },
+    "http3_downstream": {
+      "state": "implemented_not_asserted",
+      "reason": "Phases 1 to 4 decide HTTP/3 requests in a build with --with-http_v3_module and OpenSSL 4.1.0. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "http3_upstream": {
+      "state": "not_implemented",
+      "reason": "No native NGINX connector upstream HTTP/3 matrix is implemented."
+    },
+    "http3_quic": {
+      "state": "implemented_not_asserted",
+      "reason": "The host accepts QUIC in a build with --with-http_v3_module and OpenSSL 4.1.0. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "http3_alt_svc": {
+      "state": "implemented_not_asserted",
+      "reason": "The managed H3 listener template can advertise Alt-Svc, but no forced H3 observation is attached."
+    },
+    "http3_multiplexing": {
+      "state": "not_implemented",
+      "reason": "36 parallel HTTP/3 streams on one connection keep separate decisions. A local live test on NGINX 1.31.11 passed. The state stays not_implemented because the Framework case catalog has no NGINX runner for this case."
+    },
+    "http3_stream_reset": {
+      "state": "not_implemented",
+      "reason": "A match after commitment resets only its own HTTP/3 stream. A local live test on NGINX 1.31.11 passed. The state stays not_implemented because the Framework case catalog has no NGINX runner for this case."
+    },
+    "protocol_transaction_isolation": {
+      "state": "not_implemented",
+      "reason": "Each HTTP/2 or HTTP/3 stream has its own transaction. A local live test on NGINX 1.31.11 passed. The state stays not_implemented because the Framework case catalog has no NGINX runner for this case."
+    },
+    "protocol_first_byte_before_response_end": {
+      "state": "not_implemented",
+      "reason": "The existing synchronized first-byte proof is HTTP/1.1-only."
+    },
+    "protocol_no_full_response_buffering": {
+      "state": "not_implemented",
+      "reason": "No negotiated HTTP/2 or HTTP/3 no-full-buffer proof is implemented."
+    },
+    "client_abort": {
+      "state": "implemented_not_asserted",
+      "reason": "When the client disconnects during a request body, a held response, or a large response, the transaction ends and its descriptors are released. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "upstream_abort": {
+      "state": "implemented_not_asserted",
+      "reason": "When the backend ends a held response too early, the client receives 502. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "response_body_decompression": {
+      "state": "not_implemented",
+      "reason": "The connector has no asserted response-body decompression contract."
+    }
+  },
+  "evidence_stages": {
+    "source_contract": {
+      "status": "implemented_not_asserted",
+      "reason": "Native source, metadata, filter wiring, and harness wiring are present; no canonical source-contract result is attached."
+    },
+    "compile": {
+      "status": "implemented_not_asserted",
+      "reason": "A source-built NGINX module path exists; no current canonical compile result is attached."
+    },
+    "link": {
+      "status": "implemented_not_asserted",
+      "reason": "The build path links NGINX with the module, libmodsecurity, and common sources; no canonical link result is attached."
+    },
+    "config_load": {
+      "status": "implemented_not_asserted",
+      "reason": "The harness has a real nginx -t path; no current canonical result is attached."
+    },
+    "start_smoke": {
+      "status": "implemented_not_asserted",
+      "reason": "The harness can start NGINX without a request; no current canonical result is attached."
+    },
+    "minimal_runtime_smoke": {
+      "status": "implemented_not_asserted",
+      "reason": "A real-host request harness exists; no current canonical minimal-runtime result is attached."
+    },
+    "no_crs_baseline": {
+      "status": "supported_not_verified",
+      "reason": "The native host path can consume the shared no-CRS rules and cases, but no canonical baseline result is attached."
+    },
+    "crs_smoke": {
+      "status": "supported_not_verified",
+      "reason": "Legacy limited CRS smoke wiring exists and is not baseline evidence."
+    },
+    "extended_matrix": {
+      "status": "not_implemented",
+      "reason": "Extended-matrix verification is outside this canonical no-CRS declaration."
+    }
+  }
+}

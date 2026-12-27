@@ -1,0 +1,641 @@
+name: Maintain pinned Parent workflow actions and tools
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 5 * * 1"
+
+permissions: {}
+
+concurrency:
+  group: modsecurity-conector-workflow-tool-maintenance-${{ github.repository }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  resolver:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      resolver_status: ${{ steps.resolve.outputs.resolver_status }}
+      candidate_b64: ${{ steps.resolve.outputs.candidate_b64 }}
+      candidate_sha256: ${{ steps.resolve.outputs.candidate_sha256 }}
+      has_updates: ${{ steps.resolve.outputs.has_updates }}
+    steps:
+      - name: Checkout trusted default revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: true
+
+      - name: Read the pinned Framework identity
+        id: framework-gitlink
+        shell: bash
+        run: |
+          set -euo pipefail
+          revision=$(git rev-parse HEAD:modules/ModSecurity-test-Framework)
+          printf '%s\n' "$revision" | grep -Eq '^[a-f0-9]{40}$'
+          actual_framework=$(git -C modules/ModSecurity-test-Framework rev-parse HEAD)
+          test "$actual_framework" = "$revision"
+          printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
+
+      - name: Set up reviewed Python
+        id: setup-python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: ".python-version"
+          check-latest: false
+
+      - name: Verify Python interpreter contract
+        env:
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+        run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
+
+      - name: Bind explicit pinned Framework test context
+        shell: bash
+        env:
+          EXPECTED_FRAMEWORK_REVISION: ${{ steps.framework-gitlink.outputs.revision }}
+        run: |
+          set -euo pipefail
+          connector_root="${GITHUB_WORKSPACE:?}"
+          connector_revision=$(git -C "$connector_root" rev-parse HEAD)
+          python3 -I "$connector_root/ci/run-trusted-framework.py" \
+            --tool connector-context \
+            --connector-root "$connector_root" \
+            --connector-revision "$connector_revision" -- \
+            --connector-root "$connector_root" \
+            --connector-revision "$connector_revision" \
+            --framework-revision "$EXPECTED_FRAMEWORK_REVISION"
+
+      - name: Install hash-locked CI dependency
+        run: |
+          set -euo pipefail
+          python3 modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/install-ci-dependencies.py --ci-toolcache
+          python3 -m pip check
+
+      - name: Resolve official immutable release candidates
+        id: resolve
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 ci/tools/update-workflow-tools.py resolve --root . --github-output >> "$GITHUB_OUTPUT"
+
+  validator:
+    needs: resolver
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout trusted default revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: true
+
+      - name: Read the pinned Framework identity
+        id: framework-gitlink
+        shell: bash
+        run: |
+          set -euo pipefail
+          revision=$(git rev-parse HEAD:modules/ModSecurity-test-Framework)
+          printf '%s\n' "$revision" | grep -Eq '^[a-f0-9]{40}$'
+          actual_framework=$(git -C modules/ModSecurity-test-Framework rev-parse HEAD)
+          test "$actual_framework" = "$revision"
+          printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
+
+      - name: Set up reviewed Python
+        id: setup-python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: ".python-version"
+          check-latest: false
+
+      - name: Verify Python interpreter contract
+        env:
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+        run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
+
+      - name: Bind explicit pinned Framework test context
+        shell: bash
+        env:
+          EXPECTED_FRAMEWORK_REVISION: ${{ steps.framework-gitlink.outputs.revision }}
+        run: |
+          set -euo pipefail
+          connector_root="${GITHUB_WORKSPACE:?}"
+          connector_revision=$(git -C "$connector_root" rev-parse HEAD)
+          python3 -I "$connector_root/ci/run-trusted-framework.py" \
+            --tool connector-context \
+            --connector-root "$connector_root" \
+            --connector-revision "$connector_revision" -- \
+            --connector-root "$connector_root" \
+            --connector-revision "$connector_revision" \
+            --framework-revision "$EXPECTED_FRAMEWORK_REVISION"
+
+      - name: Install hash-locked CI dependency
+        run: |
+          set -euo pipefail
+          python3 modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/install-ci-dependencies.py --ci-toolcache
+          python3 -m pip check
+
+      - name: Validate candidate and changed tool assets
+        env:
+          CANDIDATE_B64: ${{ needs.resolver.outputs.candidate_b64 }}
+          CANDIDATE_SHA256: ${{ needs.resolver.outputs.candidate_sha256 }}
+          HAS_UPDATES: ${{ needs.resolver.outputs.has_updates }}
+        run: |
+          set -euo pipefail
+          case "$HAS_UPDATES" in
+            true)
+              python3 ci/tools/update-workflow-tools.py validate --root . \
+                --candidate-b64 "$CANDIDATE_B64" \
+                --expected-candidate-sha256 "$CANDIDATE_SHA256" \
+                --require-updates --verify-tool-assets \
+                --output-dir "$RUNNER_TEMP/modsecurity-conector-workflow-tool-validation" \
+                --validate-proposed-tree
+              ;;
+            false)
+              python3 ci/tools/update-workflow-tools.py validate --root . \
+                --candidate-b64 "$CANDIDATE_B64" \
+                --expected-candidate-sha256 "$CANDIDATE_SHA256" \
+                --verify-tool-assets \
+                --output-dir "$RUNNER_TEMP/modsecurity-conector-workflow-tool-validation" \
+                --validate-proposed-tree
+              ;;
+            *)
+              echo "::error::resolver has_updates output is missing or unexpected" >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Run Connector CI security contract
+        run: make check-ci-security-contract
+
+  publisher:
+    needs:
+      - resolver
+      - validator
+    if: >-
+      github.repository == 'Easton97-Jens/ModSecurity-conector' &&
+      github.event.repository.fork == false &&
+      github.event.repository.default_branch == 'master' &&
+      github.ref == 'refs/heads/master' &&
+      needs.resolver.outputs.has_updates == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout trusted default revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: true
+
+      - name: Read the pinned Framework identity
+        id: framework-gitlink
+        shell: bash
+        run: |
+          set -euo pipefail
+          revision=$(git rev-parse HEAD:modules/ModSecurity-test-Framework)
+          printf '%s\n' "$revision" | grep -Eq '^[a-f0-9]{40}$'
+          actual_framework=$(git -C modules/ModSecurity-test-Framework rev-parse HEAD)
+          test "$actual_framework" = "$revision"
+          printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
+
+      - name: Set up reviewed Python
+        id: setup-python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: ".python-version"
+          check-latest: false
+
+      - name: Verify Python interpreter contract
+        env:
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+        run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
+
+      - name: Bind explicit pinned Framework test context
+        shell: bash
+        env:
+          EXPECTED_FRAMEWORK_REVISION: ${{ steps.framework-gitlink.outputs.revision }}
+        run: |
+          set -euo pipefail
+          connector_root="${GITHUB_WORKSPACE:?}"
+          connector_revision=$(git -C "$connector_root" rev-parse HEAD)
+          python3 -I "$connector_root/ci/run-trusted-framework.py" \
+            --tool connector-context \
+            --connector-root "$connector_root" \
+            --connector-revision "$connector_revision" -- \
+            --connector-root "$connector_root" \
+            --connector-revision "$connector_revision" \
+            --framework-revision "$EXPECTED_FRAMEWORK_REVISION"
+
+      - name: Install hash-locked CI dependency
+        run: |
+          set -euo pipefail
+          python3 modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/install-ci-dependencies.py --ci-toolcache
+          python3 -m pip check
+
+      - name: Verify workflow publisher GitHub App configuration
+        env:
+          WORKFLOW_UPDATER_APP_CLIENT_ID: ${{ vars.WORKFLOW_UPDATER_APP_CLIENT_ID }}
+          WORKFLOW_UPDATER_APP_PRIVATE_KEY: ${{ secrets.WORKFLOW_UPDATER_APP_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$WORKFLOW_UPDATER_APP_CLIENT_ID" ]; then
+            echo "::error::WORKFLOW_UPDATER_APP_CLIENT_ID repository variable is missing or empty" >&2
+            exit 1
+          fi
+          if [ -z "$WORKFLOW_UPDATER_APP_PRIVATE_KEY" ]; then
+            echo "::error::WORKFLOW_UPDATER_APP_PRIVATE_KEY repository secret is missing" >&2
+            exit 1
+          fi
+
+      - name: Mint repository-limited workflow publisher App token
+        id: publisher_app_token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.WORKFLOW_UPDATER_APP_CLIENT_ID }}
+          private-key: ${{ secrets.WORKFLOW_UPDATER_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.repository }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+
+      - name: Inspect matching Draft maintenance pull request
+        id: maintenance_pr
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          github-token: ${{ steps.publisher_app_token.outputs.token }}
+          script: |
+            const branch = "automation/update-modsecurity-conector-workflow-tools";
+            const title = "chore(ci): update pinned workflow tools";
+            const marker = "<!-- modsecurity-conector-workflow-tool-updater -->";
+            const { owner, repo } = context.repo;
+            const defaultBranch = context.payload.repository.default_branch;
+            const references = await github.rest.git.listMatchingRefs({
+              owner,
+              repo,
+              ref: `heads/${branch}`,
+            });
+            const pullRequests = await github.paginate(github.rest.pulls.list, {
+              owner,
+              repo,
+              head: `${owner}:${branch}`,
+              state: "open",
+              per_page: 100,
+            });
+            if (references.data.length === 0) {
+              if (pullRequests.length !== 0) {
+                core.setFailed("a maintenance pull request exists without its expected branch");
+              }
+              core.setOutput("existing", "false");
+              return;
+            }
+            if (
+              references.data.length !== 1 ||
+              references.data[0].ref !== `refs/heads/${branch}` ||
+              pullRequests.length !== 1
+            ) {
+              core.setFailed("expected exactly one matching maintenance branch and open pull request");
+              return;
+            }
+            const pullRequest = pullRequests[0];
+            if (
+              !pullRequest.draft ||
+              pullRequest.base.ref !== defaultBranch ||
+              pullRequest.title !== title ||
+              !pullRequest.body?.includes(marker)
+            ) {
+              core.setFailed("the existing maintenance pull request is not the matching Draft updater PR");
+              return;
+            }
+            core.setOutput("existing", "true");
+
+      - name: Prepare the constrained maintenance branch
+        id: prepare_branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          MAINTENANCE_PR_EXISTS: ${{ steps.maintenance_pr.outputs.existing }}
+          PUBLISH_TOKEN: ${{ steps.publisher_app_token.outputs.token }}
+        run: |
+          set -euo pipefail
+          UPDATE_BRANCH="automation/update-modsecurity-conector-workflow-tools"
+          git check-ref-format --branch "$DEFAULT_BRANCH" >/dev/null
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Supply the repository-limited App token only using a short-lived
+          # askpass program; neither Git config nor a remote URL contains the token.
+          askpass_script="$(mktemp "$RUNNER_TEMP/modsecurity-conector-publisher-askpass.XXXXXX")"
+          cleanup_publisher_askpass() {
+            rm -f -- "$askpass_script"
+          }
+          trap cleanup_publisher_askpass EXIT
+          cat > "$askpass_script" <<'EOF'
+          #!/usr/bin/env sh
+          case "$1" in
+            *"https://x-access-token@github.com'"*|*"https://x-access-token@github.com/"*)
+              printf '%s\n' "$PUBLISH_TOKEN"
+              ;;
+            *)
+              exit 1
+              ;;
+          esac
+          EOF
+          chmod 700 -- "$askpass_script"
+          PUBLISH_REMOTE_URL="https://github.com/Easton97-Jens/ModSecurity-conector.git"
+          origin_url="$(git remote get-url origin)"
+          case "$origin_url" in
+            https://github.com/Easton97-Jens/ModSecurity-conector|https://github.com/Easton97-Jens/ModSecurity-conector.git)
+              ;;
+            *)
+              echo "::error::unexpected publisher origin" >&2
+              exit 1
+              ;;
+          esac
+          # Address the fixed canonical URL directly: origin push URLs or
+          # extra origin URLs must not redirect a token-bearing operation.
+          publisher_git() {
+            GIT_ASKPASS="$askpass_script" GIT_TERMINAL_PROMPT=0 \
+              git -c credential.helper= \
+                -c credential.https://github.com.username=x-access-token \
+                -c credential.https://github.com.useHttpPath=false "$@"
+          }
+          publisher_git fetch --no-tags "$PUBLISH_REMOTE_URL" "refs/heads/$DEFAULT_BRANCH:refs/remotes/origin/$DEFAULT_BRANCH"
+          case "$MAINTENANCE_PR_EXISTS" in
+            true)
+              publisher_git fetch --no-tags "$PUBLISH_REMOTE_URL" "refs/heads/$UPDATE_BRANCH:refs/remotes/origin/$UPDATE_BRANCH"
+              python3 ci/tools/update-workflow-tools.py verify-scope --root . \
+                --base "origin/$DEFAULT_BRANCH" \
+                --head "origin/$UPDATE_BRANCH"
+              python3 ci/tools/update-workflow-tools.py verify-existing-branch --root . \
+                --base "origin/$DEFAULT_BRANCH" \
+                --head "origin/$UPDATE_BRANCH"
+              # The resolver candidate is bound to the default-branch lock.
+              # Preserve the verified remote branch only as the force-with-lease
+              # target; rebuild its replacement from that trusted base so the
+              # candidate remains byte-for-byte bound to the checked-out lock.
+              git switch --detach "origin/$DEFAULT_BRANCH"
+              echo "reused=true" >> "$GITHUB_OUTPUT"
+              ;;
+            false)
+              git switch --create "$UPDATE_BRANCH" "origin/$DEFAULT_BRANCH"
+              echo "reused=false" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "maintenance PR state is invalid" >&2
+              exit 2
+              ;;
+          esac
+
+      - name: Revalidate the default-base worktree before modifying it
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          make check-ci-security-contract
+          python3 ci/tools/update-workflow-tools.py verify-scope --root . \
+            --base "origin/$DEFAULT_BRANCH" --head HEAD
+
+      - name: Re-resolve official immutable release candidates
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 ci/tools/update-workflow-tools.py resolve --root . \
+            --output "$RUNNER_TEMP/modsecurity-conector-workflow-tool-candidate.json"
+
+      - name: Re-resolve and narrowly apply current candidates
+        env:
+          CANDIDATE_B64: ${{ needs.resolver.outputs.candidate_b64 }}
+          CANDIDATE_SHA256: ${{ needs.resolver.outputs.candidate_sha256 }}
+        run: |
+          set -euo pipefail
+          CANDIDATE="$RUNNER_TEMP/modsecurity-conector-workflow-tool-candidate.json"
+          python3 ci/tools/update-workflow-tools.py validate --root . \
+            --candidate-b64 "$CANDIDATE_B64" \
+            --expected-candidate-sha256 "$CANDIDATE_SHA256" \
+            --require-updates --verify-tool-assets \
+            --output-dir "$RUNNER_TEMP/modsecurity-conector-workflow-tool-resolver-validation"
+          python3 ci/tools/update-workflow-tools.py validate --root . --candidate "$CANDIDATE" \
+            --expected-candidate-sha256 "$CANDIDATE_SHA256" \
+            --require-updates --verify-tool-assets \
+            --output-dir "$RUNNER_TEMP/modsecurity-conector-workflow-tool-publisher-validation"
+          python3 ci/tools/update-workflow-tools.py apply --root . --candidate "$CANDIDATE" \
+            --expected-candidate-sha256 "$CANDIDATE_SHA256" --require-updates
+          make check-ci-security-contract
+          python3 ci/tools/update-workflow-tools.py verify-scope --root .
+
+      - name: Commit and push only approved updater paths
+        id: commit
+        env:
+          PUBLISH_TOKEN: ${{ steps.publisher_app_token.outputs.token }}
+          REUSED_MAINTENANCE_BRANCH: ${{ steps.prepare_branch.outputs.reused }}
+        run: |
+          set -euo pipefail
+          UPDATE_BRANCH="automation/update-modsecurity-conector-workflow-tools"
+          if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          python3 ci/tools/update-workflow-tools.py verify-scope --root .
+          git add -- \
+            ci/tooling/security-tools.lock.yml \
+            .github/workflows/all-connectors-no-crs.yml \
+            .github/workflows/cleanup-artifacts.yml \
+            .github/workflows/ci-findings-regressions.yml \
+            .github/workflows/ci-security-codeql.yml \
+            .github/workflows/ci-security-osv.yml \
+            .github/workflows/ci-security-scorecard.yml \
+            .github/workflows/ci-security-secrets.yml \
+            .github/workflows/ci-security-workflow-lint.yml \
+            .github/workflows/common-runtime-concurrency.yml \
+            .github/workflows/fuzz-common.yml \
+            .github/workflows/lint.yml \
+            .github/workflows/nginx-root-broker.yml \
+            .github/workflows/protocol-contract.yml \
+            .github/workflows/quick-framework-check.yml \
+            .github/workflows/reusable-five-connectors-profile.yml \
+            .github/workflows/run-protected-nginx-exact-head.yml \
+            .github/workflows/run-protected-nginx-root-broker.yml \
+            .github/workflows/run-trusted-lighttpd-namespace-dispatch.yml \
+            .github/workflows/test-apache.yml \
+            .github/workflows/test-common.yml \
+            .github/workflows/test-connectors-with-crs-no-mrts.yml \
+            .github/workflows/test-full-smoke-sequential.yml \
+            .github/workflows/test-haproxy.yml \
+            .github/workflows/test-lighttpd.yml \
+            .github/workflows/test-nginx-exact-head.yml \
+            .github/workflows/test-nginx.yml \
+            .github/workflows/update-python-version.yml \
+            .github/workflows/update-submodules.yml \
+            .github/workflows/update-workflow-tools.yml \
+            .github/workflows/verified-report-governance.yml \
+            docs/security/ci-security-tooling.md \
+            docs/security/ci-security-tooling.de.md
+          python3 ci/tools/update-workflow-tools.py verify-scope --root . --staged
+          git diff --cached --check
+          git commit -m "chore(ci): update pinned workflow tools"
+          # Supply the repository-limited App token only using a short-lived
+          # askpass program; neither Git config nor a remote URL contains the token.
+          askpass_script="$(mktemp "$RUNNER_TEMP/modsecurity-conector-publisher-askpass.XXXXXX")"
+          cleanup_publisher_askpass() {
+            rm -f -- "$askpass_script"
+          }
+          trap cleanup_publisher_askpass EXIT
+          cat > "$askpass_script" <<'EOF'
+          #!/usr/bin/env sh
+          case "$1" in
+            *"https://x-access-token@github.com'"*|*"https://x-access-token@github.com/"*)
+              printf '%s\n' "$PUBLISH_TOKEN"
+              ;;
+            *)
+              exit 1
+              ;;
+          esac
+          EOF
+          chmod 700 -- "$askpass_script"
+          PUBLISH_REMOTE_URL="https://github.com/Easton97-Jens/ModSecurity-conector.git"
+          origin_url="$(git remote get-url origin)"
+          case "$origin_url" in
+            https://github.com/Easton97-Jens/ModSecurity-conector|https://github.com/Easton97-Jens/ModSecurity-conector.git)
+              ;;
+            *)
+              echo "::error::unexpected publisher origin" >&2
+              exit 1
+              ;;
+          esac
+          # Address the fixed canonical URL directly: origin push URLs or
+          # extra origin URLs must not redirect a token-bearing operation.
+          publisher_git() {
+            GIT_ASKPASS="$askpass_script" GIT_TERMINAL_PROMPT=0 \
+              git -c credential.helper= \
+                -c credential.https://github.com.username=x-access-token \
+                -c credential.https://github.com.useHttpPath=false "$@"
+          }
+          case "$REUSED_MAINTENANCE_BRANCH" in
+            true)
+              EXPECTED_REMOTE_TIP="$(git rev-parse --verify "origin/$UPDATE_BRANCH^{commit}")"
+              publisher_git push \
+                "--force-with-lease=refs/heads/$UPDATE_BRANCH:$EXPECTED_REMOTE_TIP" \
+                "$PUBLISH_REMOTE_URL" "HEAD:refs/heads/$UPDATE_BRANCH"
+              ;;
+            false)
+              publisher_git push "$PUBLISH_REMOTE_URL" "HEAD:refs/heads/$UPDATE_BRANCH"
+              ;;
+            *)
+              echo "maintenance branch reuse state is invalid" >&2
+              exit 2
+              ;;
+          esac
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Create the matching Draft pull request
+        if: steps.commit.outputs.changed == 'true' && steps.maintenance_pr.outputs.existing == 'false'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          github-token: ${{ steps.publisher_app_token.outputs.token }}
+          script: |
+            const body = [
+              "<!-- modsecurity-conector-workflow-tool-updater -->",
+              "## English",
+              "",
+              "This Draft PR was created by the constrained ModSecurity-conector workflow/tool updater.",
+              "It contains one resolver-validated bundle: the central lock and every matching immutable Action suffix, plus checksum-validated downloaded-tool provenance.",
+              "It is Parent-only: submodules, Framework/MRTS paths, gitlinks, and external module pull requests are outside this maintenance path.",
+              "",
+              "## Deutsch",
+              "",
+              "Dieser Draft-PR wurde vom eingeschränkten ModSecurity-conector-Workflow-/Tool-Updater erstellt.",
+              "Er enthält ein einziges vom Resolver validiertes Bündel: die zentrale Lockdatei und jeden passenden unveränderlichen Action-Suffix sowie prüfsummenvalidierte Provenance heruntergeladener Tools.",
+              "Er ist Parent-only: Submodule, Framework-/MRTS-Pfade, Gitlinks und externe Modul-Pull-Requests liegen außerhalb dieses Wartungspfads.",
+            ].join("\n");
+            await github.rest.pulls.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: "chore(ci): update pinned workflow tools",
+              head: "automation/update-modsecurity-conector-workflow-tools",
+              base: context.payload.repository.default_branch,
+              body,
+              draft: true,
+            });
+
+  outcome:
+    needs:
+      - resolver
+      - validator
+      - publisher
+    if: ${{ always() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    env:
+      RESOLVER_RESULT: ${{ needs.resolver.result }}
+      VALIDATOR_RESULT: ${{ needs.validator.result }}
+      PUBLISHER_RESULT: ${{ needs.publisher.result }}
+      RESOLVER_STATUS: ${{ needs.resolver.outputs.resolver_status }}
+      HAS_UPDATES: ${{ needs.resolver.outputs.has_updates }}
+      CANDIDATE_B64: ${{ needs.resolver.outputs.candidate_b64 }}
+      CANDIDATE_SHA256: ${{ needs.resolver.outputs.candidate_sha256 }}
+    steps:
+      - name: Report explicit workflow-tool maintenance outcome
+        run: |
+          set -euo pipefail
+          if [ "$RESOLVER_RESULT" != success ] || [ "$RESOLVER_STATUS" != resolved ]; then
+            echo "::error::workflow-tool resolver did not produce a recognized successful result" >&2
+            exit 1
+          fi
+          case "$HAS_UPDATES" in
+            false)
+              if { [ "$VALIDATOR_RESULT" != success ] && [ "$VALIDATOR_RESULT" != skipped ]; } || [ "$PUBLISHER_RESULT" != skipped ]; then
+                echo "::error::workflow-tool no-update result has an unexpected validator or publisher state" >&2
+                exit 1
+              fi
+              if [ -z "$CANDIDATE_B64" ] || ! printf '%s\n' "$CANDIDATE_SHA256" | grep -Eq '^[0-9a-f]{64}$'; then
+                echo "::error::workflow-tool resolver no-update output is missing or malformed" >&2
+                exit 1
+              fi
+              printf '%s\n' \
+                '## Maintenance updater outcome' \
+                '' \
+                'No reviewed workflow or tool updates are currently available.' \
+                'All immutable pins remain current. No branch, commit, or pull request was created or modified.' \
+                '' \
+                'Derzeit sind keine geprüften Workflow- oder Tool-Aktualisierungen verfügbar.' \
+                'Alle unveränderlichen Pins sind aktuell. Es wurde kein Branch, Commit oder Pull Request erstellt oder verändert.' \
+                >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            true)
+              if [ "$VALIDATOR_RESULT" != success ] || [ "$PUBLISHER_RESULT" != success ] || [ -z "$CANDIDATE_B64" ] || ! printf '%s\n' "$CANDIDATE_SHA256" | grep -Eq '^[0-9a-f]{64}$'; then
+                echo "::error::workflow-tool update was not fully validated and published" >&2
+                exit 1
+              fi
+              printf '%s\n' \
+                '## Maintenance updater outcome' \
+                '' \
+                'A reviewed workflow or tool update was validated and published via the constrained maintenance path.' \
+                'Maintenance branch: automation/update-modsecurity-conector-workflow-tools. The matching Draft pull request was created or updated when a change remained.' \
+                '' \
+                'Eine geprüfte Workflow- oder Tool-Aktualisierung wurde validiert und über den eingeschränkten Wartungspfad veröffentlicht.' \
+                'Wartungs-Branch: automation/update-modsecurity-conector-workflow-tools. Der passende Draft Pull Request wurde erstellt oder aktualisiert, sofern eine Änderung verblieb.' \
+                >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              echo "::error::workflow-tool resolver has_updates output is missing or unexpected" >&2
+              exit 1
+              ;;
+          esac

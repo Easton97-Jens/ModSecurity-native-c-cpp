@@ -1,0 +1,421 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#ifndef MSCONNECTOR_RUNTIME_H
+#define MSCONNECTOR_RUNTIME_H
+
+#include <stddef.h>
+#include <stdint.h>
+#include <stdatomic.h>
+
+#include "msconnector/body_policy.h"
+#include "msconnector/decision.h"
+#include "msconnector/decision_action.h"
+#include "msconnector/error.h"
+#include "msconnector/options.h"
+#include "msconnector/request.h"
+#include "msconnector/request_mapper_contract.h"
+#include "msconnector/response.h"
+#include "msconnector/response_mapper_contract.h"
+#include "msconnector/transaction_contract.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/*
+ * Connector-neutral, libmodsecurity-backed runtime used by external-service
+ * and native-module adapters. Host API types deliberately do not cross this
+ * boundary. The runtime owns its engine, rules and configuration strings;
+ * request/response objects and body chunks are borrowed only for their
+ * corresponding call. A transaction retains bounded metadata, never a host
+ * request, response, or body pointer.
+ *
+ * After adapter setup, independent transactions may run concurrently against
+ * the same runtime. Loaded engine/rules/configuration remain immutable; only
+ * fallback ID allocation and the integrity-chained event sink share mutable
+ * runtime state. The adapter must serialize every operation on a particular
+ * transaction, including snapshots, finish and destruction. Concurrent calls
+ * on one transaction are unsupported.
+ *
+ * Setup setters are called before admitting transactions. Runtime destruction
+ * requires admission to have stopped, all transaction operations to have
+ * returned, and every transaction to have been destroyed.
+ * The runtime does not cancel or drain caller-owned native operations.
+ */
+typedef struct msconnector_runtime msconnector_runtime;
+typedef struct msconnector_runtime_transaction msconnector_runtime_transaction;
+
+/*
+ * Body chunks are borrowed from the host.  The runtime never retains a chunk
+ * pointer after append_*_body_chunk() returns.  Counters describe metadata
+ * only and are safe to place in events or result records. For requests,
+ * bytes_retained is the SDK-owned prefix and does not prove evaluation.
+ * bytes_inspected remains zero (unknown/unproven): the C API cannot establish
+ * whether retained bytes were inspected, even after successful P2/EOS.
+ * Zero is not proof that inspection was disabled. Request arithmetic remains
+ * bounded by SIZE_MAX and the configured request safety controls. Response
+ * observations saturate at UINT64_MAX without imposing a delivery limit.
+ * For responses,
+ * bytes_inspected means bytes offered to the native engine; it does not expose
+ * the engine-owned ProcessPartial inspection prefix.
+ */
+typedef struct msconnector_runtime_body_progress {
+    uint64_t bytes_seen;
+    uint64_t bytes_inspected;
+    int truncated;
+    int finished;
+    msconnector_body_limit_outcome limit_outcome;
+    /* Retained native request prefix; it remains independent of response
+     * observation counters and never owns payload storage. */
+    uint64_t bytes_retained;
+} msconnector_runtime_body_progress;
+
+/* A bounded, payload-free copy of the Common-owned transaction state. */
+typedef struct msconnector_runtime_transaction_snapshot {
+    msconnector_transaction_contract contract;
+    msconnector_runtime_body_progress request_body;
+    msconnector_runtime_body_progress response_body;
+    int response_original_status;
+    int response_headers_processed;
+    int response_headers_sent;
+    int response_body_started;
+    int finished;
+} msconnector_runtime_transaction_snapshot;
+
+int msconnector_runtime_config_check(
+    const char *connector_name,
+    const char *config_path,
+    char *error,
+    size_t error_len);
+
+/*
+ * Verifies a canonical absolute private UDS directory's complete ancestor
+ * chain. The supplied path must equal its realpath result. Each ancestor must
+ * be owned by the effective UID or trusted UID 0; a group-/other-writable
+ * ancestor also needs sticky protection for the child. Non-POSIX platforms
+ * fail closed.
+ */
+int msconnector_runtime_private_directory_ancestors_are_safe(const char *path);
+
+int msconnector_runtime_create(
+    const char *connector_name,
+    const char *config_path,
+    msconnector_runtime **out,
+    char *error,
+    size_t error_len);
+
+/* A bounded, payload-free copy of actual parsed/defaulted runtime values.
+ * It is available only from a successfully created runtime. It contains no
+ * borrowed pointers, paths, rule text, request metadata or native-loader
+ * claim. It does not attest the engine's internal rules or Include closure. */
+typedef struct msconnector_runtime_config_snapshot {
+    unsigned int schema_version;
+    int enabled;
+    int use_error_log;
+    msconnector_body_mode request_body_mode;
+    msconnector_body_mode response_body_mode;
+    enum msconnector_phase4_mode phase4_mode;
+    int default_block_status;
+    int default_error_status;
+    size_t late_intervention_timeout_ms;
+    size_t max_header_count;
+    size_t max_header_name_size;
+    size_t max_header_value_size;
+    size_t max_total_header_bytes;
+    size_t max_event_json_bytes;
+} msconnector_runtime_config_snapshot;
+
+/* Returns zero for a missing runtime/output and clears a supplied output on
+ * failure. Call after adapter setup; the copy owns all its scalar values. */
+int msconnector_runtime_config_snapshot_get(
+    const msconnector_runtime *runtime,
+    msconnector_runtime_config_snapshot *snapshot);
+
+/*
+ * Sets the bounded, connector-specific integration mode copied into every
+ * Common decision event produced by this runtime. Call this during adapter
+ * setup, before beginning transactions; the runtime copies the value and
+ * never derives it from request metadata.
+ */
+int msconnector_runtime_set_event_integration_mode(
+    msconnector_runtime *runtime,
+    const char *integration_mode);
+
+/* Inject the immutable adapter-selected profile before the first
+ * transaction. The runtime never resolves a profile from connector or mode
+ * strings. NULL is rejected so an unset profile remains fail-closed. A
+ * phase4_mode=strict runtime also rejects a profile without a source-proven
+ * strict_post_commit_action; it must not start and later downgrade a late
+ * disruptive decision to log_only. */
+int msconnector_runtime_set_transaction_profile(
+    msconnector_runtime *runtime,
+    const msconnector_transaction_profile *profile);
+
+void msconnector_runtime_destroy(msconnector_runtime **runtime);
+
+void msconnector_runtime_request_contract(
+    const msconnector_runtime *runtime,
+    msconnector_request_mapper_contract *contract);
+
+void msconnector_runtime_response_contract(
+    const msconnector_runtime *runtime,
+    msconnector_response_mapper_contract *contract);
+
+msconnector_body_mode msconnector_runtime_request_body_mode(
+    const msconnector_runtime *runtime);
+msconnector_body_mode msconnector_runtime_response_body_mode(
+    const msconnector_runtime *runtime);
+/* Returns the parsed common policy mode so a connector does not need a
+ * connector-local copy of Phase-4 configuration. */
+enum msconnector_phase4_mode msconnector_runtime_phase4_mode(
+    const msconnector_runtime *runtime);
+size_t msconnector_runtime_total_header_limit(const msconnector_runtime *runtime);
+size_t msconnector_runtime_header_count_limit(const msconnector_runtime *runtime);
+/* A request-only service may write a sanitized Common error classification to
+ * its host error log when this configured diagnostic is enabled.  It must
+ * never log the request, response, or a body payload here. */
+int msconnector_runtime_error_log_enabled(const msconnector_runtime *runtime);
+
+/* The parsed budget is in milliseconds. A zero value disables it. Common
+ * stores this adapter-facing value but does not own a host timer or a
+ * cancellation primitive, so callers must not treat the getter as proof that
+ * their transport enforces a deadline. */
+size_t msconnector_runtime_late_intervention_timeout_ms(
+    const msconnector_runtime *runtime);
+
+/*
+ * Maps a concrete runtime error to the configured HTTP error policy while
+ * preserving protocol-specific statuses such as body-limit and timeout
+ * failures.
+ */
+int msconnector_runtime_error_http_status(
+    const msconnector_runtime *runtime,
+    msconnector_error_code code);
+
+#define MSCONNECTOR_RUNTIME_PROVENANCE_TEXT_SIZE 129U
+
+/* Trusted adapter metadata only: never map HTTP headers into this structure.
+ * All three identifiers are nonempty ASCII tokens of at most 128 bytes.
+ * The runtime deep-copies them before any native P1 callback. Reuse is true
+ * only when the host independently knows this is the same live connection;
+ * a tuple-derived correlation token alone cannot establish reuse. */
+typedef struct msconnector_runtime_trusted_provenance {
+    const char *run_id;
+    const char *transport_case_id;
+    const char *connection_id;
+    int connection_reused;
+} msconnector_runtime_trusted_provenance;
+
+int msconnector_runtime_transaction_begin_with_trusted_provenance(
+    msconnector_runtime *runtime, const msconnector_request *request,
+    const char *host_request_id,
+    const msconnector_runtime_trusted_provenance *provenance,
+    msconnector_runtime_transaction **out, msconnector_decision *decision,
+    msconnector_error *error);
+int msconnector_runtime_transaction_begin_request_stream_with_trusted_provenance(
+    msconnector_runtime *runtime, const msconnector_request *request,
+    const char *host_request_id,
+    const msconnector_runtime_trusted_provenance *provenance,
+    msconnector_runtime_transaction **out, msconnector_decision *decision,
+    msconnector_error *error);
+
+/* Trusted operator run identity only, never HTTP headers. The nonempty ASCII
+ * token is at most 128 bytes and is deep-copied before native P1. This API
+ * supplies no transport-case or connection identity; those event fields remain
+ * absent. Use the full provenance API when the adapter owns those facts. */
+int msconnector_runtime_transaction_begin_request_stream_with_trusted_run_id(
+    msconnector_runtime *runtime, const msconnector_request *request,
+    const char *host_request_id, const char *run_id,
+    msconnector_runtime_transaction **out, msconnector_decision *decision,
+    msconnector_error *error);
+
+int msconnector_runtime_transaction_begin(
+    msconnector_runtime *runtime,
+    const msconnector_request *request,
+    const char *host_request_id,
+    msconnector_runtime_transaction **out,
+    msconnector_decision *decision,
+    msconnector_error *error);
+
+/* Begin P1 and defer P2 EOS for this transaction, including buffered mode.
+ * No body pointer is retained; none mode keeps its existing disabled semantics. */
+int msconnector_runtime_transaction_begin_request_stream(
+    msconnector_runtime *runtime,
+    const msconnector_request *request,
+    const char *host_request_id,
+    msconnector_runtime_transaction **out,
+    msconnector_decision *decision,
+    msconnector_error *error);
+
+/*
+ * Explicit low-latency lifecycle operations.  Request/response headers are
+ * processed once.  Body chunks are ingested incrementally and phase 2/4 is
+ * finalized exactly once at end of stream.  libmodsecurity may evaluate body
+ * rules during the finish call rather than on an individual chunk.
+ */
+int msconnector_runtime_transaction_append_request_body_chunk(
+    msconnector_runtime_transaction *transaction,
+    const unsigned char *data,
+    size_t size,
+    msconnector_error *error);
+
+int msconnector_runtime_transaction_finish_request_body(
+    msconnector_runtime_transaction *transaction,
+    msconnector_decision *decision,
+    msconnector_error *error);
+
+int msconnector_runtime_transaction_process_response_headers(
+    msconnector_runtime_transaction *transaction,
+    const msconnector_response *response,
+    msconnector_decision *decision,
+    msconnector_error *error);
+
+int msconnector_runtime_transaction_append_response_body_chunk(
+    msconnector_runtime_transaction *transaction,
+    const unsigned char *data,
+    size_t size,
+    msconnector_error *error);
+
+int msconnector_runtime_transaction_finish_response_body(
+    msconnector_runtime_transaction *transaction,
+    msconnector_decision *decision,
+    msconnector_error *error);
+
+/*
+ * Close a response lifecycle that deliberately has no decoded entity-body
+ * input.  This is only valid with response_body_mode=none and never invokes
+ * libmodsecurity's response-body processing or produces Phase-4 evidence.
+ * A host must call it only after its real response stream has ended or has
+ * been abandoned.
+ */
+int msconnector_runtime_transaction_finish_unobserved_response_body(
+    msconnector_runtime_transaction *transaction,
+    msconnector_error *error);
+
+/*
+ * Close a native streaming or deferred-EOS transaction after the host has rejected its
+ * incomplete request body before EOS. This records the logging phase exactly
+ * once, but never processes or finalizes the request body, marks request-body
+ * EOS, or produces a Phase-2 decision. It is only for a terminal host-side
+ * rejection, not an alternative to the normal EOS-enforcing finish path.
+ */
+int msconnector_runtime_transaction_finish_host_rejected_request_body(
+    msconnector_runtime_transaction *transaction,
+    msconnector_error *error);
+
+/*
+ * Hosts call this immediately before or after handing bytes to their next
+ * filter.  It records only commit metadata; it cannot retroactively change a
+ * response and does not retain any host buffer.
+ */
+/* Checked form used by all new adapters. It rejects a response commit before
+ * P3 completed and a commit after the transaction reached a terminal state. */
+int msconnector_runtime_transaction_set_response_commit_state_checked(
+    msconnector_runtime_transaction *transaction,
+    int headers_sent,
+    int body_started,
+    msconnector_error *error);
+
+/* Compatibility wrapper. On an invalid transition it terminally marks the
+ * canonical contract; new adapters must use the checked form above. */
+void msconnector_runtime_transaction_set_response_commit_state(
+    msconnector_runtime_transaction *transaction,
+    int headers_sent,
+    int body_started);
+
+/*
+ * Records a second, host-confirmed outcome for a disruptive engine decision.
+ * The normal decision event is deliberately retained: it records what the
+ * rule engine requested, while this call records what the host actually did
+ * after applying (or intentionally downgrading) that request.  Call it only
+ * after the host action has succeeded or the host has deliberately selected a
+ * late log-only outcome.  `visible_http_status` is the status observable by
+ * the client; it may be zero only for a transport-only connection abort or a
+ * stream-local reset.  A stream reset must use actual action
+ * `MSCONNECTOR_DECISION_ACTION_STREAM_RESET`, `transport_result="stream_reset"`,
+ * and `connection_aborted=0`; it is not a substitute for a connection abort.
+ * The runtime never retains `transport_result`.
+ */
+int msconnector_runtime_transaction_record_host_action(
+    msconnector_runtime_transaction *transaction,
+    const msconnector_decision *decision,
+    msconnector_decision_action actual_action,
+    int visible_http_status,
+    const char *transport_result,
+    int connection_aborted,
+    msconnector_error *error);
+
+/* Records a host-observed cancellation or an engine deadline expiry in the
+ * same canonical state machine. The caller translates the resulting policy
+ * into its protocol-specific action. */
+int msconnector_runtime_transaction_cancel(
+    msconnector_runtime_transaction *transaction,
+    int upstream_disconnect,
+    msconnector_error *error);
+int msconnector_runtime_transaction_timeout(
+    msconnector_runtime_transaction *transaction,
+    msconnector_error *error);
+
+/* Records a typed non-engine terminal outcome without collapsing protocol,
+ * connector, body-limit, client-cancel, and upstream-disconnect failures into
+ * one host-specific cancellation path.  Adapters use this when they observe
+ * a failure at their protocol boundary after a Common transaction exists. */
+int msconnector_runtime_transaction_fail(
+    msconnector_runtime_transaction *transaction,
+    msconnector_transaction_error_class error_class,
+    msconnector_error *error);
+
+/* Records the action that actually reached the host boundary after a typed
+ * terminal failure.  Unlike record_host_action(), this has no rule-engine
+ * decision or rule correlation: it represents a bounded protocol/connector
+ * failure, a body-limit rejection, or an observed connection abort. */
+int msconnector_runtime_transaction_record_failure_host_action(
+    msconnector_runtime_transaction *transaction,
+    int visible_http_status,
+    int connection_aborted,
+    msconnector_error *error);
+
+void msconnector_runtime_transaction_request_body_progress(
+    const msconnector_runtime_transaction *transaction,
+    msconnector_runtime_body_progress *progress);
+
+void msconnector_runtime_transaction_response_body_progress(
+    const msconnector_runtime_transaction *transaction,
+    msconnector_runtime_body_progress *progress);
+
+int msconnector_runtime_transaction_snapshot_get(
+    const msconnector_runtime_transaction *transaction,
+    msconnector_runtime_transaction_snapshot *snapshot);
+
+/* Finish and clean up a transaction, then return a bounded, payload-free
+ * snapshot of the final cleaned state.  The transaction pointer is consumed
+ * only on success.  On failure the caller retains ownership and must use the
+ * normal destroy path; this prevents evidence publication from claiming a
+ * cleanup that did not complete. */
+int msconnector_runtime_transaction_finalize_and_snapshot(
+    msconnector_runtime_transaction **transaction,
+    msconnector_runtime_transaction_snapshot *snapshot,
+    msconnector_error *error);
+
+/* Buffered compatibility helper. Prefer the explicit header/chunk/finish API
+ * for full-lifecycle paths. */
+int msconnector_runtime_transaction_process_response(
+    msconnector_runtime_transaction *transaction,
+    const msconnector_response *response,
+    msconnector_decision *decision,
+    msconnector_error *error);
+
+int msconnector_runtime_transaction_finish(
+    msconnector_runtime_transaction *transaction,
+    msconnector_error *error);
+
+const char *msconnector_runtime_transaction_id(
+    const msconnector_runtime_transaction *transaction);
+
+void msconnector_runtime_transaction_destroy(
+    msconnector_runtime_transaction **transaction);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

@@ -1,0 +1,47 @@
+name: test-apache
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: >-
+    connector-${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}-{1}', github.run_id, github.run_attempt) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  apache-autotools-bootstrap:
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true
+          persist-credentials: false
+      - name: Execute pinned Framework test orchestration
+        id: framework-ci
+        if: ${{ always() }}
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-apache/apache-autotools-bootstrap@0cfd1963e859ff87f77a71a4abb4535464927abe
+        with:
+          framework-revision: 0cfd1963e859ff87f77a71a4abb4535464927abe
+  apache-structure:
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Execute pinned Framework test orchestration
+        id: framework-ci
+        if: ${{ always() }}
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-apache/apache-structure@0cfd1963e859ff87f77a71a4abb4535464927abe
+        with:
+          framework-revision: 0cfd1963e859ff87f77a71a4abb4535464927abe

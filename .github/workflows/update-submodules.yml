@@ -1,0 +1,1475 @@
+name: Update submodules
+
+on:
+  workflow_dispatch:
+    inputs:
+      validate_only:
+        description: Run the non-publishing exact-ref validator only.
+        required: false
+        default: false
+        type: boolean
+
+# The isolated publisher job must be allowed to create pull requests:
+# Settings -> Actions -> General -> Workflow permissions:
+# - enable Read and write permissions
+# - enable "Allow GitHub Actions to create and approve pull requests"
+permissions: {}
+
+env:
+  DEFAULT_BRANCH: master
+  SUBMODULE_PATH: modules/ModSecurity-test-Framework
+  SUBMODULE_URL: https://github.com/Easton97-Jens/ModSecurity-test-Framework.git
+  SUBMODULE_REF: refs/heads/master
+  ALLOWED_NESTED_GITLINK_PATH: tools/MRTS
+  ALLOWED_NESTED_SUBMODULE_URL: https://github.com/Easton97-Jens/MRTS.git
+  UPDATE_BRANCH: chore/update-submodules
+  PR_TITLE: "chore: update submodules"
+  PR_MARKER: "<!-- connector-submodule-updater -->"
+  UPDATER_NAME: github-actions[bot]
+  UPDATER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+
+jobs:
+  resolve-submodule-update:
+    name: Resolve submodule update
+    if: >-
+      ${{
+        github.repository == 'Easton97-Jens/ModSecurity-conector' &&
+        github.event.repository.fork == false &&
+        (
+          (
+            github.ref == 'refs/heads/master' &&
+            github.event.repository.default_branch == 'master' &&
+            (github.event_name == 'workflow_dispatch' && github.event.inputs.validate_only != 'true')
+          ) ||
+          (
+            github.event_name == 'workflow_dispatch' &&
+            github.event.inputs.validate_only == 'true' &&
+            (
+              github.ref == 'refs/heads/fix/ci-enforce-readonly-submodule-validation' ||
+              (github.ref == 'refs/heads/master' && github.event.repository.default_branch == 'master' && github.ref_protected == true)
+            )
+          )
+        )
+      }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    outputs:
+      candidate_sha: ${{ steps.resolve.outputs.candidate_sha }}
+      current_sha: ${{ steps.resolve.outputs.current_sha }}
+      changed: ${{ steps.resolve.outputs.changed }}
+      resolver_status: ${{ steps.resolve.outputs.resolver_status }}
+      validation_only: ${{ steps.resolve.outputs.validation_only }}
+    steps:
+      - name: Checkout Parent metadata
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.validate_only == 'true' && github.repository == 'Easton97-Jens/ModSecurity-conector' && github.event.repository.fork == false && (github.ref == 'refs/heads/fix/ci-enforce-readonly-submodule-validation' || (github.ref == 'refs/heads/master' && github.event.repository.default_branch == 'master' && github.ref_protected == true)) && github.sha || github.event.repository.default_branch }}
+          submodules: true
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read the pinned Framework identity
+        id: framework-gitlink
+        shell: bash
+        run: |
+          set -euo pipefail
+          revision=$(git rev-parse HEAD:modules/ModSecurity-test-Framework)
+          printf '%s\n' "$revision" | grep -Eq '^[a-f0-9]{40}$'
+          actual_framework=$(git -C modules/ModSecurity-test-Framework rev-parse HEAD)
+          test "$actual_framework" = "$revision"
+          printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
+
+      - name: Set up canonical Python
+        id: setup-python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+          check-latest: false
+
+      - name: Verify Python interpreter contract
+        env:
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+        run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
+
+      - name: Bind explicit pinned Framework test context
+        shell: bash
+        env:
+          EXPECTED_FRAMEWORK_REVISION: ${{ steps.framework-gitlink.outputs.revision }}
+        run: |
+          set -euo pipefail
+          connector_root="${GITHUB_WORKSPACE:?}"
+          connector_revision=$(git -C "$connector_root" rev-parse HEAD)
+          python3 -I "$connector_root/ci/run-trusted-framework.py" \
+            --tool connector-context \
+            --connector-root "$connector_root" \
+            --connector-revision "$connector_revision" -- \
+            --connector-root "$connector_root" \
+            --connector-revision "$connector_revision" \
+            --framework-revision "$EXPECTED_FRAMEWORK_REVISION"
+
+      - name: Resolve exactly one official submodule commit
+        id: resolve
+        run: |
+          set -euo pipefail
+          remote_refs="$(git ls-remote --exit-code "$SUBMODULE_URL" "$SUBMODULE_REF")"
+          remote_ref_count="$(printf '%s\n' "$remote_refs" | awk 'NF { count += 1 } END { print count + 0 }')"
+          if [ "$remote_ref_count" != "1" ]; then
+            echo "Official submodule ref resolution is ambiguous: expected one $SUBMODULE_REF record, got $remote_ref_count records." >&2
+            exit 1
+          fi
+          candidate_ref="$(printf '%s\n' "$remote_refs" | awk 'NF { print $2 }')"
+          candidate_sha="$(printf '%s\n' "$remote_refs" | awk 'NF { print $1 }')"
+          if [ "$candidate_ref" != "$SUBMODULE_REF" ]; then
+            echo "Resolved unexpected submodule ref: $candidate_ref" >&2
+            exit 1
+          fi
+          if ! printf '%s\n' "$candidate_sha" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "Resolved submodule revision is not a full SHA-1: $candidate_sha" >&2
+            exit 1
+          fi
+
+          current_entry="$(git ls-tree HEAD -- "$SUBMODULE_PATH")"
+          current_entry_count="$(printf '%s\n' "$current_entry" | awk 'NF { count += 1 } END { print count + 0 }')"
+          if [ "$current_entry_count" != "1" ]; then
+            echo "Current Parent tree does not contain exactly one submodule entry at $SUBMODULE_PATH." >&2
+            exit 1
+          fi
+          current_mode="$(printf '%s\n' "$current_entry" | awk 'NF { print $1 }')"
+          current_type="$(printf '%s\n' "$current_entry" | awk 'NF { print $2 }')"
+          current_sha="$(printf '%s\n' "$current_entry" | awk 'NF { print $3 }')"
+          current_path="$(printf '%s\n' "$current_entry" | awk 'NF { print $4 }')"
+          if [ "$current_mode" != "160000" ] || [ "$current_type" != "commit" ] || [ "$current_path" != "$SUBMODULE_PATH" ]; then
+            echo "Current Parent entry is not the expected Framework gitlink: $current_entry" >&2
+            exit 1
+          fi
+          if ! printf '%s\n' "$current_sha" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "Current gitlink is not a full SHA-1: $current_sha" >&2
+            exit 1
+          fi
+
+          validation_only=false
+          if [ "${{ github.event_name == 'workflow_dispatch' && github.event.inputs.validate_only == 'true' && github.repository == 'Easton97-Jens/ModSecurity-conector' && github.event.repository.fork == false && (github.ref == 'refs/heads/fix/ci-enforce-readonly-submodule-validation' || (github.ref == 'refs/heads/master' && github.event.repository.default_branch == 'master' && github.ref_protected == true)) }}" = true ]; then
+            validation_only=true
+          fi
+
+          if [ "$candidate_sha" = "$current_sha" ]; then
+            changed=false
+          else
+            changed=true
+          fi
+          if [ "$validation_only" = true ]; then
+            changed=true
+          fi
+          {
+            printf 'candidate_sha=%s\n' "$candidate_sha"
+            printf 'current_sha=%s\n' "$current_sha"
+            printf 'resolver_status=resolved\n'
+            printf 'changed=%s\n' "$changed"
+            printf 'validation_only=%s\n' "$validation_only"
+          } >> "$GITHUB_OUTPUT"
+          if [ "$validation_only" = true ]; then
+            echo "Running the non-publishing validation-only path."
+          elif [ "$changed" = false ]; then
+            echo "No submodule changes detected."
+          else
+            echo "Resolved submodule update: $current_sha -> $candidate_sha"
+          fi
+
+  validate-submodule-update:
+    name: Validate submodule update
+    needs: resolve-submodule-update
+    if: ${{ needs.resolve-submodule-update.result == 'success' && needs.resolve-submodule-update.outputs.changed == 'true' }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    env:
+      CANDIDATE_SHA: ${{ needs.resolve-submodule-update.outputs.candidate_sha }}
+      CURRENT_GITLINK_SHA: ${{ needs.resolve-submodule-update.outputs.current_sha }}
+    steps:
+      - name: Checkout candidate for read-only validation
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.validate_only == 'true' && github.repository == 'Easton97-Jens/ModSecurity-conector' && github.event.repository.fork == false && (github.ref == 'refs/heads/fix/ci-enforce-readonly-submodule-validation' || (github.ref == 'refs/heads/master' && github.event.repository.default_branch == 'master' && github.ref_protected == true)) && github.sha || github.event.repository.default_branch }}
+          submodules: true
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read the pinned Framework identity
+        id: framework-gitlink
+        shell: bash
+        run: |
+          set -euo pipefail
+          revision=$(git rev-parse HEAD:modules/ModSecurity-test-Framework)
+          printf '%s\n' "$revision" | grep -Eq '^[a-f0-9]{40}$'
+          actual_framework=$(git -C modules/ModSecurity-test-Framework rev-parse HEAD)
+          test "$actual_framework" = "$revision"
+          printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
+
+      - name: Set up toolchain
+        id: setup-python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+          check-latest: false
+
+      - name: Verify Python interpreter contract
+        env:
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+        run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
+
+      - name: Bind explicit pinned Framework test context
+        shell: bash
+        env:
+          EXPECTED_FRAMEWORK_REVISION: ${{ steps.framework-gitlink.outputs.revision }}
+        run: |
+          set -euo pipefail
+          connector_root="${GITHUB_WORKSPACE:?}"
+          connector_revision=$(git -C "$connector_root" rev-parse HEAD)
+          python3 -I "$connector_root/ci/run-trusted-framework.py" \
+            --tool connector-context \
+            --connector-root "$connector_root" \
+            --connector-revision "$connector_revision" -- \
+            --connector-root "$connector_root" \
+            --connector-revision "$connector_revision" \
+            --framework-revision "$EXPECTED_FRAMEWORK_REVISION"
+
+      - name: Install selected Apache native lifecycle prerequisites
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes build-essential apache2-dev libmodsecurity-dev
+
+      - name: Prepare reviewed Python dependency before runtime protection
+        run: |
+          set -euo pipefail
+          python3 modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/install-ci-dependencies.py --ci-toolcache \
+            --framework-lock modules/ModSecurity-test-Framework/requirements-ci.lock
+          python3 -m pip check
+
+      - name: Capture immutable Parent validation baseline
+        run: |
+          set -euo pipefail
+          python3 ci/tools/validate-submodule-candidate-state.py \
+            capture-parent-baseline \
+            --parent-root "$GITHUB_WORKSPACE" \
+            --github-env "$GITHUB_ENV"
+
+      - name: Check out the resolved descendant revision
+        run: |
+          set -euo pipefail
+          for revision in "$CURRENT_GITLINK_SHA" "$CANDIDATE_SHA"; do
+            if ! printf '%s\n' "$revision" | grep -Eq '^[0-9a-f]{40}$'; then
+              echo "Submodule revision is not a full SHA-1: $revision" >&2
+              exit 1
+            fi
+          done
+          declared_submodule_url="$(git config -f .gitmodules --get "submodule.$SUBMODULE_PATH.url")"
+          if [ "$declared_submodule_url" != "$SUBMODULE_URL" ]; then
+            echo "Parent submodule URL is not the official configured repository: $declared_submodule_url" >&2
+            exit 1
+          fi
+          # Only the reviewed Parent gitlink is initialized. Candidate nested
+          # worktrees remain uninitialized; their Gitlinks are read as Git objects.
+          git -c protocol.file.allow=never submodule update --init -- "$SUBMODULE_PATH"
+          submodule_origin="$(git -C "$SUBMODULE_PATH" remote get-url origin)"
+          if [ "$submodule_origin" != "$SUBMODULE_URL" ]; then
+            echo "Submodule origin is not the official configured repository: $submodule_origin" >&2
+            exit 1
+          fi
+          git -c core.hooksPath=/dev/null -C "$SUBMODULE_PATH" fetch --no-tags origin "$CURRENT_GITLINK_SHA"
+          git -c core.hooksPath=/dev/null -C "$SUBMODULE_PATH" fetch --no-tags origin "$CANDIDATE_SHA"
+          git -c core.hooksPath=/dev/null -C "$SUBMODULE_PATH" cat-file -e "$CURRENT_GITLINK_SHA^{commit}"
+          git -c core.hooksPath=/dev/null -C "$SUBMODULE_PATH" cat-file -e "$CANDIDATE_SHA^{commit}"
+          if ! git -c core.hooksPath=/dev/null -C "$SUBMODULE_PATH" merge-base --is-ancestor "$CURRENT_GITLINK_SHA" "$CANDIDATE_SHA"; then
+            echo "Candidate is not a descendant of the reviewed current Framework gitlink." >&2
+            exit 1
+          fi
+
+          # Framework owns its nested MRTS selection. Parent validates the
+          # Framework lineage only and never fetches nested commit objects.
+          git -c core.hooksPath=/dev/null -C "$SUBMODULE_PATH" checkout --detach "$CANDIDATE_SHA"
+
+      - name: Validate exact candidate Git state
+        run: |
+          set -euo pipefail
+          python3 ci/tools/validate-submodule-candidate-state.py \
+            validate \
+            --parent-root "$GITHUB_WORKSPACE" \
+            --submodule-path "$SUBMODULE_PATH" \
+            --current-gitlink-sha "$CURRENT_GITLINK_SHA" \
+            --candidate-sha "$CANDIDATE_SHA" \
+            --expected-parent-head "$EXPECTED_PARENT_HEAD" \
+            --expected-parent-hooks-sha256 "$EXPECTED_PARENT_HOOKS_SHA256" \
+            --allowed-nested-gitlink-path "$ALLOWED_NESTED_GITLINK_PATH" \
+            --allowed-nested-submodule-url "$ALLOWED_NESTED_SUBMODULE_URL"
+
+      - name: Validate Framework component-pin data contract
+        run: |
+          set -euo pipefail
+          # Project the Framework-owned nested pin as data, without making
+          # an independent MRTS release or ancestry decision in Parent.
+          candidate_mrts_sha="$(python3 -I -c '
+          import runpy, sys
+          from pathlib import Path
+          read = runpy.run_path("ci/lib/framework_revision_pins.py")["read_framework_mrts_gitlink"]
+          print(read(Path(sys.argv[1]), sys.argv[2]))
+          ' "$SUBMODULE_PATH" "$CANDIDATE_SHA")"
+          framework_common="$(mktemp "$RUNNER_TEMP/framework-common.XXXXXX")"
+          cleanup_framework_common() {
+            rm -f -- "$framework_common"
+          }
+          trap cleanup_framework_common EXIT
+          git -c core.hooksPath=/dev/null -C "$SUBMODULE_PATH" show \
+            "$CANDIDATE_SHA:ci/lib/common.sh" > "$framework_common"
+          test -s "$framework_common"
+          python3 ci/tools/sync-framework-component-versions.py \
+            --validate \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --framework-common "$framework_common" \
+            --framework-sha "$CANDIDATE_SHA" \
+            --mrts-sha "$candidate_mrts_sha"
+          python3 -I ci/tools/verify-framework-candidate-contract.py \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --candidate-sha "$CANDIDATE_SHA" \
+            --framework-common "$framework_common" \
+            --candidate-framework-root "$GITHUB_WORKSPACE/$SUBMODULE_PATH" \
+            --expected-candidate-mrts-sha "$candidate_mrts_sha" \
+            --expected-parent-framework-sha "$CURRENT_GITLINK_SHA"
+
+      - name: Project committed Common documents for atomic adoption
+        run: |
+          set -euo pipefail
+          python3 -I ci/tools/submodule-document-projection.py project-common-documents \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --parent-sha "$EXPECTED_PARENT_HEAD"
+
+      - name: Create private read-only candidate guard
+        id: create-readonly-candidate-sandbox-guard
+        run: |
+          set -euo pipefail
+          umask 077
+          write_root="$(mktemp -d "$RUNNER_TEMP/modsecurity-readonly-validation.XXXXXX")"
+          sudo -n chown root:root "$write_root"
+          sudo -n chmod 0711 "$write_root"
+          printf 'write_root=%s\n' "$write_root" >> "$GITHUB_OUTPUT"
+
+      - name: Prepare dedicated read-only candidate sandbox
+        id: prepare-readonly-candidate-sandbox
+        env:
+          VALIDATION_WRITE_ROOT: ${{ steps.create-readonly-candidate-sandbox-guard.outputs.write_root }}
+        run: |
+          set -euo pipefail
+          sudo -n groupadd --system modsecurity-validator
+          sudo -n useradd --system --no-create-home --shell /usr/sbin/nologin \
+            --gid modsecurity-validator modsecurity-validator
+          sandbox_prepare_output="$(sudo -n python3 -I ci/run-trusted-framework.py \
+            --tool readonly-prepare \
+            --connector-root "$GITHUB_WORKSPACE" \
+            --connector-revision "$EXPECTED_PARENT_HEAD" \
+            --source-reader-uid "$(id -u)" --source-reader-gid "$(id -g)" \
+            --trusted-framework-object -- \
+            --source-root "$GITHUB_WORKSPACE" \
+            --framework-root "$GITHUB_WORKSPACE/modules/ModSecurity-test-Framework" \
+            --write-root "$VALIDATION_WRITE_ROOT" \
+            --runner-temp "$RUNNER_TEMP" \
+            --validator-user modsecurity-validator \
+            --validator-group modsecurity-validator)"
+          printf '%s\n' "$sandbox_prepare_output"
+          case "$sandbox_prepare_output" in
+            READONLY_SUBMODULE_VALIDATION_SANDBOX_READY\ external=*\ source_inventory_sha256=*) ;;
+            *)
+              echo "Read-only validation sandbox did not report READY." >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Run quick check in the private read-only namespace
+        id: run-readonly-candidate-namespace
+        continue-on-error: true
+        env:
+          VALIDATION_WRITE_ROOT: ${{ steps.create-readonly-candidate-sandbox-guard.outputs.write_root }}
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+        run: |
+          set -euo pipefail
+          namespace_parent=""
+          cleanup_namespace_parent() {
+            namespace_status=$?
+            if [ -n "$namespace_parent" ]; then
+              sudo -n rmdir -- "$namespace_parent" || {
+                echo "Unable to remove readonly namespace parent" >&2
+                return 1
+              }
+            fi
+            return "$namespace_status"
+          }
+          trap cleanup_namespace_parent EXIT
+          namespace_parent="$(sudo -n mktemp -d /tmp/modsecurity-readonly-namespace.XXXXXX)"
+          sudo -n chown root:modsecurity-validator "$namespace_parent"
+          sudo -n chmod 0750 "$namespace_parent"
+          namespace_status=0
+          namespace_output="$(sudo -n python3 -I ci/run-trusted-framework.py \
+            --tool readonly-namespace \
+            --connector-root "$GITHUB_WORKSPACE" \
+            --connector-revision "$EXPECTED_PARENT_HEAD" \
+            --source-reader-uid "$(id -u)" --source-reader-gid "$(id -g)" \
+            --trusted-framework-object -- \
+            --source-root "$GITHUB_WORKSPACE" \
+            --framework-root "$GITHUB_WORKSPACE/modules/ModSecurity-test-Framework" \
+            --write-root "$VALIDATION_WRITE_ROOT" \
+            --external-root "$VALIDATION_WRITE_ROOT/external" \
+            --validator-user modsecurity-validator \
+            --validator-group modsecurity-validator \
+            --python "$EXPECTED_PYTHON" \
+            --namespace-parent "$namespace_parent")" || namespace_status=$?
+          printf '%s\n' "$namespace_output"
+          if [ "$namespace_status" -ne 0 ]; then
+            exit "$namespace_status"
+          fi
+          case "$namespace_output" in
+            *READONLY_SUBMODULE_VALIDATION_NAMESPACE_COMPLETE*) ;;
+            *)
+              echo "Read-only namespace runner did not report COMPLETE." >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Verify candidate source inventory and external outputs
+        if: ${{ always() && steps.prepare-readonly-candidate-sandbox.outcome == 'success' }}
+        env:
+          VALIDATION_WRITE_ROOT: ${{ steps.create-readonly-candidate-sandbox-guard.outputs.write_root }}
+        run: |
+          set -euo pipefail
+          verification_output="$(sudo -n python3 -I ci/run-trusted-framework.py \
+            --tool readonly-prepare \
+            --connector-root "$GITHUB_WORKSPACE" \
+            --connector-revision "$EXPECTED_PARENT_HEAD" \
+            --source-reader-uid "$(id -u)" --source-reader-gid "$(id -g)" \
+            --trusted-framework-object -- \
+            --source-root "$GITHUB_WORKSPACE" \
+            --framework-root "$GITHUB_WORKSPACE/modules/ModSecurity-test-Framework" \
+            --write-root "$VALIDATION_WRITE_ROOT" \
+            --runner-temp "$RUNNER_TEMP" \
+            --validator-user modsecurity-validator \
+            --validator-group modsecurity-validator \
+            --verify 2>&1)" || {
+              printf '%s\n' "$verification_output" >&2
+              case "$verification_output" in
+                *"source inventory changed"*) echo "VALIDATOR SOURCE MUTATION BLOCKED" >&2 ;;
+                *) echo "VALIDATOR WRITE-ROOT CONTRACT BLOCKED" >&2 ;;
+              esac
+              exit 1
+          }
+          printf '%s\n' "$verification_output"
+          # Restore only verified committed/projected bytes after immutable
+          # source verification, before the unchanged clean-Parent Git guard.
+          python3 -I ci/tools/submodule-document-projection.py restore-common-documents \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --parent-sha "$EXPECTED_PARENT_HEAD"
+          python3 ci/tools/validate-submodule-candidate-state.py \
+            validate \
+            --parent-root "$GITHUB_WORKSPACE" \
+            --submodule-path "$SUBMODULE_PATH" \
+            --current-gitlink-sha "$CURRENT_GITLINK_SHA" \
+            --candidate-sha "$CANDIDATE_SHA" \
+            --expected-parent-head "$EXPECTED_PARENT_HEAD" \
+            --expected-parent-hooks-sha256 "$EXPECTED_PARENT_HOOKS_SHA256" \
+            --allowed-nested-gitlink-path "$ALLOWED_NESTED_GITLINK_PATH" \
+            --allowed-nested-submodule-url "$ALLOWED_NESTED_SUBMODULE_URL"
+          git -c core.hooksPath=/dev/null diff --check
+          git -c core.hooksPath=/dev/null -C "$SUBMODULE_PATH" diff --check
+
+      - name: Enforce isolated candidate result after verification
+        if: ${{ always() }}
+        env:
+          SANDBOX_PREPARE_RESULT: ${{ steps.prepare-readonly-candidate-sandbox.outcome }}
+          CANDIDATE_RESULT: ${{ steps.run-readonly-candidate-namespace.outcome }}
+        run: |
+          set -euo pipefail
+          test "$SANDBOX_PREPARE_RESULT" = success
+          test "$CANDIDATE_RESULT" = success
+
+      - name: Seal verified submodule document projection
+        id: seal-submodule-documents
+        env:
+          VALIDATION_WRITE_ROOT: ${{ steps.create-readonly-candidate-sandbox-guard.outputs.write_root }}
+        run: |
+          set -euo pipefail
+          artifact_root="$RUNNER_TEMP/submodule-documents-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          sudo -n python3 -I ci/tools/submodule-document-projection.py seal \
+            --projection-root "$VALIDATION_WRITE_ROOT/external/submodule-docs" \
+            --artifact-root "$artifact_root" \
+            --parent-sha "$EXPECTED_PARENT_HEAD" \
+            --candidate-sha "$CANDIDATE_SHA" \
+            --run-id "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          # The validated candidate has exited. This tree contains only the
+          # helper's three fixed data files and manifest, with no links.
+          sudo -n chown -R "$(id -u):$(id -g)" "$artifact_root"
+          printf 'artifact_root=%s\n' "$artifact_root" >> "$GITHUB_OUTPUT"
+
+      - name: Upload verified submodule document data
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: submodule-documents-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.seal-submodule-documents.outputs.artifact_root }}
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Clean up private read-only candidate guard
+        if: ${{ always() && steps.create-readonly-candidate-sandbox-guard.outputs.write_root != '' }}
+        env:
+          VALIDATION_WRITE_ROOT: ${{ steps.create-readonly-candidate-sandbox-guard.outputs.write_root }}
+        run: |
+          set -euo pipefail
+          cleanup_output="$(sudo -n python3 -I ci/run-trusted-framework.py \
+            --tool readonly-prepare \
+            --connector-root "$GITHUB_WORKSPACE" \
+            --connector-revision "$EXPECTED_PARENT_HEAD" \
+            --source-reader-uid "$(id -u)" --source-reader-gid "$(id -g)" \
+            --trusted-framework-object -- \
+            --cleanup \
+            --source-root "$GITHUB_WORKSPACE" \
+            --framework-root "$GITHUB_WORKSPACE/modules/ModSecurity-test-Framework" \
+            --write-root "$VALIDATION_WRITE_ROOT" \
+            --runner-temp "$RUNNER_TEMP")"
+          printf '%s\n' "$cleanup_output"
+          case "$cleanup_output" in
+            READONLY_SUBMODULE_VALIDATION_SANDBOX_CLEANED\ write_root=*) ;;
+            *)
+              echo "Read-only validation guard cleanup did not report CLEANED." >&2
+              exit 1
+              ;;
+          esac
+
+  create-submodule-update-pr:
+    name: Create submodule update pull request
+    needs:
+      - resolve-submodule-update
+      - validate-submodule-update
+    if: >-
+      ${{
+        needs.resolve-submodule-update.result == 'success' &&
+        needs.resolve-submodule-update.outputs.changed == 'true' &&
+        needs.resolve-submodule-update.outputs.validation_only == 'false' &&
+        needs.validate-submodule-update.result == 'success'
+      }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    env:
+      CANDIDATE_SHA: ${{ needs.resolve-submodule-update.outputs.candidate_sha }}
+      CURRENT_GITLINK_SHA: ${{ needs.resolve-submodule-update.outputs.current_sha }}
+    steps:
+      - name: Checkout Parent repository without submodules
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          submodules: true
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Read the pinned Framework identity
+        id: framework-gitlink
+        shell: bash
+        run: |
+          set -euo pipefail
+          revision=$(git rev-parse HEAD:modules/ModSecurity-test-Framework)
+          printf '%s\n' "$revision" | grep -Eq '^[a-f0-9]{40}$'
+          actual_framework=$(git -C modules/ModSecurity-test-Framework rev-parse HEAD)
+          test "$actual_framework" = "$revision"
+          printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Python
+        id: setup-python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+          check-latest: false
+
+      - name: Verify Python interpreter contract
+        env:
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+        run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
+
+      - name: Bind explicit pinned Framework test context
+        shell: bash
+        env:
+          EXPECTED_FRAMEWORK_REVISION: ${{ steps.framework-gitlink.outputs.revision }}
+        run: |
+          set -euo pipefail
+          connector_root="${GITHUB_WORKSPACE:?}"
+          connector_revision=$(git -C "$connector_root" rev-parse HEAD)
+          python3 -I "$connector_root/ci/run-trusted-framework.py" \
+            --tool connector-context \
+            --connector-root "$connector_root" \
+            --connector-revision "$connector_revision" -- \
+            --connector-root "$connector_root" \
+            --connector-revision "$connector_revision" \
+            --framework-revision "$EXPECTED_FRAMEWORK_REVISION"
+
+      - name: Download verified documents from this workflow run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: submodule-documents-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/submodule-documents-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Prepare reviewed publisher parser dependency before credentials
+        run: |
+          set -euo pipefail
+          python3 modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/install-ci-dependencies.py --ci-toolcache \
+            --framework-lock modules/ModSecurity-test-Framework/requirements-ci.lock
+          python3 -m pip check
+          python3 -I -c 'import yaml'
+
+      - name: Verify submodule publisher GitHub App configuration
+        env:
+          WORKFLOW_UPDATER_APP_CLIENT_ID: ${{ vars.WORKFLOW_UPDATER_APP_CLIENT_ID }}
+          WORKFLOW_UPDATER_APP_PRIVATE_KEY: ${{ secrets.WORKFLOW_UPDATER_APP_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$WORKFLOW_UPDATER_APP_CLIENT_ID" ]; then
+            echo "::error::WORKFLOW_UPDATER_APP_CLIENT_ID repository variable is missing or empty" >&2
+            exit 1
+          fi
+          if [ -z "$WORKFLOW_UPDATER_APP_PRIVATE_KEY" ]; then
+            echo "::error::WORKFLOW_UPDATER_APP_PRIVATE_KEY repository secret is missing" >&2
+            exit 1
+          fi
+
+      - name: Mint repository-limited submodule publisher App token
+        id: publisher_app_token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.WORKFLOW_UPDATER_APP_CLIENT_ID }}
+          private-key: ${{ secrets.WORKFLOW_UPDATER_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.repository }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+
+      - name: Publish only a verified Framework gitlink through a safe maintenance state
+        id: publish
+        env:
+          GH_TOKEN: ${{ steps.publisher_app_token.outputs.token }}
+          EXPECTED_PR_AUTHOR: ${{ steps.publisher_app_token.outputs.app-slug }}[bot]
+        run: |
+          set -euo pipefail
+
+          # The App token authors PRs; UPDATER_NAME remains the Git commit identity.
+          if ! printf '%s\n' "$EXPECTED_PR_AUTHOR" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9-]*\[bot\]$'; then
+            echo "Publisher App PR author is missing or malformed." >&2
+            exit 1
+          fi
+
+          require_only_allowed_update_paths() {
+            changed_paths="$1"
+            while IFS= read -r changed_path; do
+              [ -n "$changed_path" ] || continue
+              if ! printf '%s\n' "$changed_path" | grep -Fqx \
+                -e "$SUBMODULE_PATH" \
+                -e connectors/lighttpd/lighttpd-version.contract \
+                -e connectors/lighttpd/SOURCE_MAP.json \
+                -e connectors/haproxy/htx-overlay/version-contract.json \
+                -e scripts/generate_compiler_guides.py \
+                -e ci/tooling/project-versions.lock.json \
+                -e .github/workflows/ci-findings-regressions.yml \
+                -e .github/workflows/lint.yml \
+                -e .github/workflows/nginx-root-broker.yml \
+                -e .github/workflows/protocol-contract.yml \
+                -e .github/workflows/quick-framework-check.yml \
+                -e .github/workflows/reusable-five-connectors-profile.yml \
+                -e .github/workflows/run-protected-nginx-exact-head.yml \
+                -e .github/workflows/run-protected-nginx-root-broker.yml \
+                -e .github/workflows/run-trusted-lighttpd-namespace-dispatch.yml \
+                -e .github/workflows/test-apache.yml \
+                -e .github/workflows/test-common.yml \
+                -e .github/workflows/test-connectors-with-crs-no-mrts.yml \
+                -e .github/workflows/test-full-smoke-sequential.yml \
+                -e .github/workflows/test-haproxy.yml \
+                -e .github/workflows/test-lighttpd.yml \
+                -e .github/workflows/test-nginx-exact-head.yml \
+                -e .github/workflows/test-nginx.yml \
+                -e docs/build/compilers/README.md \
+                -e docs/build/compilers/README.de.md \
+                -e docs/build/compilers/overview.md \
+                -e docs/build/compilers/overview.de.md \
+                -e docs/build/compilers/libmodsecurity.md \
+                -e docs/build/compilers/libmodsecurity.de.md \
+                -e docs/build/compilers/apache.md \
+                -e docs/build/compilers/apache.de.md \
+                -e docs/build/compilers/nginx.md \
+                -e docs/build/compilers/nginx.de.md \
+                -e docs/build/compilers/haproxy.md \
+                -e docs/build/compilers/haproxy.de.md \
+                -e docs/build/compilers/lighttpd.md \
+                -e docs/build/compilers/lighttpd.de.md \
+                -e common/docs/design.md \
+                -e common/docs/design.de.md \
+                -e examples/common/common-connector-configuration.md \
+                -e examples/common/common-connector-configuration.de.md \
+                -e examples/common/modsecurity-directives.md \
+                -e examples/common/modsecurity-directives.de.md \
+                -e examples/apache/configuration-reference.md \
+                -e examples/apache/configuration-reference.de.md \
+                -e reports/connector-configuration-inventory.json
+              then
+                  echo "Maintenance branch changes an unregistered path: $changed_path" >&2
+                  exit 1
+              fi
+            done <<EOF
+          $changed_paths
+          EOF
+          }
+
+          require_expected_update_raw() {
+            raw_diff="$1"
+            if ! printf '%s\n' "$raw_diff" | awk \
+              -v submodule_path="$SUBMODULE_PATH" \
+              '
+                $6 == submodule_path {
+                  records += 1
+                  if ($1 == ":160000" && $2 == "160000" && $5 == "M") {
+                    gitlinks += 1
+                  } else {
+                    invalid = 1
+                  }
+                  next
+                }
+
+
+                $6 == "common/docs/design.md" ||
+                $6 == "common/docs/design.de.md" ||
+                $6 == "examples/common/common-connector-configuration.md" ||
+                $6 == "examples/common/common-connector-configuration.de.md" ||
+                $6 == "examples/common/modsecurity-directives.md" ||
+                $6 == "examples/common/modsecurity-directives.de.md" ||
+                $6 == "examples/apache/configuration-reference.md" ||
+                $6 == "examples/apache/configuration-reference.de.md" ||
+                $6 == "reports/connector-configuration-inventory.json" {
+                  records += 1
+                  if ($1 != ":100644" || $2 != "100644" || $5 != "M") {
+                    invalid = 1
+                  }
+                  next
+                }
+
+                $6 == "connectors/lighttpd/lighttpd-version.contract" ||
+                $6 == "connectors/lighttpd/SOURCE_MAP.json" ||
+                $6 == "connectors/haproxy/htx-overlay/version-contract.json" ||
+                $6 == "scripts/generate_compiler_guides.py" ||
+                $6 == "ci/tooling/project-versions.lock.json" ||
+                $6 == ".github/workflows/ci-findings-regressions.yml" ||
+                $6 == ".github/workflows/lint.yml" ||
+                $6 == ".github/workflows/nginx-root-broker.yml" ||
+                $6 == ".github/workflows/protocol-contract.yml" ||
+                $6 == ".github/workflows/quick-framework-check.yml" ||
+                $6 == ".github/workflows/reusable-five-connectors-profile.yml" ||
+                $6 == ".github/workflows/run-protected-nginx-exact-head.yml" ||
+                $6 == ".github/workflows/run-protected-nginx-root-broker.yml" ||
+                $6 == ".github/workflows/run-trusted-lighttpd-namespace-dispatch.yml" ||
+                $6 == ".github/workflows/test-apache.yml" ||
+                $6 == ".github/workflows/test-common.yml" ||
+                $6 == ".github/workflows/test-connectors-with-crs-no-mrts.yml" ||
+                $6 == ".github/workflows/test-full-smoke-sequential.yml" ||
+                $6 == ".github/workflows/test-haproxy.yml" ||
+                $6 == ".github/workflows/test-lighttpd.yml" ||
+                $6 == ".github/workflows/test-nginx-exact-head.yml" ||
+                $6 == ".github/workflows/test-nginx.yml" ||
+                $6 == "docs/build/compilers/README.md" ||
+                $6 == "docs/build/compilers/README.de.md" ||
+                $6 == "docs/build/compilers/overview.md" ||
+                $6 == "docs/build/compilers/overview.de.md" ||
+                $6 == "docs/build/compilers/libmodsecurity.md" ||
+                $6 == "docs/build/compilers/libmodsecurity.de.md" ||
+                $6 == "docs/build/compilers/apache.md" ||
+                $6 == "docs/build/compilers/apache.de.md" ||
+                $6 == "docs/build/compilers/nginx.md" ||
+                $6 == "docs/build/compilers/nginx.de.md" ||
+                $6 == "docs/build/compilers/haproxy.md" ||
+                $6 == "docs/build/compilers/haproxy.de.md" ||
+                $6 == "docs/build/compilers/lighttpd.md" ||
+                $6 == "docs/build/compilers/lighttpd.de.md" {
+                  records += 1
+                  if ($1 !~ /^:100[0-7][0-7][0-7]$/ || $2 !~ /^100[0-7][0-7][0-7]$/ || $1 != ":" $2 || $5 != "M") {
+                    invalid = 1
+                  }
+                  next
+                }
+
+                NF {
+                  records += 1
+                  invalid = 1
+                }
+
+                END {
+                  exit (records >= 1 && gitlinks == 1 && !invalid) ? 0 : 1
+                }
+              '
+            then
+              echo "Maintenance change is not the expected Framework gitlink plus registered component-pin update." >&2
+              printf '%s\n' "$raw_diff" >&2
+              exit 1
+            fi
+          }
+
+          read_update_branch() {
+            remote_refs="$(git ls-remote --heads origin "refs/heads/$UPDATE_BRANCH")"
+            remote_ref_count="$(printf '%s\n' "$remote_refs" | awk 'NF { count += 1 } END { print count + 0 }')"
+            case "$remote_ref_count" in
+              0)
+                UPDATE_BRANCH_PRESENT=false
+                EXPECTED_REMOTE_HEAD=""
+                ;;
+              1)
+                remote_ref="$(printf '%s\n' "$remote_refs" | awk 'NF { print $2 }')"
+                EXPECTED_REMOTE_HEAD="$(printf '%s\n' "$remote_refs" | awk 'NF { print $1 }')"
+                if [ "$remote_ref" != "refs/heads/$UPDATE_BRANCH" ] || ! printf '%s\n' "$EXPECTED_REMOTE_HEAD" | grep -Eq '^[0-9a-f]{40}$'; then
+                  echo "Maintenance branch resolution is malformed: $remote_refs" >&2
+                  exit 1
+                fi
+                UPDATE_BRANCH_PRESENT=true
+                ;;
+              *)
+                echo "Maintenance branch resolution is ambiguous: $remote_ref_count records." >&2
+                exit 1
+                ;;
+            esac
+          }
+
+          read_open_prs() {
+            OPEN_PR_COUNT="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+              -f state=open \
+              -f base="$DEFAULT_BRANCH" \
+              -f head="${GITHUB_REPOSITORY_OWNER}:$UPDATE_BRANCH" \
+              -f per_page=100 \
+              --jq 'length')"
+            case "$OPEN_PR_COUNT" in
+              0)
+                OPEN_PR_NUMBER=""
+                ;;
+              1)
+                OPEN_PR_NUMBER="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+                  -f state=open \
+                  -f base="$DEFAULT_BRANCH" \
+                  -f head="${GITHUB_REPOSITORY_OWNER}:$UPDATE_BRANCH" \
+                  -f per_page=100 \
+                  --jq '.[0].number')"
+                if ! printf '%s\n' "$OPEN_PR_NUMBER" | grep -Eq '^[1-9][0-9]*$'; then
+                  echo "Open maintenance pull request number is malformed: $OPEN_PR_NUMBER" >&2
+                  exit 1
+                fi
+                ;;
+              *)
+                echo "Expected zero or one open maintenance pull request, got $OPEN_PR_COUNT." >&2
+                exit 1
+                ;;
+            esac
+          }
+
+          verify_open_pr_identity() {
+            pr_number="$1"
+            expected_head="$2"
+            pr_state="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.state')"
+            pr_base="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.base.ref')"
+            pr_head="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.head.ref')"
+            pr_head_sha="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.head.sha')"
+            pr_draft="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.draft')"
+            pr_title="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.title')"
+            pr_author="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.user.login')"
+            # gh's --jq output renders JSON null as an empty shell value. Keep
+            # a non-empty sentinel only for a present, JSON-null field; every
+            # enabled, malformed, or missing state stays fail-closed.
+            pr_auto_merge="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq 'if (has("auto_merge") and (.auto_merge == null)) then "null" else "auto-merge-present" end')"
+            pr_base_repo="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.base.repo.full_name')"
+            pr_head_repo="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.head.repo.full_name')"
+            pr_body="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.body // ""')"
+            marker_count="$(printf '%s\n' "$pr_body" | awk -v marker="$PR_MARKER" '$0 == marker { count += 1 } END { print count + 0 }')"
+            title_match=false
+            head_sha_match=false
+            auto_merge_present=true
+            [ "$pr_title" = "$PR_TITLE" ] && title_match=true
+            [ "$pr_head_sha" = "$expected_head" ] && head_sha_match=true
+            [ "$pr_auto_merge" = "null" ] && auto_merge_present=false
+            if [ "$pr_state" != "open" ] || [ "$pr_base" != "$DEFAULT_BRANCH" ] || [ "$pr_head" != "$UPDATE_BRANCH" ] || [ "$head_sha_match" != "true" ] || [ "$title_match" != "true" ] || [ "$pr_author" != "$EXPECTED_PR_AUTHOR" ] || [ "$auto_merge_present" != "false" ] || [ "$marker_count" != "1" ] || [ "$pr_base_repo" != "$GITHUB_REPOSITORY" ] || [ "$pr_head_repo" != "$GITHUB_REPOSITORY" ]; then
+              echo "Open maintenance PR identity verification failed:" >&2
+              printf 'state=%s\nbase=%s\nhead=%s\nhead_sha_match=%s\ndraft=%s\ntitle_match=%s\nauthor=%s\nauto_merge_present=%s\nmarker_count=%s\n' \
+                "$pr_state" "$pr_base" "$pr_head" "$head_sha_match" "$pr_draft" "$title_match" "$pr_author" "$auto_merge_present" "$marker_count" >&2
+              exit 1
+            fi
+          }
+
+          verify_open_draft_pr() {
+            pr_number="$1"
+            expected_head="$2"
+            verify_open_pr_identity "$pr_number" "$expected_head"
+            if [ "$pr_draft" != "true" ]; then
+              echo "Open maintenance PR final verification failed: draft=$pr_draft" >&2
+              exit 1
+            fi
+          }
+
+          ensure_open_pr_is_draft() {
+            pr_number="$1"
+            expected_head="$2"
+            verify_open_pr_identity "$pr_number" "$expected_head"
+            case "$pr_draft" in
+              true)
+                return 0
+                ;;
+              false)
+                # Re-read both independently controlled objects and every identity
+                # field immediately before the only permitted PR mutation.
+                read_update_branch
+                if [ "$UPDATE_BRANCH_PRESENT" != true ] || [ "$EXPECTED_REMOTE_HEAD" != "$expected_head" ]; then
+                  echo "Maintenance branch changed before Draft enforcement." >&2
+                  exit 1
+                fi
+                verify_open_pr_identity "$pr_number" "$expected_head"
+                if [ "$pr_draft" != "false" ]; then
+                  echo "Maintenance PR Draft state changed before enforcement: $pr_draft" >&2
+                  exit 1
+                fi
+                gh pr ready "$pr_number" --repo "$GITHUB_REPOSITORY" --undo
+                ;;
+              *)
+                echo "Maintenance PR Draft state is malformed: $pr_draft" >&2
+                exit 1
+                ;;
+            esac
+            verify_open_draft_pr "$pr_number" "$expected_head"
+          }
+
+          require_single_updater_commit() {
+            commit="$1"
+            parent_shas="$(git show -s --format=%P "$commit")"
+            parent_count="$(printf '%s\n' "$parent_shas" | awk 'NF { count += NF } END { print count + 0 }')"
+            if [ "$parent_count" != "1" ]; then
+              echo "Maintenance commit does not have exactly one parent: $commit" >&2
+              exit 1
+            fi
+            if [ "$(git show -s --format=%an "$commit")" != "$UPDATER_NAME" ] || [ "$(git show -s --format=%ae "$commit")" != "$UPDATER_EMAIL" ] || [ "$(git show -s --format=%cn "$commit")" != "$UPDATER_NAME" ] || [ "$(git show -s --format=%ce "$commit")" != "$UPDATER_EMAIL" ] || [ "$(git show -s --format=%s "$commit")" != "$PR_TITLE" ]; then
+              echo "Maintenance commit metadata is not updater-conformant: $commit" >&2
+              exit 1
+            fi
+            commit_paths="$(git diff-tree --no-commit-id --name-only -r "$commit")"
+            require_only_allowed_update_paths "$commit_paths"
+            commit_raw="$(git diff-tree --no-commit-id --raw --no-abbrev --no-renames -r "$commit")"
+            require_expected_update_raw "$commit_raw"
+          }
+
+          verify_open_branch_history() {
+            git fetch --no-tags origin "refs/heads/$UPDATE_BRANCH:refs/remotes/origin/$UPDATE_BRANCH"
+            merge_base="$(git merge-base "origin/$DEFAULT_BRANCH" "origin/$UPDATE_BRANCH")"
+            if [ -z "$merge_base" ]; then
+              echo "Open maintenance branch has no default-branch merge base." >&2
+              exit 1
+            fi
+            branch_commits="$(git rev-list --reverse "$merge_base..origin/$UPDATE_BRANCH")"
+            branch_commit_count="$(printf '%s\n' "$branch_commits" | awk 'NF { count += 1 } END { print count + 0 }')"
+            if [ "$branch_commit_count" != "1" ]; then
+              echo "Open maintenance branch has unexpected commit history." >&2
+              exit 1
+            fi
+            require_single_updater_commit "$branch_commits"
+            branch_paths="$(git diff --name-only "$merge_base" "origin/$UPDATE_BRANCH")"
+            require_only_allowed_update_paths "$branch_paths"
+          }
+
+          read_matching_merged_pr() {
+            merged_pr_numbers="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+              -f state=closed \
+              -f base="$DEFAULT_BRANCH" \
+              -f head="${GITHUB_REPOSITORY_OWNER}:$UPDATE_BRANCH" \
+              -f per_page=100 \
+              --jq ".[] | select(.merged_at != null and .head.sha == \"$EXPECTED_REMOTE_HEAD\") | .number")"
+            MERGED_PR_COUNT="$(printf '%s\n' "$merged_pr_numbers" | awk 'NF { count += 1 } END { print count + 0 }')"
+            if [ "$MERGED_PR_COUNT" != "1" ]; then
+              echo "Expected one merged updater pull request for maintenance head $EXPECTED_REMOTE_HEAD, got $MERGED_PR_COUNT." >&2
+              exit 1
+            fi
+            MERGED_PR_NUMBER="$(printf '%s\n' "$merged_pr_numbers" | awk 'NF { print }')"
+            if ! printf '%s\n' "$MERGED_PR_NUMBER" | grep -Eq '^[1-9][0-9]*$'; then
+              echo "Merged maintenance pull request number is malformed: $MERGED_PR_NUMBER" >&2
+              exit 1
+            fi
+          }
+
+          verify_merged_pr() {
+            pr_number="$1"
+            expected_head="$2"
+            pr_state="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.state')"
+            pr_base="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.base.ref')"
+            pr_head="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.head.ref')"
+            pr_head_sha="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.head.sha')"
+            pr_title="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.title')"
+            pr_author="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.user.login')"
+            pr_merged_at="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.merged_at')"
+            pr_merge_sha="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.merge_commit_sha')"
+            pr_base_repo="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.base.repo.full_name')"
+            pr_head_repo="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.head.repo.full_name')"
+            pr_body="$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls/$pr_number" --jq '.body // ""')"
+            marker_count="$(printf '%s\n' "$pr_body" | awk -v marker="$PR_MARKER" '$0 == marker { count += 1 } END { print count + 0 }')"
+            if [ "$pr_state" != "closed" ] || [ "$pr_base" != "$DEFAULT_BRANCH" ] || [ "$pr_head" != "$UPDATE_BRANCH" ] || [ "$pr_head_sha" != "$expected_head" ] || [ "$pr_title" != "$PR_TITLE" ] || [ "$pr_author" != "$EXPECTED_PR_AUTHOR" ] || [ "$pr_merged_at" = "null" ] || [ -z "$pr_merged_at" ] || [ "$pr_base_repo" != "$GITHUB_REPOSITORY" ] || [ "$pr_head_repo" != "$GITHUB_REPOSITORY" ] || [ "$marker_count" != "1" ]; then
+              echo "Merged maintenance pull request is not updater-conformant." >&2
+              exit 1
+            fi
+            # Reviewed remediation commits may have human authors and touch
+            # additional paths. Trust only the exact merged App PR head, whose
+            # merge commit is already part of the current default branch.
+            if ! printf '%s\n' "$pr_merge_sha" | grep -Eq '^[0-9a-f]{40}$' || ! git cat-file -e "$pr_merge_sha^{commit}" || ! git merge-base --is-ancestor "$pr_merge_sha" "origin/$DEFAULT_BRANCH"; then
+              echo "Merged maintenance PR merge commit is not reachable from the current default branch." >&2
+              exit 1
+            fi
+          }
+
+          remote_refs="$(git ls-remote --exit-code "$SUBMODULE_URL" "$SUBMODULE_REF")"
+          remote_ref_count="$(printf '%s\n' "$remote_refs" | awk 'NF { count += 1 } END { print count + 0 }')"
+          if [ "$remote_ref_count" != "1" ]; then
+            echo "Official submodule ref changed to an ambiguous state before publication." >&2
+            exit 1
+          fi
+          expected_ref="$(printf '%s\n' "$remote_refs" | awk 'NF { print $2 }')"
+          expected_sha="$(printf '%s\n' "$remote_refs" | awk 'NF { print $1 }')"
+          if [ "$expected_ref" != "$SUBMODULE_REF" ] || ! printf '%s\n' "$expected_sha" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "Official submodule ref is malformed before publication." >&2
+            exit 1
+          fi
+          if ! printf '%s\n' "$CANDIDATE_SHA" | grep -Eq '^[0-9a-f]{40}$' || [ "$expected_sha" != "$CANDIDATE_SHA" ]; then
+            echo "Official submodule branch changed after validation; refusing to publish $CANDIDATE_SHA." >&2
+            exit 1
+          fi
+
+          git fetch --no-tags origin "refs/heads/$DEFAULT_BRANCH:refs/remotes/origin/$DEFAULT_BRANCH"
+          MASTER_HEAD="$(git rev-parse "origin/$DEFAULT_BRANCH")"
+          if ! printf '%s\n' "$MASTER_HEAD" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "Current Parent master is not a full SHA-1: $MASTER_HEAD" >&2
+            exit 1
+          fi
+          master_entry="$(git ls-tree "$MASTER_HEAD" -- "$SUBMODULE_PATH")"
+          master_entry_count="$(printf '%s\n' "$master_entry" | awk 'NF { count += 1 } END { print count + 0 }')"
+          MASTER_GITLINK_MODE="$(printf '%s\n' "$master_entry" | awk 'NF { print $1 }')"
+          MASTER_GITLINK_TYPE="$(printf '%s\n' "$master_entry" | awk 'NF { print $2 }')"
+          MASTER_OLD_SHA="$(printf '%s\n' "$master_entry" | awk 'NF { print $3 }')"
+          MASTER_GITLINK_PATH="$(printf '%s\n' "$master_entry" | awk 'NF { print $4 }')"
+          if [ "$master_entry_count" != "1" ] || [ "$MASTER_GITLINK_MODE" != "160000" ] || [ "$MASTER_GITLINK_TYPE" != "commit" ] || [ "$MASTER_GITLINK_PATH" != "$SUBMODULE_PATH" ] || ! printf '%s\n' "$MASTER_OLD_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "Current Parent master does not contain the expected Framework gitlink." >&2
+            exit 1
+          fi
+          if ! printf '%s\n' "$CURRENT_GITLINK_SHA" | grep -Eq '^[0-9a-f]{40}$' || [ "$MASTER_OLD_SHA" != "$CURRENT_GITLINK_SHA" ]; then
+            echo "Parent master Framework gitlink changed after resolution; refusing to publish a stale candidate transition." >&2
+            exit 1
+          fi
+          if [ "$MASTER_OLD_SHA" = "$CANDIDATE_SHA" ]; then
+            echo "Current Parent master already points to the validated Framework candidate; no branch or pull request will be changed."
+            printf 'published=false\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          read_open_prs
+          read_update_branch
+          ORIGINAL_REMOTE_HEAD="$EXPECTED_REMOTE_HEAD"
+          case "$OPEN_PR_COUNT:$UPDATE_BRANCH_PRESENT" in
+            0:false)
+              BRANCH_STATE=A
+              ;;
+            1:true)
+              BRANCH_STATE=B
+              ensure_open_pr_is_draft "$OPEN_PR_NUMBER" "$EXPECTED_REMOTE_HEAD"
+              verify_open_draft_pr "$OPEN_PR_NUMBER" "$EXPECTED_REMOTE_HEAD"
+              verify_open_branch_history
+              ;;
+            0:true)
+              BRANCH_STATE=C
+              git fetch --no-tags origin "refs/heads/$UPDATE_BRANCH:refs/remotes/origin/$UPDATE_BRANCH"
+              read_matching_merged_pr
+              verify_merged_pr "$MERGED_PR_NUMBER" "$EXPECTED_REMOTE_HEAD"
+              ;;
+            *)
+              echo "Unsafe maintenance branch/pull-request state: branch=$UPDATE_BRANCH_PRESENT open_prs=$OPEN_PR_COUNT." >&2
+              exit 1
+              ;;
+          esac
+
+          git checkout --detach "$MASTER_HEAD"
+          declared_submodule_url="$(git config -f .gitmodules --get "submodule.$SUBMODULE_PATH.url")"
+          if [ "$declared_submodule_url" != "$SUBMODULE_URL" ]; then
+            echo "Parent submodule URL is not the official configured repository: $declared_submodule_url" >&2
+            exit 1
+          fi
+          # Initialize just the trusted Parent gitlink. Candidate nested
+          # submodules are neither initialized nor fetched by this publisher.
+          git -c protocol.file.allow=never submodule update --init -- "$SUBMODULE_PATH"
+          submodule_origin="$(git -C "$SUBMODULE_PATH" remote get-url origin)"
+          if [ "$submodule_origin" != "$SUBMODULE_URL" ]; then
+            echo "Submodule origin is not the official configured repository: $submodule_origin" >&2
+            exit 1
+          fi
+          git -c core.hooksPath=/dev/null -C "$SUBMODULE_PATH" fetch --no-tags origin "$CANDIDATE_SHA"
+          git -c core.hooksPath=/dev/null -C "$SUBMODULE_PATH" cat-file -e "$MASTER_OLD_SHA^{commit}"
+          git -c core.hooksPath=/dev/null -C "$SUBMODULE_PATH" cat-file -e "$CANDIDATE_SHA^{commit}"
+          if ! git -c core.hooksPath=/dev/null -C "$SUBMODULE_PATH" merge-base --is-ancestor "$MASTER_OLD_SHA" "$CANDIDATE_SHA"; then
+            echo "Candidate is not a descendant of the current reviewed Framework gitlink." >&2
+            exit 1
+          fi
+          # Independently derive the nested projection from the same exact
+          # Framework object in this publisher; no MRTS repository is needed.
+          candidate_mrts_sha="$(python3 -I -c '
+          import runpy, sys
+          from pathlib import Path
+          read = runpy.run_path("ci/lib/framework_revision_pins.py")["read_framework_mrts_gitlink"]
+          print(read(Path(sys.argv[1]), sys.argv[2]))
+          ' "$SUBMODULE_PATH" "$CANDIDATE_SHA")"
+          framework_common="$(mktemp "$RUNNER_TEMP/framework-common.XXXXXX")"
+          cleanup_framework_common() {
+            rm -f -- "$framework_common"
+          }
+          trap cleanup_framework_common EXIT
+          git -c core.hooksPath=/dev/null -C "$SUBMODULE_PATH" show \
+            "$CANDIDATE_SHA:ci/lib/common.sh" > "$framework_common"
+          test -s "$framework_common"
+
+          git read-tree "$MASTER_HEAD"
+          git update-index \
+            --add \
+            --cacheinfo "160000,$CANDIDATE_SHA,$SUBMODULE_PATH"
+          # Confirm the checked Parent projection still matches the reviewed
+          # gitlink before the privileged job transforms it to the candidate.
+          python3 -I ci/tools/verify-framework-candidate-contract.py \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --candidate-sha "$CANDIDATE_SHA" \
+            --framework-common "$framework_common" \
+            --candidate-framework-root "$GITHUB_WORKSPACE/$SUBMODULE_PATH" \
+            --expected-candidate-mrts-sha "$candidate_mrts_sha" \
+            --expected-parent-framework-sha "$MASTER_OLD_SHA"
+          python3 ci/tools/sync-framework-component-versions.py \
+            --sync \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --framework-common "$framework_common" \
+            --framework-sha "$CANDIDATE_SHA" \
+            --mrts-sha "$candidate_mrts_sha"
+          python3 ci/tools/sync-framework-component-versions.py \
+            --check \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --framework-common "$framework_common" \
+            --framework-sha "$CANDIDATE_SHA" \
+            --mrts-sha "$candidate_mrts_sha"
+          python3 -I ci/tools/verify-framework-candidate-contract.py \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --candidate-sha "$CANDIDATE_SHA" \
+            --framework-common "$framework_common" \
+            --candidate-framework-root "$GITHUB_WORKSPACE/$SUBMODULE_PATH" \
+            --expected-candidate-mrts-sha "$candidate_mrts_sha" \
+            --expected-parent-framework-sha "$CANDIDATE_SHA"
+          python3 scripts/generate_compiler_guides.py
+          # Reconstruct exact product-primary bytes from trusted master.
+          python3 ci/tools/sync-framework-component-versions.py \
+            --verify-primary \
+            --base "$MASTER_HEAD" \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --framework-common "$framework_common" \
+            --framework-sha "$CANDIDATE_SHA" \
+            --mrts-sha "$candidate_mrts_sha"
+          # Independently derive the same six Common documents from
+          # reviewed Parent bytes; candidate artifacts still admit three files.
+          python3 -I ci/tools/submodule-document-projection.py project-common-documents \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --parent-sha "$MASTER_HEAD"
+          # Copy only the three data blobs sealed by the successful tokenless
+          # validator. This trusted Parent helper imports no Framework code.
+          python3 -I ci/tools/submodule-document-projection.py apply \
+            --artifact-root "$RUNNER_TEMP/submodule-documents-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --parent-sha "$MASTER_HEAD" \
+            --candidate-sha "$CANDIDATE_SHA" \
+            --run-id "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git -c core.hooksPath=/dev/null add -- \
+            connectors/lighttpd/lighttpd-version.contract \
+            connectors/lighttpd/SOURCE_MAP.json \
+            connectors/haproxy/htx-overlay/version-contract.json \
+            scripts/generate_compiler_guides.py \
+            ci/tooling/project-versions.lock.json \
+            .github/workflows/ci-findings-regressions.yml \
+            .github/workflows/lint.yml \
+            .github/workflows/nginx-root-broker.yml \
+            .github/workflows/protocol-contract.yml \
+            .github/workflows/quick-framework-check.yml \
+            .github/workflows/reusable-five-connectors-profile.yml \
+            .github/workflows/run-protected-nginx-exact-head.yml \
+            .github/workflows/run-protected-nginx-root-broker.yml \
+            .github/workflows/run-trusted-lighttpd-namespace-dispatch.yml \
+            .github/workflows/test-apache.yml \
+            .github/workflows/test-common.yml \
+            .github/workflows/test-connectors-with-crs-no-mrts.yml \
+            .github/workflows/test-full-smoke-sequential.yml \
+            .github/workflows/test-haproxy.yml \
+            .github/workflows/test-lighttpd.yml \
+            .github/workflows/test-nginx-exact-head.yml \
+            .github/workflows/test-nginx.yml \
+            docs/build/compilers/README.md \
+            docs/build/compilers/README.de.md \
+            docs/build/compilers/overview.md \
+            docs/build/compilers/overview.de.md \
+            docs/build/compilers/libmodsecurity.md \
+            docs/build/compilers/libmodsecurity.de.md \
+            docs/build/compilers/apache.md \
+            docs/build/compilers/apache.de.md \
+            docs/build/compilers/nginx.md \
+            docs/build/compilers/nginx.de.md \
+            docs/build/compilers/haproxy.md \
+            docs/build/compilers/haproxy.de.md \
+            docs/build/compilers/lighttpd.md \
+            docs/build/compilers/lighttpd.de.md \
+            common/docs/design.md \
+            common/docs/design.de.md \
+            examples/common/common-connector-configuration.md \
+            examples/common/common-connector-configuration.de.md \
+            examples/common/modsecurity-directives.md \
+            examples/common/modsecurity-directives.de.md \
+            examples/apache/configuration-reference.md \
+            examples/apache/configuration-reference.de.md \
+            reports/connector-configuration-inventory.json
+
+          python3 ci/tools/sync-framework-component-versions.py \
+            --verify-primary \
+            --base "$MASTER_HEAD" \
+            --staged \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --framework-common "$framework_common" \
+            --framework-sha "$CANDIDATE_SHA" \
+            --mrts-sha "$candidate_mrts_sha"
+
+          changed_paths="$(
+            git diff \
+              --cached \
+              --name-only \
+              "$MASTER_HEAD"
+          )"
+          require_only_allowed_update_paths "$changed_paths"
+
+          # git diff --raw abbreviates object IDs by default. The updater compares
+          # exact SHA-40 values, so require unabbreviated IDs and exactly one gitlink
+          # modification record.
+          staged_update_diff="$(
+            git diff \
+              --cached \
+              --raw \
+              --no-abbrev \
+              --no-renames \
+              "$MASTER_HEAD"
+          )"
+          require_expected_update_raw "$staged_update_diff"
+          if ! printf '%s\n' "$staged_update_diff" | awk \
+            -v old="$MASTER_OLD_SHA" \
+            -v new="$CANDIDATE_SHA" \
+            -v path="$SUBMODULE_PATH" \
+            '$1 == ":160000" && $2 == "160000" && $3 == old && $4 == new && $5 == "M" && $6 == path { count += 1 } END { exit count == 1 ? 0 : 1 }'
+          then
+            echo "Staged update does not contain the exact expected Framework gitlink transition." >&2
+            printf '%s\n' "$staged_update_diff" >&2
+            exit 1
+          fi
+
+          git diff --cached --check "$MASTER_HEAD"
+          tree="$(git write-tree)"
+          git config user.name "$UPDATER_NAME"
+          git config user.email "$UPDATER_EMAIL"
+          NEW_COMMIT="$(git commit-tree "$tree" -p "$MASTER_HEAD" -m "$PR_TITLE")"
+          if ! printf '%s\n' "$NEW_COMMIT" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "Generated maintenance commit is malformed: $NEW_COMMIT" >&2
+            exit 1
+          fi
+
+          git fetch --no-tags origin "refs/heads/$DEFAULT_BRANCH:refs/remotes/origin/$DEFAULT_BRANCH"
+          if [ "$(git rev-parse "origin/$DEFAULT_BRANCH")" != "$MASTER_HEAD" ]; then
+            echo "Parent master changed during publication preparation; refusing to publish a stale gitlink update." >&2
+            exit 1
+          fi
+          read_open_prs
+          read_update_branch
+          case "$BRANCH_STATE" in
+            A)
+              if [ "$OPEN_PR_COUNT" != "0" ] || [ "$UPDATE_BRANCH_PRESENT" != false ]; then
+                echo "Maintenance state changed before normal branch creation." >&2
+                exit 1
+              fi
+              gh auth setup-git
+              git push origin "$NEW_COMMIT:refs/heads/$UPDATE_BRANCH"
+              ;;
+            B)
+              if [ "$OPEN_PR_COUNT" != "1" ] || [ "$UPDATE_BRANCH_PRESENT" != true ] || [ "$EXPECTED_REMOTE_HEAD" != "$ORIGINAL_REMOTE_HEAD" ]; then
+                echo "Maintenance branch or pull request changed before lease-bound update." >&2
+                exit 1
+              fi
+              verify_open_draft_pr "$OPEN_PR_NUMBER" "$EXPECTED_REMOTE_HEAD"
+              gh auth setup-git
+              git push --force-with-lease="refs/heads/$UPDATE_BRANCH:$EXPECTED_REMOTE_HEAD" origin "$NEW_COMMIT:refs/heads/$UPDATE_BRANCH"
+              ;;
+            C)
+              if [ "$OPEN_PR_COUNT" != "0" ] || [ "$UPDATE_BRANCH_PRESENT" != true ] || [ "$EXPECTED_REMOTE_HEAD" != "$ORIGINAL_REMOTE_HEAD" ]; then
+                echo "Maintenance branch or pull request changed before lease-bound reuse." >&2
+                exit 1
+              fi
+              read_matching_merged_pr
+              verify_merged_pr "$MERGED_PR_NUMBER" "$EXPECTED_REMOTE_HEAD"
+              gh auth setup-git
+              git push --force-with-lease="refs/heads/$UPDATE_BRANCH:$EXPECTED_REMOTE_HEAD" origin "$NEW_COMMIT:refs/heads/$UPDATE_BRANCH"
+              ;;
+            *)
+              echo "Unrecognized maintenance branch state: $BRANCH_STATE" >&2
+              exit 1
+              ;;
+          esac
+
+          read_update_branch
+          if [ "$EXPECTED_REMOTE_HEAD" != "$NEW_COMMIT" ]; then
+            echo "Maintenance branch did not advance to the exact generated commit." >&2
+            exit 1
+          fi
+
+          pr_body="$RUNNER_TEMP/submodule-update-pr-body.md"
+          cat > "$pr_body" <<EOF
+          $PR_MARKER
+
+          Automated Framework gitlink and component-pin update.
+
+          - Previous Framework gitlink: $MASTER_OLD_SHA
+          - Proposed Framework gitlink: $CANDIDATE_SHA
+          - Validation: the isolated read-only quick check passed.
+          - Component pins: synchronized from the candidate's statically parsed ci/lib/common.sh and rechecked before staging.
+          - MRTS: nested pin projected from the exact Framework commit; no independent Parent MRTS ancestry or release check.
+          - Changed paths: Framework gitlink, registered Parent product component-pin contracts, six Common documents independently derived from committed Parent bytes, and the three source-backed generated Apache/inventory files sealed by the isolated validator.
+          - Merge: no automatic merge.
+          EOF
+
+          case "$BRANCH_STATE" in
+            B)
+              verify_open_draft_pr "$OPEN_PR_NUMBER" "$NEW_COMMIT"
+              gh pr edit "$OPEN_PR_NUMBER" --repo "$GITHUB_REPOSITORY" --title "$PR_TITLE" --body-file "$pr_body"
+              verify_open_draft_pr "$OPEN_PR_NUMBER" "$NEW_COMMIT"
+              ;;
+            A|C)
+              read_open_prs
+              if [ "$OPEN_PR_COUNT" != "0" ]; then
+                echo "A pull request appeared before creation; refusing to create or modify an ambiguous maintenance PR." >&2
+                exit 1
+              fi
+              if ! gh pr create \
+                --repo "$GITHUB_REPOSITORY" \
+                --draft \
+                --base "$DEFAULT_BRANCH" \
+                --head "$UPDATE_BRANCH" \
+                --title "$PR_TITLE" \
+                --body-file "$pr_body"; then
+                echo "::error::GitHub CLI could not create the Draft pull request with github.token. Enable Settings -> Actions -> General -> Workflow permissions -> Allow GitHub Actions to create and approve pull requests." >&2
+                exit 1
+              fi
+              read_open_prs
+              if [ "$OPEN_PR_COUNT" != "1" ]; then
+                echo "Draft pull request creation did not leave exactly one matching open PR." >&2
+                exit 1
+              fi
+              verify_open_pr_identity "$OPEN_PR_NUMBER" "$NEW_COMMIT"
+              ensure_open_pr_is_draft "$OPEN_PR_NUMBER" "$NEW_COMMIT"
+              verify_open_draft_pr "$OPEN_PR_NUMBER" "$NEW_COMMIT"
+              ;;
+          esac
+
+          {
+            printf 'published=true\n'
+            printf 'previous_sha=%s\n' "$MASTER_OLD_SHA"
+            printf 'candidate_sha=%s\n' "$CANDIDATE_SHA"
+            printf 'branch_state=%s\n' "$BRANCH_STATE"
+          } >> "$GITHUB_OUTPUT"
+
+  report-submodule-update-outcome:
+    name: Report submodule update outcome
+    needs:
+      - resolve-submodule-update
+      - validate-submodule-update
+      - create-submodule-update-pr
+    if: ${{ always() }}
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    env:
+      RESOLVER_RESULT: ${{ needs.resolve-submodule-update.result }}
+      VALIDATOR_RESULT: ${{ needs.validate-submodule-update.result }}
+      PUBLISHER_RESULT: ${{ needs.create-submodule-update-pr.result }}
+      RESOLVER_STATUS: ${{ needs.resolve-submodule-update.outputs.resolver_status }}
+      VALIDATION_ONLY: ${{ needs.resolve-submodule-update.outputs.validation_only }}
+      CHANGED: ${{ needs.resolve-submodule-update.outputs.changed }}
+      CANDIDATE_SHA: ${{ needs.resolve-submodule-update.outputs.candidate_sha }}
+      CURRENT_SHA: ${{ needs.resolve-submodule-update.outputs.current_sha }}
+    steps:
+      - name: Enforce the explicit updater result contract
+        run: |
+          set -euo pipefail
+          if [ "$RESOLVER_RESULT" != "success" ] || [ "$RESOLVER_STATUS" != "resolved" ]; then
+            echo "::error::Submodule resolver did not produce a recognized successful result." >&2
+            exit 1
+          fi
+          if ! printf '%s\n' "$CANDIDATE_SHA" | grep -Eq '^[0-9a-f]{40}$' || ! printf '%s\n' "$CURRENT_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::Submodule resolver output is missing or malformed." >&2
+            exit 1
+          fi
+          case "$VALIDATION_ONLY" in
+            true)
+              if [ "$CHANGED" != "true" ] || [ "$VALIDATOR_RESULT" != "success" ] || [ "$PUBLISHER_RESULT" != "skipped" ]; then
+                echo "::error::Validation-only result did not complete the isolated validator without publishing." >&2
+                exit 1
+              fi
+              printf '%s\n' \
+                '## Submodule updater outcome' \
+                '' \
+                'The exact-ref validation-only run passed the isolated read-only quick check. The publisher was intentionally skipped; no branch, commit, or pull request was created or modified.' \
+                '' \
+                'Der Exact-Ref-Validate-only-Lauf bestand den isolierten read-only Quick-Check. Der Publisher wurde absichtlich übersprungen; es wurde kein Branch, Commit oder Pull Request erstellt oder verändert.' \
+                >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+              ;;
+            false)
+              ;;
+            *)
+              echo "::error::Submodule resolver validation_only output is missing or unexpected: $VALIDATION_ONLY" >&2
+              exit 1
+              ;;
+          esac
+          case "$CHANGED" in
+            false)
+              if [ "$VALIDATOR_RESULT" != "skipped" ] || [ "$PUBLISHER_RESULT" != "skipped" ]; then
+                echo "::error::No-update result has an unexpected validator or publisher state." >&2
+                exit 1
+              fi
+              printf '%s\n' \
+                '## Submodule updater outcome' \
+                '' \
+                'The Framework submodule already points to the reviewed current master commit. No branch, commit, or pull request was created or modified.' \
+                '' \
+                'Das Framework-Submodule zeigt bereits auf den geprüften aktuellen Master-Commit. Es wurde kein Branch, Commit oder Pull Request erstellt oder verändert.' \
+                >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            true)
+              if [ "$VALIDATOR_RESULT" != "success" ] || [ "$PUBLISHER_RESULT" != "success" ]; then
+                echo "::error::Validated submodule update was not fully published." >&2
+                exit 1
+              fi
+              printf '%s\n' \
+                '## Submodule updater outcome' \
+                '' \
+                'The Framework submodule update passed the isolated read-only quick check and completed the constrained publisher path.' \
+                'A matching Draft pull request was created or updated only when the current Parent master still required the gitlink change.' \
+                '' \
+                'Das Framework-Submodule-Update bestand den isolierten read-only Quick-Check und den eingeschränkten Publisher-Pfad.' \
+                'Ein passender Draft Pull Request wurde nur erstellt oder aktualisiert, wenn der aktuelle Parent-Master die Gitlink-Änderung weiterhin benötigte.' \
+                >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              echo "::error::Submodule resolver changed output is missing or unexpected: $CHANGED" >&2
+              exit 1
+              ;;
+          esac

@@ -1,0 +1,813 @@
+name: Update Python 3.15 patch
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: modsecurity-conector-python-version-maintenance-${{ github.repository }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  resolve-python-patch:
+    if: >-
+      github.repository == 'Easton97-Jens/ModSecurity-conector' &&
+      github.event.repository.fork == false &&
+      github.event.repository.default_branch == 'master' &&
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    outputs:
+      status: ${{ steps.resolve.outputs.status }}
+      current_version: ${{ steps.resolve.outputs.current_version }}
+      latest_version: ${{ steps.resolve.outputs.latest_version }}
+      update_available: ${{ steps.resolve.outputs.update_available }}
+    steps:
+      - name: Check out the exact trusted event revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          submodules: true
+          persist-credentials: false
+
+      - name: Read the pinned Framework identity
+        id: framework-gitlink
+        shell: bash
+        run: |
+          set -euo pipefail
+          revision=$(git rev-parse HEAD:modules/ModSecurity-test-Framework)
+          printf '%s\n' "$revision" | grep -Eq '^[a-f0-9]{40}$'
+          actual_framework=$(git -C modules/ModSecurity-test-Framework rev-parse HEAD)
+          test "$actual_framework" = "$revision"
+          printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
+
+      - name: Set up canonical Python
+        id: setup-python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+          check-latest: false
+
+      - name: Verify Python interpreter contract
+        env:
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+        run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
+
+      - name: Bind explicit pinned Framework test context
+        shell: bash
+        env:
+          EXPECTED_FRAMEWORK_REVISION: ${{ steps.framework-gitlink.outputs.revision }}
+        run: |
+          set -euo pipefail
+          connector_root="${GITHUB_WORKSPACE:?}"
+          connector_revision=$(git -C "$connector_root" rev-parse HEAD)
+          python3 -I "$connector_root/ci/run-trusted-framework.py" \
+            --tool connector-context \
+            --connector-root "$connector_root" \
+            --connector-revision "$connector_revision" -- \
+            --connector-root "$connector_root" \
+            --connector-revision "$connector_revision" \
+            --framework-revision "$EXPECTED_FRAMEWORK_REVISION"
+
+      - name: Resolve latest stable Python 3.15 patch
+        id: resolve
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          set -euo pipefail
+          report="$(python3 scripts/update-python-version.py --check --json)"
+          printf '%s\n' "$report"
+          REPORT="$report" python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          import os
+          import runpy
+
+          data = json.loads(os.environ["REPORT"])
+          required = {"status", "current_version", "latest_version", "update_available"}
+          if set(data) != required:
+              raise SystemExit("resolver returned an unexpected JSON record shape")
+          status = data["status"]
+          current = data["current_version"]
+          latest = data["latest_version"]
+          available = data["update_available"]
+          if status not in {"current", "update_available"}:
+              raise SystemExit("resolver returned an invalid status")
+          if not isinstance(current, str) or not isinstance(latest, str):
+              raise SystemExit("resolver returned a non-string version")
+          if "\n" in current or "\r" in current or "\n" in latest or "\r" in latest:
+              raise SystemExit("resolver returned a multiline version")
+          if not isinstance(available, bool):
+              raise SystemExit("resolver returned a non-boolean update_available")
+          if available != (latest != current):
+              raise SystemExit("resolver returned inconsistent update availability")
+          if status != ("update_available" if available else "current"):
+              raise SystemExit("resolver returned an inconsistent status")
+          runner_builds = runpy.run_path(
+              "modules/ModSecurity-test-Framework/ci/tools/python_runner_builds.py"
+          )
+          runner_builds["require_build"](runner_builds["fetch_manifest"](), latest)
+          print(f"status={status}")
+          print(f"current_version={current}")
+          print(f"latest_version={latest}")
+          print(f"update_available={str(available).lower()}")
+          PY
+
+  validate-python-patch:
+    needs: resolve-python-patch
+    if: >-
+      github.repository == 'Easton97-Jens/ModSecurity-conector' &&
+      github.event.repository.fork == false &&
+      github.event.repository.default_branch == 'master' &&
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      needs.resolve-python-patch.outputs.update_available == 'true'
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env:
+      CANDIDATE_VERSION: ${{ needs.resolve-python-patch.outputs.latest_version }}
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Check out the exact trusted event revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          submodules: true
+          persist-credentials: false
+
+      - name: Read the pinned Framework identity
+        id: framework-gitlink
+        shell: bash
+        run: |
+          set -euo pipefail
+          revision=$(git rev-parse HEAD:modules/ModSecurity-test-Framework)
+          printf '%s\n' "$revision" | grep -Eq '^[a-f0-9]{40}$'
+          actual_framework=$(git -C modules/ModSecurity-test-Framework rev-parse HEAD)
+          test "$actual_framework" = "$revision"
+          printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
+
+      - name: Set up candidate Python
+        id: setup-python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ needs.resolve-python-patch.outputs.latest_version }}
+          check-latest: false
+
+      - name: Verify Python candidate interpreter contract
+        env:
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+          EXPECTED_VERSION: ${{ needs.resolve-python-patch.outputs.latest_version }}
+        run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-interpreter-contract.py --expected-version "$EXPECTED_VERSION" --expected-python "$EXPECTED_PYTHON"
+
+      - name: Bind explicit pinned Framework test context
+        shell: bash
+        env:
+          EXPECTED_FRAMEWORK_REVISION: ${{ steps.framework-gitlink.outputs.revision }}
+        run: |
+          set -euo pipefail
+          connector_root="${GITHUB_WORKSPACE:?}"
+          connector_revision=$(git -C "$connector_root" rev-parse HEAD)
+          python3 -I "$connector_root/ci/run-trusted-framework.py" \
+            --tool connector-context \
+            --connector-root "$connector_root" \
+            --connector-revision "$connector_revision" -- \
+            --connector-root "$connector_root" \
+            --connector-revision "$connector_revision" \
+            --framework-revision "$EXPECTED_FRAMEWORK_REVISION"
+
+      - name: Install hash-locked CI test dependency
+        run: |
+          set -euo pipefail
+          python3 modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/install-ci-dependencies.py --ci-toolcache --expected-version "$CANDIDATE_VERSION"
+          python3 -m pip check
+
+      - name: Re-resolve and validate candidate metadata
+        run: python3 scripts/update-python-version.py --check --expected-version "$CANDIDATE_VERSION" --json
+
+      - name: Run focused Python version contracts
+        env:
+          PYTHONPYCACHEPREFIX: ${{ runner.temp }}/python-pycache
+        run: |
+          set -euo pipefail
+          python3 -m compileall -q ci scripts tests
+          python3 modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-version-contract.py --json
+          python3 modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/run-active-tests.py --group supply-chain
+          make check-ci-security-contract
+          git diff --check
+
+  publish-python-update:
+    needs:
+      - resolve-python-patch
+      - validate-python-patch
+    if: >-
+      github.repository == 'Easton97-Jens/ModSecurity-conector' &&
+      github.event.repository.fork == false &&
+      github.event.repository.default_branch == 'master' &&
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') &&
+      needs.resolve-python-patch.outputs.update_available == 'true' &&
+      needs.validate-python-patch.result == 'success'
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    env:
+      CANDIDATE_VERSION: ${{ needs.resolve-python-patch.outputs.latest_version }}
+      CURRENT_VERSION: ${{ needs.resolve-python-patch.outputs.current_version }}
+      DEFAULT_BRANCH: master
+      UPDATE_BRANCH: automation/update-python-315
+      PR_TITLE: "chore(ci): propose Python 3.15 patch update"
+      PR_MARKER: "<!-- modsecurity-conector-python-315-updater -->"
+      FRAMEWORK_REFERENCE_SHA: 3cb33609626ff689c54b6dc0f31fb7e9401fe75e
+      WORKFLOW_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Check out the exact trusted event revision without submodules
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          submodules: true
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Read the pinned Framework identity
+        id: framework-gitlink
+        shell: bash
+        run: |
+          set -euo pipefail
+          revision=$(git rev-parse HEAD:modules/ModSecurity-test-Framework)
+          printf '%s\n' "$revision" | grep -Eq '^[a-f0-9]{40}$'
+          actual_framework=$(git -C modules/ModSecurity-test-Framework rev-parse HEAD)
+          test "$actual_framework" = "$revision"
+          printf 'revision=%s\n' "$revision" >> "$GITHUB_OUTPUT"
+
+      - name: Set up canonical Python
+        id: setup-python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+          check-latest: false
+
+      - name: Verify Python interpreter contract
+        env:
+          EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
+        run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
+
+      - name: Bind explicit pinned Framework test context
+        shell: bash
+        env:
+          EXPECTED_FRAMEWORK_REVISION: ${{ steps.framework-gitlink.outputs.revision }}
+        run: |
+          set -euo pipefail
+          connector_root="${GITHUB_WORKSPACE:?}"
+          connector_revision=$(git -C "$connector_root" rev-parse HEAD)
+          python3 -I "$connector_root/ci/run-trusted-framework.py" \
+            --tool connector-context \
+            --connector-root "$connector_root" \
+            --connector-revision "$connector_revision" -- \
+            --connector-root "$connector_root" \
+            --connector-revision "$connector_revision" \
+            --framework-revision "$EXPECTED_FRAMEWORK_REVISION"
+
+      - name: Install hash-locked CI test dependency
+        run: |
+          set -euo pipefail
+          python3 modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/install-ci-dependencies.py --ci-toolcache
+          python3 -m pip check
+
+      - name: Verify publisher GitHub App configuration
+        env:
+          WORKFLOW_UPDATER_APP_CLIENT_ID: ${{ vars.WORKFLOW_UPDATER_APP_CLIENT_ID }}
+          WORKFLOW_UPDATER_APP_PRIVATE_KEY: ${{ secrets.WORKFLOW_UPDATER_APP_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$WORKFLOW_UPDATER_APP_CLIENT_ID" ]; then
+            echo "::error::WORKFLOW_UPDATER_APP_CLIENT_ID repository variable is missing or empty" >&2
+            exit 1
+          fi
+          if [ -z "$WORKFLOW_UPDATER_APP_PRIVATE_KEY" ]; then
+            echo "::error::WORKFLOW_UPDATER_APP_PRIVATE_KEY repository secret is missing" >&2
+            exit 1
+          fi
+
+      - name: Mint repository-limited Python updater App token
+        id: publisher_app_token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.WORKFLOW_UPDATER_APP_CLIENT_ID }}
+          private-key: ${{ secrets.WORKFLOW_UPDATER_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.repository }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Inspect maintenance branch and matching Draft pull request
+        id: maintenance_pr
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          UPDATE_BRANCH: ${{ env.UPDATE_BRANCH }}
+          DEFAULT_BRANCH: ${{ env.DEFAULT_BRANCH }}
+          PR_TITLE: ${{ env.PR_TITLE }}
+          PR_MARKER: ${{ env.PR_MARKER }}
+        with:
+          github-token: ${{ steps.publisher_app_token.outputs.token }}
+          script: |
+            const branch = process.env.UPDATE_BRANCH;
+            const defaultBranch = process.env.DEFAULT_BRANCH;
+            const title = process.env.PR_TITLE;
+            const marker = process.env.PR_MARKER;
+            const { owner, repo } = context.repo;
+            const repository = `${owner}/${repo}`;
+            const references = await github.rest.git.listMatchingRefs({
+              owner,
+              repo,
+              ref: `heads/${branch}`,
+            });
+            const pullRequests = await github.paginate(github.rest.pulls.list, {
+              owner,
+              repo,
+              head: `${owner}:${branch}`,
+              state: "open",
+              per_page: 100,
+            });
+            if (references.data.length === 0) {
+              if (pullRequests.length !== 0) {
+                throw new Error("a maintenance pull request exists without its expected branch");
+              }
+              core.setOutput("existing", "false");
+              return;
+            }
+            if (
+              references.data.length !== 1 ||
+              references.data[0].ref !== `refs/heads/${branch}` ||
+              pullRequests.length !== 1
+            ) {
+              throw new Error("expected exactly one matching maintenance branch and open pull request");
+            }
+            const pullRequest = (await github.rest.pulls.get({
+              owner,
+              repo,
+              pull_number: pullRequests[0].number,
+            })).data;
+            if (
+              pullRequest.head.ref !== branch ||
+              pullRequest.head.repo?.full_name !== repository ||
+              pullRequest.base.ref !== defaultBranch ||
+              pullRequest.base.repo?.full_name !== repository ||
+              !pullRequest.draft ||
+              pullRequest.title !== title ||
+              !pullRequest.body?.includes(marker) ||
+              pullRequest.auto_merge !== null
+            ) {
+              throw new Error("the existing maintenance pull request is not the matching Draft updater PR with auto-merge disabled");
+            }
+            core.setOutput("existing", "true");
+            core.setOutput("number", String(pullRequest.number));
+
+      - name: Prepare constrained maintenance branch from current trusted master
+        id: prepare_branch
+        env:
+          MAINTENANCE_PR_EXISTS: ${{ steps.maintenance_pr.outputs.existing }}
+          PUBLISH_TOKEN: ${{ steps.publisher_app_token.outputs.token }}
+        run: |
+          set -euo pipefail
+          git check-ref-format --branch "$DEFAULT_BRANCH" >/dev/null
+          git check-ref-format --branch "$UPDATE_BRANCH" >/dev/null
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Supply the repository-limited App token only using a short-lived
+          # askpass program; neither Git config nor a remote URL contains the token.
+          askpass_script="$(mktemp "$RUNNER_TEMP/modsecurity-conector-publisher-askpass.XXXXXX")"
+          cleanup_publisher_askpass() {
+            rm -f -- "$askpass_script"
+          }
+          trap cleanup_publisher_askpass EXIT
+          cat > "$askpass_script" <<'EOF'
+          #!/usr/bin/env sh
+          case "$1" in
+            *"https://x-access-token@github.com'"*|*"https://x-access-token@github.com/"*)
+              printf '%s\n' "$PUBLISH_TOKEN"
+              ;;
+            *)
+              exit 1
+              ;;
+          esac
+          EOF
+          chmod 700 -- "$askpass_script"
+          PUBLISH_REMOTE_URL="https://github.com/Easton97-Jens/ModSecurity-conector.git"
+          origin_url="$(git remote get-url origin)"
+          case "$origin_url" in
+            https://github.com/Easton97-Jens/ModSecurity-conector|https://github.com/Easton97-Jens/ModSecurity-conector.git)
+              ;;
+            *)
+              echo "::error::unexpected publisher origin" >&2
+              exit 1
+              ;;
+          esac
+          # Address the fixed canonical URL directly: origin push URLs or
+          # extra origin URLs must not redirect a token-bearing operation.
+          publisher_git() {
+            GIT_ASKPASS="$askpass_script" GIT_TERMINAL_PROMPT=0 \
+              git -c credential.helper= \
+                -c credential.https://github.com.username=x-access-token \
+                -c credential.https://github.com.useHttpPath=false "$@"
+          }
+          publisher_git fetch --no-tags "$PUBLISH_REMOTE_URL" "refs/heads/$DEFAULT_BRANCH:refs/remotes/origin/$DEFAULT_BRANCH"
+          git rev-parse --verify "origin/$DEFAULT_BRANCH^{commit}" >/dev/null
+          case "$MAINTENANCE_PR_EXISTS" in
+            true)
+              publisher_git fetch --no-tags "$PUBLISH_REMOTE_URL" "refs/heads/$UPDATE_BRANCH:refs/remotes/origin/$UPDATE_BRANCH"
+              EXPECTED_REMOTE_TIP="$(git rev-parse --verify "origin/$UPDATE_BRANCH^{commit}")"
+              merge_base="$(git merge-base "origin/$DEFAULT_BRANCH" "origin/$UPDATE_BRANCH")"
+              if [ -z "$merge_base" ]; then
+                echo "::error::maintenance branch has no trusted master merge base" >&2
+                exit 1
+              fi
+              branch_paths="$(git diff --name-only "$merge_base" "origin/$UPDATE_BRANCH")"
+              if [ "$branch_paths" != "$(printf '%s\n' .python-version ci/tooling/project-versions.lock.json)" ]; then
+                echo "::error::existing maintenance branch escapes the Python lock/view product-primary allowlist" >&2
+                exit 1
+              fi
+              python3 ci/lib/maintenance_changes.py verify --kind python --base "$merge_base" --head "origin/$UPDATE_BRANCH"
+              git diff --check "$merge_base" "origin/$UPDATE_BRANCH"
+              git switch -C "$UPDATE_BRANCH" "origin/$DEFAULT_BRANCH"
+              git reset --hard "origin/$DEFAULT_BRANCH"
+              printf '%s\n' "reused=true" "expected_remote_tip=$EXPECTED_REMOTE_TIP" >> "$GITHUB_OUTPUT"
+              ;;
+            false)
+              git switch -c "$UPDATE_BRANCH" "origin/$DEFAULT_BRANCH"
+              git reset --hard "origin/$DEFAULT_BRANCH"
+              printf '%s\n' "reused=false" "expected_remote_tip=" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "::error::maintenance branch state is invalid" >&2
+              exit 1
+              ;;
+          esac
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::error::trusted master restoration did not produce a clean worktree" >&2
+            exit 1
+          fi
+
+      - name: Revalidate current master before modifying it
+        run: |
+          set -euo pipefail
+          python3 scripts/update-python-version.py --check --expected-version "$CANDIDATE_VERSION" --json
+          make check-ci-security-contract
+          git diff --quiet "origin/$DEFAULT_BRANCH" --
+
+      - name: Re-resolve and update only the canonical version file
+        id: update
+        run: |
+          set -euo pipefail
+          python3 scripts/update-python-version.py --check --expected-version "$CANDIDATE_VERSION" --json
+          python3 scripts/update-python-version.py --update --expected-version "$CANDIDATE_VERSION" --json
+          python3 ci/lib/maintenance_changes.py verify --kind python --base HEAD
+          if git diff --quiet -- .python-version; then
+            echo "::error::candidate update produced no .python-version change" >&2
+            exit 1
+          fi
+          changed_paths="$(git diff --name-only "origin/$DEFAULT_BRANCH" --)"
+          if [ "$changed_paths" != "$(printf '%s\n' .python-version ci/tooling/project-versions.lock.json)" ]; then
+            echo "::error::updater escapes the Python lock/view product-primary allowlist" >&2
+            exit 1
+          fi
+          git diff --check "origin/$DEFAULT_BRANCH" --
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Commit and push only the approved maintenance path
+        id: commit
+        env:
+          PUBLISH_TOKEN: ${{ steps.publisher_app_token.outputs.token }}
+          REUSED_MAINTENANCE_BRANCH: ${{ steps.prepare_branch.outputs.reused }}
+          EXPECTED_REMOTE_TIP: ${{ steps.prepare_branch.outputs.expected_remote_tip }}
+          UPDATE_CHANGED: ${{ steps.update.outputs.changed }}
+        run: |
+          set -euo pipefail
+          if [ "$UPDATE_CHANGED" != true ]; then
+            echo "::error::publisher update state is missing" >&2
+            exit 1
+          fi
+          python3 ci/tools/sync-project-versions.py --verify-update python
+          python3 ci/lib/maintenance_changes.py verify --kind python --base HEAD
+          git add -- .python-version ci/tooling/project-versions.lock.json
+          python3 ci/lib/maintenance_changes.py verify --kind python --base HEAD --staged
+          staged_paths="$(git diff --cached --name-only)"
+          if [ "$staged_paths" != "$(printf '%s\n' .python-version ci/tooling/project-versions.lock.json)" ]; then
+            echo "::error::staging escapes the Python lock/view product-primary allowlist" >&2
+            exit 1
+          fi
+          if ! git diff --cached --raw --no-abbrev --no-renames | awk '
+            $1 == ":100644" && $2 == "100644" && $5 == "M" &&
+            ($6 == ".python-version" || $6 == "ci/tooling/project-versions.lock.json") {
+              records += 1
+              next
+            }
+            NF { invalid = 1 }
+            END { exit !(records == 2 && !invalid) }
+          '; then
+            echo "::error::Python candidate requires exactly two regular product pin files" >&2
+            exit 1
+          fi
+          git diff --cached --check
+          git commit -m "chore(ci): update Python to $CANDIDATE_VERSION"
+          # Supply the repository-limited App token only using a short-lived
+          # askpass program; neither Git config nor a remote URL contains the token.
+          askpass_script="$(mktemp "$RUNNER_TEMP/modsecurity-conector-publisher-askpass.XXXXXX")"
+          cleanup_publisher_askpass() {
+            rm -f -- "$askpass_script"
+          }
+          trap cleanup_publisher_askpass EXIT
+          cat > "$askpass_script" <<'EOF'
+          #!/usr/bin/env sh
+          case "$1" in
+            *"https://x-access-token@github.com'"*|*"https://x-access-token@github.com/"*)
+              printf '%s\n' "$PUBLISH_TOKEN"
+              ;;
+            *)
+              exit 1
+              ;;
+          esac
+          EOF
+          chmod 700 -- "$askpass_script"
+          PUBLISH_REMOTE_URL="https://github.com/Easton97-Jens/ModSecurity-conector.git"
+          origin_url="$(git remote get-url origin)"
+          case "$origin_url" in
+            https://github.com/Easton97-Jens/ModSecurity-conector|https://github.com/Easton97-Jens/ModSecurity-conector.git)
+              ;;
+            *)
+              echo "::error::unexpected publisher origin" >&2
+              exit 1
+              ;;
+          esac
+          # Address the fixed canonical URL directly: origin push URLs or
+          # extra origin URLs must not redirect a token-bearing operation.
+          publisher_git() {
+            GIT_ASKPASS="$askpass_script" GIT_TERMINAL_PROMPT=0 \
+              git -c credential.helper= \
+                -c credential.https://github.com.username=x-access-token \
+                -c credential.https://github.com.useHttpPath=false "$@"
+          }
+          case "$REUSED_MAINTENANCE_BRANCH" in
+            true)
+              if [ -z "$EXPECTED_REMOTE_TIP" ]; then
+                echo "::error::existing maintenance branch is missing its expected remote tip" >&2
+                exit 1
+              fi
+              publisher_git push \
+                "--force-with-lease=refs/heads/$UPDATE_BRANCH:$EXPECTED_REMOTE_TIP" \
+                "$PUBLISH_REMOTE_URL" "HEAD:refs/heads/$UPDATE_BRANCH"
+              ;;
+            false)
+              publisher_git push "$PUBLISH_REMOTE_URL" "HEAD:refs/heads/$UPDATE_BRANCH"
+              ;;
+            *)
+              echo "::error::maintenance branch reuse state is invalid" >&2
+              exit 1
+              ;;
+          esac
+          printf '%s\n' "changed=true" "commit_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Create the matching Draft maintenance pull request
+        if: steps.maintenance_pr.outputs.existing == 'false' && steps.commit.outputs.changed == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          CURRENT_VERSION: ${{ env.CURRENT_VERSION }}
+          CANDIDATE_VERSION: ${{ env.CANDIDATE_VERSION }}
+          UPDATE_BRANCH: ${{ env.UPDATE_BRANCH }}
+          DEFAULT_BRANCH: ${{ env.DEFAULT_BRANCH }}
+          PR_TITLE: ${{ env.PR_TITLE }}
+          PR_MARKER: ${{ env.PR_MARKER }}
+          FRAMEWORK_REFERENCE_SHA: ${{ env.FRAMEWORK_REFERENCE_SHA }}
+          WORKFLOW_RUN_URL: ${{ env.WORKFLOW_RUN_URL }}
+        with:
+          github-token: ${{ steps.publisher_app_token.outputs.token }}
+          script: |
+            const body = [
+              process.env.PR_MARKER,
+              "## English",
+              "",
+              `- Previous version: ${process.env.CURRENT_VERSION}`,
+              `- Proposed version: ${process.env.CANDIDATE_VERSION}`,
+              "- Metadata source: https://www.python.org/api/v2/downloads/release/?is_published=true",
+              `- Validation workflow and run: validate-python-patch (${process.env.WORKFLOW_RUN_URL})`,
+              `- Framework architecture reference: Easton97-Jens/ModSecurity-test-Framework@${process.env.FRAMEWORK_REFERENCE_SHA} (.github/workflows/check-python-version.yml)`,
+              `- Maintenance branch: ${process.env.UPDATE_BRANCH}; base: ${process.env.DEFAULT_BRANCH}; same-repository Draft PR only`,
+              "- Changed files: .python-version and ci/tooling/project-versions.lock.json; test inventory and archive remain Framework-owned; Python minor remains 3.15.",
+              "- Manual review and manual merge are required. Automatic merge remains disabled.",
+              "",
+              "## Deutsch",
+              "",
+              `- Vorherige Version: ${process.env.CURRENT_VERSION}`,
+              `- Vorgeschlagene Version: ${process.env.CANDIDATE_VERSION}`,
+              "- Metadatenquelle: https://www.python.org/api/v2/downloads/release/?is_published=true",
+              `- Validierungsworkflow und Run: validate-python-patch (${process.env.WORKFLOW_RUN_URL})`,
+              `- Framework-Architekturreferenz: Easton97-Jens/ModSecurity-test-Framework@${process.env.FRAMEWORK_REFERENCE_SHA} (.github/workflows/check-python-version.yml)`,
+              `- Wartungs-Branch: ${process.env.UPDATE_BRANCH}; Basis: ${process.env.DEFAULT_BRANCH}; nur ein Draft-PR aus demselben Repository`,
+              "- Geänderte Dateien: .python-version und ci/tooling/project-versions.lock.json sowie bei Bedarf exakt abgeleitete Inventar-/Archiv-Hashbegleiter; die Python-Minor-Version bleibt 3.15.",
+              "- Manuelle Prüfung und manueller Merge sind erforderlich. Automatischer Merge bleibt deaktiviert.",
+            ].join("\n");
+            await github.rest.pulls.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: process.env.PR_TITLE,
+              head: process.env.UPDATE_BRANCH,
+              base: process.env.DEFAULT_BRANCH,
+              body,
+              draft: true,
+            });
+
+      - name: Update the verified Draft maintenance pull request
+        if: steps.maintenance_pr.outputs.existing == 'true' && steps.commit.outputs.changed == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PR_NUMBER: ${{ steps.maintenance_pr.outputs.number }}
+          CURRENT_VERSION: ${{ env.CURRENT_VERSION }}
+          CANDIDATE_VERSION: ${{ env.CANDIDATE_VERSION }}
+          UPDATE_BRANCH: ${{ env.UPDATE_BRANCH }}
+          DEFAULT_BRANCH: ${{ env.DEFAULT_BRANCH }}
+          PR_TITLE: ${{ env.PR_TITLE }}
+          PR_MARKER: ${{ env.PR_MARKER }}
+          FRAMEWORK_REFERENCE_SHA: ${{ env.FRAMEWORK_REFERENCE_SHA }}
+          WORKFLOW_RUN_URL: ${{ env.WORKFLOW_RUN_URL }}
+        with:
+          github-token: ${{ steps.publisher_app_token.outputs.token }}
+          script: |
+            const pullNumber = Number(process.env.PR_NUMBER);
+            if (!Number.isSafeInteger(pullNumber) || pullNumber <= 0) {
+              throw new Error("existing maintenance pull request number is invalid");
+            }
+            const repository = `${context.repo.owner}/${context.repo.repo}`;
+            const current = (await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pullNumber,
+            })).data;
+            if (
+              !current.draft ||
+              current.auto_merge !== null ||
+              current.head.ref !== process.env.UPDATE_BRANCH ||
+              current.head.repo?.full_name !== repository ||
+              current.base.ref !== process.env.DEFAULT_BRANCH ||
+              current.base.repo?.full_name !== repository ||
+              current.title !== process.env.PR_TITLE ||
+              !current.body?.includes(process.env.PR_MARKER)
+            ) {
+              throw new Error("existing maintenance pull request state changed before update");
+            }
+            const body = [
+              process.env.PR_MARKER,
+              "## English",
+              "",
+              `- Previous version: ${process.env.CURRENT_VERSION}`,
+              `- Proposed version: ${process.env.CANDIDATE_VERSION}`,
+              "- Metadata source: https://www.python.org/api/v2/downloads/release/?is_published=true",
+              `- Validation workflow and run: validate-python-patch (${process.env.WORKFLOW_RUN_URL})`,
+              `- Framework architecture reference: Easton97-Jens/ModSecurity-test-Framework@${process.env.FRAMEWORK_REFERENCE_SHA} (.github/workflows/check-python-version.yml)`,
+              `- Maintenance branch: ${process.env.UPDATE_BRANCH}; base: ${process.env.DEFAULT_BRANCH}; same-repository Draft PR only`,
+              "- Changed files: .python-version and ci/tooling/project-versions.lock.json; test inventory and archive remain Framework-owned; Python minor remains 3.15.",
+              "- Manual review and manual merge are required. Automatic merge remains disabled.",
+              "",
+              "## Deutsch",
+              "",
+              `- Vorherige Version: ${process.env.CURRENT_VERSION}`,
+              `- Vorgeschlagene Version: ${process.env.CANDIDATE_VERSION}`,
+              "- Metadatenquelle: https://www.python.org/api/v2/downloads/release/?is_published=true",
+              `- Validierungsworkflow und Run: validate-python-patch (${process.env.WORKFLOW_RUN_URL})`,
+              `- Framework-Architekturreferenz: Easton97-Jens/ModSecurity-test-Framework@${process.env.FRAMEWORK_REFERENCE_SHA} (.github/workflows/check-python-version.yml)`,
+              `- Wartungs-Branch: ${process.env.UPDATE_BRANCH}; Basis: ${process.env.DEFAULT_BRANCH}; nur ein Draft-PR aus demselben Repository`,
+              "- Geänderte Dateien: .python-version und ci/tooling/project-versions.lock.json sowie bei Bedarf exakt abgeleitete Inventar-/Archiv-Hashbegleiter; die Python-Minor-Version bleibt 3.15.",
+              "- Manuelle Prüfung und manueller Merge sind erforderlich. Automatischer Merge bleibt deaktiviert.",
+            ].join("\n");
+            await github.rest.pulls.update({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: pullNumber,
+              title: process.env.PR_TITLE,
+              body,
+            });
+
+      - name: Recheck the matching Draft pull request after publication
+        if: steps.commit.outputs.changed == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          UPDATE_BRANCH: ${{ env.UPDATE_BRANCH }}
+          DEFAULT_BRANCH: ${{ env.DEFAULT_BRANCH }}
+          PR_TITLE: ${{ env.PR_TITLE }}
+          PR_MARKER: ${{ env.PR_MARKER }}
+          EXPECTED_HEAD_SHA: ${{ steps.commit.outputs.commit_sha }}
+        with:
+          github-token: ${{ steps.publisher_app_token.outputs.token }}
+          script: |
+            const { owner, repo } = context.repo;
+            const repository = `${owner}/${repo}`;
+            const branch = process.env.UPDATE_BRANCH;
+            const pullRequests = await github.paginate(github.rest.pulls.list, {
+              owner,
+              repo,
+              head: `${owner}:${branch}`,
+              state: "open",
+              per_page: 100,
+            });
+            if (pullRequests.length !== 1) {
+              throw new Error("expected exactly one maintenance pull request after publication");
+            }
+            const pullRequest = (await github.rest.pulls.get({
+              owner,
+              repo,
+              pull_number: pullRequests[0].number,
+            })).data;
+            if (
+              !pullRequest.draft ||
+              pullRequest.auto_merge !== null ||
+              pullRequest.head.ref !== branch ||
+              pullRequest.head.repo?.full_name !== repository ||
+              pullRequest.head.sha !== process.env.EXPECTED_HEAD_SHA ||
+              pullRequest.base.ref !== process.env.DEFAULT_BRANCH ||
+              pullRequest.base.repo?.full_name !== repository ||
+              pullRequest.title !== process.env.PR_TITLE ||
+              !pullRequest.body?.includes(process.env.PR_MARKER)
+            ) {
+              throw new Error("published maintenance pull request is not an exact same-repository Draft with auto-merge disabled");
+            }
+
+  report-python-update-outcome:
+    needs:
+      - resolve-python-patch
+      - validate-python-patch
+      - publish-python-update
+    if: ${{ always() }}
+    permissions: {}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    env:
+      RESOLVER_RESULT: ${{ needs.resolve-python-patch.result }}
+      VALIDATOR_RESULT: ${{ needs.validate-python-patch.result }}
+      PUBLISHER_RESULT: ${{ needs.publish-python-update.result }}
+      RESOLVER_STATUS: ${{ needs.resolve-python-patch.outputs.status }}
+      CURRENT_VERSION: ${{ needs.resolve-python-patch.outputs.current_version }}
+      LATEST_VERSION: ${{ needs.resolve-python-patch.outputs.latest_version }}
+      UPDATE_AVAILABLE: ${{ needs.resolve-python-patch.outputs.update_available }}
+    steps:
+      - name: Report explicit Python maintenance outcome
+        run: |
+          set -euo pipefail
+          if [ "$RESOLVER_RESULT" != success ]; then
+            echo "::error::Python resolver did not complete successfully" >&2
+            exit 1
+          fi
+          if [ -z "$CURRENT_VERSION" ] || [ -z "$LATEST_VERSION" ]; then
+            echo "::error::Python resolver omitted a required version output" >&2
+            exit 1
+          fi
+          case "$UPDATE_AVAILABLE" in
+            false)
+              if [ "$RESOLVER_STATUS" != current ] || [ "$CURRENT_VERSION" != "$LATEST_VERSION" ]; then
+                echo "::error::Python resolver no-update outputs are inconsistent" >&2
+                exit 1
+              fi
+              if [ "$VALIDATOR_RESULT" != skipped ] || [ "$PUBLISHER_RESULT" != skipped ]; then
+                echo "::error::Python no-update outcome unexpectedly ran validation or publication" >&2
+                exit 1
+              fi
+              printf '%s\n' \
+                '## Python updater outcome' \
+                '' \
+                'No Python 3.15 patch update is available. Validation and publication were skipped; no maintenance branch, commit, or pull request was created or changed.' \
+                '' \
+                'Kein Python-3.15-Patch-Update ist verfügbar. Validierung und Veröffentlichung wurden übersprungen; es wurde kein Wartungs-Branch, Commit oder Pull Request erstellt oder geändert.' \
+                >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            true)
+              if [ "$RESOLVER_STATUS" != update_available ] || [ "$CURRENT_VERSION" = "$LATEST_VERSION" ]; then
+                echo "::error::Python resolver update outputs are inconsistent" >&2
+                exit 1
+              fi
+              if [ "$VALIDATOR_RESULT" != success ] || [ "$PUBLISHER_RESULT" != success ]; then
+                echo "::error::Python candidate was not both validated and published" >&2
+                exit 1
+              fi
+              printf '%s\n' \
+                '## Python updater outcome' \
+                '' \
+                "Python 3.15 update $CURRENT_VERSION → $LATEST_VERSION was independently validated and published via the constrained maintenance branch automation/update-python-315 and its matching Draft pull request." \
+                'Manual review and manual merge remain required; automatic merge is disabled.' \
+                '' \
+                "Python-3.15-Update $CURRENT_VERSION → $LATEST_VERSION wurde unabhängig validiert und über den eingeschränkten Wartungs-Branch automation/update-python-315 sowie den passenden Draft Pull Request veröffentlicht." \
+                'Manuelle Prüfung und manueller Merge bleiben erforderlich; automatischer Merge ist deaktiviert.' \
+                >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            *)
+              echo "::error::Python resolver update_available output is missing or unexpected" >&2
+              exit 1
+              ;;
+          esac

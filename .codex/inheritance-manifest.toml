@@ -1,0 +1,200 @@
+schema_version = 2
+repository = "parent"
+catalog_version = "3.2"
+routing_marker = "codex-control-plane-routing:parent"
+
+# Canonical Parent policy catalog. Digests bind inheritance to the exact local policy body.
+[[policies]]
+id = "PARENT-ARCHITECTURE-AND-BOUNDARIES"
+source = ".codex/context/architecture-and-boundaries.md"
+sha256 = "a62b475adad0bca0156bc33a7771ae9a227e740e65d49294aac3409b6118c741"
+inheritable = true
+
+[[policies]]
+id = "PARENT-CHANGE-WORKFLOW"
+source = ".codex/context/change-workflow.md"
+sha256 = "f31807b2c8b4b1c4d081652bc0db4725c90f0fdffb7704fcbd92f0316397a9a2"
+inheritable = true
+
+[[policies]]
+id = "PARENT-CLEANUP-AND-RESTORATION"
+source = ".codex/context/cleanup-and-restoration.md"
+sha256 = "aad7fb8de1f118ba702d8b396f3b590ff5818912f389f5d601cf264d722b9f91"
+inheritable = true
+
+[[policies]]
+id = "PARENT-COMMAND-EXECUTION"
+source = ".codex/context/command-execution-policy.md"
+sha256 = "22e935bb873542b501366e67c4c69028ec811bdb05aa5ed937c37a82c25c3628"
+inheritable = true
+
+[[policies]]
+id = "PARENT-CONNECTOR-MATRIX"
+source = ".codex/context/connector-matrix.md"
+sha256 = "9a389f063befeaaf7acb1abc6d1ba57558923b3aded2d03d563aad62ab140b3a"
+inheritable = true
+
+[[policies]]
+id = "PARENT-DEFINITION-OF-DONE"
+source = ".codex/context/definition-of-done.md"
+sha256 = "081423c3fc38059ee4ddb2cdace9329c86f3bf7192dc14218cc96708c84e0986"
+inheritable = true
+
+[[policies]]
+id = "PARENT-DELIVERY-AND-CI"
+source = ".codex/context/delivery-and-ci.md"
+sha256 = "afa7052be89e353616ee749e12949cc4406069ec3ab9a2f44fd53c5df796d53b"
+inheritable = true
+
+[[policies]]
+id = "PARENT-DOCUMENTATION-AND-TRACEABILITY"
+source = ".codex/context/documentation-and-traceability.md"
+sha256 = "186f7ab29d1557b54a05d815e4c855590dcca21558390a5e732c9e9428b19dd9"
+inheritable = true
+
+[[policies]]
+id = "PARENT-FEASIBILITY"
+source = ".codex/context/feasibility-policy.md"
+sha256 = "2efe9307718a16b54d6e8ec00053df838ac56362f6b66747e0f6fd5efd78f56a"
+inheritable = true
+
+[[policies]]
+id = "PARENT-FINDINGS"
+source = ".codex/context/findings-policy.md"
+sha256 = "ebb11b754d9cf58dde74ce0684d5c3e7ec01b36d42d48f2069f308e273a37b88"
+inheritable = true
+
+[[policies]]
+id = "PARENT-FRAMEWORK-ORCHESTRATION"
+source = ".codex/context/framework-orchestration.md"
+sha256 = "66b2e870d255f99a69fb147127ed8fdb16f42738ab1014628ab3a7bcedf0cbbc"
+inheritable = true
+
+[[policies]]
+id = "PARENT-GIT-POLICY"
+source = ".codex/context/git-policy.md"
+sha256 = "2fe01fa7920e57110327d4bd37e32134757d6b24539184c3cb2252107a95c89a"
+inheritable = true
+
+[[policies]]
+id = "PARENT-INDEX"
+source = ".codex/context/index.md"
+sha256 = "8a374cbe42507a58a42afedb3ba2dfe7642562474717387a7ed995a8fd21f441"
+inheritable = true
+
+[[policies]]
+id = "PARENT-MASTER-INTEGRATION"
+source = ".codex/context/master-integration.md"
+sha256 = "f2b08d7ec7a77195f239a64ff8cf98168e0295292c70f94fdaae70ff4696c35a"
+inheritable = true
+
+[[policies]]
+id = "PARENT-PHASE4-TARGET-SEMANTICS"
+source = ".codex/context/phase4-target-semantics.md"
+sha256 = "684147dfa6c51dd11b6a8c76fdfd3822a51ed53f4c348df2d50381240e056fc4"
+inheritable = true
+
+[[policies]]
+id = "PARENT-POLICY-PRECEDENCE"
+source = ".codex/context/policy-precedence.md"
+sha256 = "72fb1a260491f297e951f696255c743ae88a6ca29c3e2555f4823438de3f578e"
+inheritable = true
+
+[[policies]]
+id = "PARENT-PR-REMEDIATION"
+source = ".codex/context/pr-remediation.md"
+sha256 = "60b01e2059d4c7788cb34e1262bc9dda38ecf30b6ca5ac15fa610151d6b48c52"
+inheritable = true
+
+[[policies]]
+id = "PARENT-PROTOCOL-AND-HARDENING"
+source = ".codex/context/protocol-and-hardening.md"
+sha256 = "8407cd777e22649a121607982bd1f2ab14d38c0c80f75ba7899e3a4825a1068b"
+inheritable = true
+
+[[policies]]
+id = "PARENT-PYTHON-POLICY"
+source = ".codex/context/python-policy.md"
+sha256 = "ee814ddea817e0b43c14f7526907322a2457eea89f035562982193a03d85f49e"
+inheritable = true
+
+[[policies]]
+id = "PARENT-RESOURCES-AND-STORAGE"
+source = ".codex/context/resources-and-storage.md"
+sha256 = "ffc7844dbd7a872333fec6af27a86778e2186630fd93ece9639ecf730764b745"
+inheritable = true
+
+[[policies]]
+id = "PARENT-SECURITY-POLICY"
+source = ".codex/context/security-policy.md"
+sha256 = "9de88fcd03ba2eb797f85061499630c09d7afcc7eeba51e34a69a432c2b20185"
+inheritable = true
+
+[[policies]]
+id = "PARENT-SECURITY-RUNTIME-PREFLIGHT"
+source = ".codex/context/security-runtime-preflight.md"
+sha256 = "6098358ee706c73330f35019025f6f4c5b728157dd338a3d2de337fd27ba3d7a"
+inheritable = true
+
+[[policies]]
+id = "PARENT-SUBAGENTS-AND-BACKGROUND"
+source = ".codex/context/subagents-and-background.md"
+sha256 = "be9e4f3813e8b867524c66c700bdca8a06ad1c2d70815fc14f06c6326d33e329"
+inheritable = true
+
+[[policies]]
+id = "PARENT-TASK-WORKFLOW"
+source = ".codex/context/task-workflow.md"
+sha256 = "0d5f4f457a04d4dc3422efc814346d2ec12a0913a14e2816243815117d01d3df"
+inheritable = true
+
+[[policies]]
+id = "PARENT-TESTING-AND-EVIDENCE"
+source = ".codex/context/testing-and-evidence.md"
+sha256 = "bb27ab028f753bcdad503fd20245304fd01e33510fde84647d12b004bd7d69f8"
+inheritable = true
+
+[[policies]]
+id = "PARENT-TOOLING-AND-LANGUAGE"
+source = ".codex/context/tooling-and-language.md"
+sha256 = "6a14e8380f7f10d23981c2f8154b7c47d64f3c170d368c55c3d6ba0f9658a138"
+inheritable = true
+
+[aliases]
+"PARENT-ARCHITECTURE" = "PARENT-ARCHITECTURE-AND-BOUNDARIES"
+"PARENT-BUGFIX-WORKFLOW" = "PARENT-CHANGE-WORKFLOW"
+"PARENT-CLI-TOOLS" = "PARENT-TOOLING-AND-LANGUAGE"
+"PARENT-COMMANDS" = "PARENT-COMMAND-EXECUTION"
+"PARENT-CONNECTOR-TEST-MATRIX-POLICY" = "PARENT-CONNECTOR-MATRIX"
+"PARENT-CROSS-REPOSITORY-ORCHESTRATION-POLICY" = "PARENT-FRAMEWORK-ORCHESTRATION"
+"PARENT-DELIVERY-AND-CI-POLICY" = "PARENT-DELIVERY-AND-CI"
+"PARENT-DOCUMENTATION-POLICY" = "PARENT-DOCUMENTATION-AND-TRACEABILITY"
+"PARENT-FEASIBILITY-AND-EXECUTION-GATE-POLICY" = "PARENT-FEASIBILITY"
+"PARENT-FEATURE-WORKFLOW" = "PARENT-CHANGE-WORKFLOW"
+"PARENT-FINDING-MANAGEMENT-POLICY" = "PARENT-FINDINGS"
+"PARENT-FORK-AND-UPSTREAM-POLICY" = "PARENT-GIT-POLICY"
+"PARENT-FRAMEWORK-POLICY" = "PARENT-FRAMEWORK-ORCHESTRATION"
+"PARENT-LANGUAGE-STANDARDS-POLICY" = "PARENT-TOOLING-AND-LANGUAGE"
+"PARENT-LANGUAGE-TOOLING-POLICY" = "PARENT-TOOLING-AND-LANGUAGE"
+"PARENT-MASTER-INTEGRATION-AUTHORIZATION-POLICY" = "PARENT-MASTER-INTEGRATION"
+"PARENT-PARALLEL-BACKGROUND-AGENT-AND-COMMAND-POLICY" = "PARENT-SUBAGENTS-AND-BACKGROUND"
+"PARENT-POLICY-CONSISTENCY-AUDIT" = "PARENT-POLICY-PRECEDENCE"
+"PARENT-POLICY-COVERAGE-MATRIX" = "PARENT-POLICY-PRECEDENCE"
+"PARENT-PR-BRANCH-RETENTION-AND-CLEANUP-POLICY" = "PARENT-CLEANUP-AND-RESTORATION"
+"PARENT-PR-FEEDBACK-REMEDIATION-POLICY" = "PARENT-PR-REMEDIATION"
+"PARENT-PR-LIFECYCLE-AND-CHANGE-RECORD-RETENTION-POLICY" = "PARENT-DOCUMENTATION-AND-TRACEABILITY"
+"PARENT-PROJECT-OVERVIEW" = "PARENT-ARCHITECTURE-AND-BOUNDARIES"
+"PARENT-PROMPT-ADHERENCE-POLICY" = "PARENT-TASK-WORKFLOW"
+"PARENT-PROTOCOL-AND-HARDENING-POLICY" = "PARENT-PROTOCOL-AND-HARDENING"
+"PARENT-PYTHON-DEPENDENCY-AND-QUALITY-POLICY" = "PARENT-PYTHON-POLICY"
+"PARENT-PYTHON-ENVIRONMENT" = "PARENT-PYTHON-POLICY"
+"PARENT-PYTHON-TOOL-PROVISIONING-POLICY" = "PARENT-PYTHON-POLICY"
+"PARENT-QUESTION-AND-CLARIFICATION-POLICY" = "PARENT-TASK-WORKFLOW"
+"PARENT-SECURITY" = "PARENT-SECURITY-POLICY"
+"PARENT-SECURITY-WORKFLOW" = "PARENT-SECURITY-POLICY"
+"PARENT-STORAGE-POLICY" = "PARENT-RESOURCES-AND-STORAGE"
+"PARENT-SUBAGENT-ORCHESTRATION-POLICY" = "PARENT-SUBAGENTS-AND-BACKGROUND"
+"PARENT-TESTING" = "PARENT-TESTING-AND-EVIDENCE"
+"PARENT-TOOL-UPDATE-POLICY" = "PARENT-TOOLING-AND-LANGUAGE"
+"PARENT-TRACEABILITY-POLICY" = "PARENT-DOCUMENTATION-AND-TRACEABILITY"
+"PARENT-WORKSPACE-RESTORATION-POLICY" = "PARENT-CLEANUP-AND-RESTORATION"

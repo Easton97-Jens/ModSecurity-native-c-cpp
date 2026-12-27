@@ -1,0 +1,16 @@
+# This is a literal release-pinned unified diff.  Its context prefixes and
+# upstream tab indentation are patch data, not whitespace in repository source.
+connectors/lighttpd/patches/*.patch -whitespace
+
+# Language statistics describe the native product. Build, CI and documentation
+# tools remain visible in the tree and are documented as infrastructure.
+*.py linguist-detectable=false
+*.sh linguist-detectable=false
+*.m4 linguist-detectable=false
+Makefile linguist-detectable=false
+**/Makefile linguist-detectable=false
+**/Makefile.am linguist-detectable=false
+.github/** linguist-detectable=false
+.codex/** linguist-detectable=false
+* text=auto eol=lf
+

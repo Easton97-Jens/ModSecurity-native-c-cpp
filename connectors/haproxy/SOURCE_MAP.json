@@ -1,0 +1,59 @@
+{
+  "connector": "haproxy",
+  "status": "native-htx-source-available",
+  "runtime_status": "current native host qualification pending",
+  "upstream_source": "not selected",
+  "imported_productive_source_files": [],
+  "repo_authored_files": [
+    {
+      "path": "connectors/haproxy/metadata.c",
+      "purpose": "Repository-owned native HTX source, metadata, or build dependency; runtime behavior requires current host evidence"
+    },
+    {
+      "path": "connectors/haproxy/metadata.h",
+      "purpose": "Repository-owned native HTX source, metadata, or build dependency; runtime behavior requires current host evidence"
+    },
+    {
+      "path": "connectors/haproxy/capabilities.json",
+      "purpose": "canonical host-model and per-capability state declaration; runtime promotion requires separate evidence"
+    },
+    {
+      "path": "connectors/haproxy/Makefile",
+      "purpose": "Repository-owned native HTX source, metadata, or build dependency; runtime behavior requires current host evidence"
+    },
+    {
+      "path": "connectors/haproxy/src/haproxy_modsecurity_binding.c",
+      "purpose": "local libmodsecurity binding used by self-tests and live HAProxy YAML request-side runtime; loads materialized rules and processes URI, headers, request body bytes, and CRS SQLi cases"
+    },
+    {
+      "path": "connectors/haproxy/src/haproxy_modsecurity_binding.h",
+      "purpose": "Repository-owned native HTX source, metadata, or build dependency; runtime behavior requires current host evidence"
+    },
+    {
+      "path": "connectors/haproxy/htx-overlay/haproxy_modsecurity_htx_filter.c",
+      "purpose": "repository-owned Framework-synchronized HAProxy native HTX observer filter with borrowed chunk callbacks, selected only by full-lifecycle-haproxy-htx"
+    },
+    {
+      "path": "connectors/haproxy/htx-overlay/haproxy-makefile.patch",
+      "purpose": "repository-owned narrow Makefile overlay for the isolated Framework-synchronized HAProxy worktree"
+    },
+    {
+      "path": "connectors/haproxy/htx-overlay/build-overlay.sh",
+      "purpose": "version-pinned isolated HAProxy overlay build and provenance writer"
+    }
+  ],
+  "shared_inputs": [
+    "libModSecurity C API",
+    "Common connector runtime",
+    "version-checked upstream HAProxy source"
+  ],
+  "starter_capabilities": [],
+  "blocked_dependencies": [
+    "Current native HTX host build and matching run evidence"
+  ],
+  "claims_not_made": [
+    "Production readiness",
+    "Complete protocol coverage",
+    "Unverified P1-P4 or late-action behavior"
+  ]
+}
