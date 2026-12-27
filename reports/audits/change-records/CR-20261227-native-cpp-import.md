@@ -29,6 +29,9 @@ the paired provenance documents.
   and a manually dispatched, master-only Quality Gate workflow. There are no
   standalone repository Sonar helpers or repository Secrets-before-read rules.
 - Use LF checkouts and preserve the original executable Git modes.
+- Expand both READMEs with architecture, verified Make entry points, configuration,
+  Phase-4 behavior, protocol/CRS boundaries, operations and troubleshooting.
+  Distinguish observed results from open release and load acceptance.
 
 ## Verification and limits
 
@@ -42,9 +45,17 @@ Common sources, which are unchanged in the native import. They do not prove
 Apache/NGINX logging or whole-host behavior. Source/header blob comparison
 confirmed 163 matches and zero mismatches against the local integration.
 
-Four host builds are being qualified in a dedicated task directory. Runtime,
-CRS, throughput, latency, memory and ten-minute stability acceptance remain open
-until actual results are recorded. Production readiness is not claimed.
+The published native source also passed all six Common executions with the freshly
+pinned SDK 3.0.18. Apache and NGINX each passed 54/54 HTTP/1.1 lifecycle cases
+with the local Framework candidate. This candidate is separate from the published
+Framework dependency. Earlier failed attempts remain recorded. Other host and
+protocol combinations, CRS, throughput, latency, memory and ten-minute stability
+acceptance remain open. Production readiness is not claimed.
+
+The import removes a net 243 Python source lines across six changed/deleted
+infrastructure files relative to the Parent integration. This is a scoped
+maintenance reduction; documentation and workflow additions are accounted for
+separately. Both expanded READMEs have 44 valid local file links each.
 
 Sonar project `Easton97-Jens_ModSecurity-native-c-cpp` was verified through the
 configured read interface. No current-source Quality Gate result is claimed.
@@ -54,6 +65,10 @@ its result does not replace native builds or host acceptance.
 
 ## Delivery state
 
-The public repository has been created. Source delivery and final CI readback
-are pending. Original PRs stay open until their included changes and validation
-are traceable in the independent repository. MRTS is unchanged.
+The public repository's `master` contains source commit
+`361d99ae92ff0447a30449c60d6dc0e390128bcf`. Initial CI exposed a Framework inventory
+compatibility blocker for retired product paths; native profile support is being
+reviewed before updating the dependency. C/C++ CodeQL and the native Sonar
+Quality Gate still need successful current-source runs. Original PRs stay open
+until their included changes and validation are traceable in the independent
+repository. MRTS is unchanged.

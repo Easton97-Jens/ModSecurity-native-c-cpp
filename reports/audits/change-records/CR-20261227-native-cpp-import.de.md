@@ -31,6 +31,9 @@ Herkunftsdokumente verlinken die frühere Historie.
   ergänzen. Keine separaten Sonar-Helfer oder repositoryeigenen
   Secrets-before-read-Regeln vorhalten.
 - LF-Checkouts verwenden und ursprüngliche ausführbare Git-Modi erhalten.
+- Beide READMEs um Architektur, geprüfte Make-Einstiege, Konfiguration,
+  Phase-4-Verhalten, Protokoll-/CRS-Grenzen, Betrieb und Fehlersuche erweitern.
+  Beobachtete Ergebnisse von offener Release- und Lastabnahme unterscheiden.
 
 ## Prüfung und Grenzen
 
@@ -46,10 +49,18 @@ unverändert sind. Sie belegen weder Apache-/NGINX-Logging noch das Verhalten
 vollständiger Hosts. Der Quell-/Header-Blobvergleich ergab 163 Übereinstimmungen
 und keine Abweichung zum lokalen Integrationskandidaten.
 
-Vier Host-Builds werden im eigenen Aufgabenordner qualifiziert. Runtime-,
+Auch die veröffentlichten nativen Quellen bestanden alle sechs Common-Ausführungen
+mit dem frisch gepinnten SDK 3.0.18. Apache und NGINX bestanden jeweils 54/54
+HTTP/1.1-Lifecycle-Fälle mit dem lokalen Framework-Kandidaten. Dieser Kandidat
+ist von der veröffentlichten Framework-Abhängigkeit getrennt. Frühere
+fehlgeschlagene Versuche bleiben aufgezeichnet. Weitere Host-/Protokollkombinationen,
 CRS-, Durchsatz-, Latenz-, Speicher- und zehnminütige Stabilitätsabnahme bleiben
-bis zu tatsächlich aufgezeichneten Ergebnissen offen. Produktionsreife wird
-nicht behauptet.
+offen. Produktionsreife wird nicht behauptet.
+
+Gegenüber der Parent-Integration entfallen netto 243 Python-Quellzeilen in sechs
+geänderten/entfernten Infrastrukturdateien. Dies ist eine begrenzte Verkleinerung
+der Wartung; ergänzte Dokumentation und Workflows werden getrennt bilanziert.
+Beide erweiterten READMEs besitzen jeweils 44 gültige lokale Dateiverweise.
 
 Sonar-Projekt `Easton97-Jens_ModSecurity-native-c-cpp` wurde über den
 konfigurierten Lesezugriff verifiziert. Es wird kein Quality-Gate-Ergebnis für
@@ -60,7 +71,11 @@ oder Host-Abnahme.
 
 ## Auslieferungsstand
 
-Das öffentliche Repository ist angelegt. Quellveröffentlichung und abschließende
-CI-Rückprüfung stehen aus. Die ursprünglichen PRs bleiben offen, bis ihre
+Das öffentliche Repository enthält auf `master` den Quellcommit
+`361d99ae92ff0447a30449c60d6dc0e390128bcf`. Die erste CI zeigte einen
+Framework-Inventar-Kompatibilitätsblocker für entfernte Produktpfade; native
+Profilunterstützung wird vor der Aktualisierung der Abhängigkeit geprüft.
+C/C++-CodeQL und das native Sonar-Quality-Gate benötigen noch erfolgreiche Läufe
+für den aktuellen Quellstand. Die ursprünglichen PRs bleiben offen, bis ihre
 übernommenen Änderungen und Prüfungen im eigenständigen Repository nachvollziehbar
 sind. MRTS ist unverändert.
