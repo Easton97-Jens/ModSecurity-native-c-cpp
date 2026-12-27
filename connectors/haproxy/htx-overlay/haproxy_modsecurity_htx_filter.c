@@ -1114,6 +1114,14 @@ static int haproxy_modsecurity_htx_append_data(
     }
     *body_bytes_seen = msconnector_transaction_counter_add(
         *body_bytes_seen, value.len);
+    /* A successful native append can already carry Reject. Stop a committed
+     * response before HAProxy forwards this slice; EOS is too late to recall
+     * it. Held responses retain their existing precommit decision path. */
+    if (append_body_chunk == &haproxy_modsecurity_transaction_append_response_body_chunk &&
+            ctx->response.headers_committed && decision.body_limit) {
+        ctx->lifecycle.error = decision;
+        return -1;
+    }
     return 0;
 }
 
