@@ -1,5 +1,8 @@
 name: Security workflow lint
 
+env:
+  CONNECTOR_TEST_SOURCE_PROFILE: native-cpp
+
 on:
   pull_request:
   push:
