@@ -10,8 +10,12 @@ legen den Record und das Sieben-Tage-Archiv fest.
 ## Aktuelle Records
 
 Jede `CR-*.md`-Datei in diesem Verzeichnis ist aktuell: Ihre letzte Änderung auf
-`master` liegt höchstens sieben Tage zurück. Dieser Index listet keine Records,
-daher ändern Pull Requests ihn nicht und geraten hier nicht in Konflikt.
+`master` liegt höchstens sieben Tage zurück. Der Index führt normalerweise
+keine Einzelrecords auf und vermeidet damit Pull-Request-Konflikte. Der folgende
+ausdrückliche lokale Revieweintrag ist privat und unveröffentlicht; er ist kein
+neuer `master`- oder Releaseeintrag.
+
+- [Privates Follow-up für HTX-Response-Append-Reject (2026-12-27)](CR-20261227-htx-response-append-reject.de.md)
 
 ## Archivzugriff
 

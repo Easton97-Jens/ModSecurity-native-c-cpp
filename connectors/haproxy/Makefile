@@ -143,6 +143,7 @@ runtime-smoke-haproxy-htx: test-htx-overlay build-htx-overlay
 	RUNTIME_ROOT="$(HAPROXY_HTX_RUNTIME_ROOT)" \
 	EVENT_LOG_PATH="$(HAPROXY_HTX_EVENT_LOG_PATH)" \
 	HAPROXY_HTX_HOST_EVIDENCE_LOG_PATH="$(HAPROXY_HTX_HOST_EVIDENCE_LOG_PATH)" \
+	HAPROXY_HTX_P4_MODE_PROBES=1 \
 	FRAMEWORK_ROOT="$(FRAMEWORK_ROOT)" \
 	HAPROXY_HTX_CANONICAL_RULES_FILE="$(abspath $(HAPROXY_HTX_CANONICAL_RULES_FILE))" \
 	PYTHON="$(PYTHON)" sh "$(FRAMEWORK_ROOT)/connector_suite/adapters/haproxy/harness/run_haproxy_htx_runtime.sh"
