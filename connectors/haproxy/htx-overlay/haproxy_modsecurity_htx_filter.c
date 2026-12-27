@@ -1885,7 +1885,13 @@ static int haproxy_modsecurity_htx_filter_response_payload(
     }
     if (!ctx->transaction || !ctx->response.headers_seen ||
         haproxy_modsecurity_htx_append_response_payload(filter, msg, offset, len) != 0) {
-        haproxy_modsecurity_htx_fail_closed_postcommit(s, ctx, "response body");
+        /* An early native Reject has the same typed failure report as EOS;
+         * other append failures keep their existing diagnostic stage. */
+        const char *failure_stage = ctx->lifecycle.error.phase == 4 &&
+            ctx->lifecycle.error.body_limit && ctx->lifecycle.error.error_class ==
+                MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT ?
+            "native response body failure" : "response body";
+        haproxy_modsecurity_htx_fail_closed_postcommit(s, ctx, failure_stage);
         return -1;
     }
     ctx->response.headers_committed = 1;
