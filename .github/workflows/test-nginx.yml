@@ -1,5 +1,8 @@
 name: test-nginx
 
+env:
+  CONNECTOR_TEST_SOURCE_PROFILE: native-cpp
+
 on:
   push:
     branches: [master]

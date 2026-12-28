@@ -3,8 +3,7 @@ name: Native C and C++ SonarQube Quality Gate
 on:
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: native-sonarqube-${{ github.ref }}
@@ -15,6 +14,8 @@ jobs:
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - name: Checkout the selected master revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

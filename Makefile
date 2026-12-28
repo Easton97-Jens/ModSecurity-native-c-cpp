@@ -18,7 +18,7 @@ override PYTHON_EXEC := $(PYTHON)
 export PYTHON_EXEC
 PYTHON_ENV_MANAGED := $(and $(filter 1,$(PYTHON_ENV_AUTO)),$(filter $(CONNECTOR_ROOT)/.venv/bin/python,$(abspath $(PYTHON))))
 PYTHON_ENV_HELPER = $(or $(PYTHON_BASE),python3) -P "$(CONNECTOR_ROOT)/ci/tools/ensure-python-env.py" $(if $(PYTHON_BASE),--base "$(PYTHON_BASE)")
-# Local runs install the locked release and Go security tools at run time into
+# Local runs install the checksum-verified release tools at run time into
 # the run-private $(RUNNER_TEMP)/security-tools (ci/tools/ensure-security-tools.py).
 SECURITY_TOOLS_AUTO ?= $(if $(filter true,$(CI) $(GITHUB_ACTIONS)),0,1)
 SECURITY_TOOLS_HELPER = $(or $(PYTHON_BASE),python3) -P "$(CONNECTOR_ROOT)/ci/tools/ensure-security-tools.py" --destination "$(RUNNER_TEMP)/security-tools"
@@ -26,10 +26,11 @@ CONNECTOR_REVISION := $(shell git -C "$(CONNECTOR_ROOT)" rev-parse HEAD)
 FRAMEWORK_ROOT ?= $(CONNECTOR_ROOT)/modules/ModSecurity-test-Framework
 TEST_ROOT := $(FRAMEWORK_ROOT)
 CONNECTOR_TEST_PROFILE ?= h1
+CONNECTOR_TEST_SOURCE_PROFILE ?= native-cpp
 CONNECTOR_TEST_OUTPUT_ROOT ?= $(if $(RUNNER_TEMP),$(RUNNER_TEMP),$(TMP_ROOT))
 # GNU make forwards caller-provided RUNNER_TEMP. Leave it unset for TMPDIR-only callers.
 export CONNECTOR_ROOT CONNECTOR_REVISION FRAMEWORK_ROOT TEST_ROOT PYTHON
-export CONNECTOR_TEST_PROFILE CONNECTOR_TEST_OUTPUT_ROOT
+export CONNECTOR_TEST_PROFILE CONNECTOR_TEST_SOURCE_PROFILE CONNECTOR_TEST_OUTPUT_ROOT
 export NATIVE_TEST_TARGET NATIVE_TEST_MODE NATIVE_TEST_RULES_FILE
 export PYTHONPATH := $(TEST_ROOT):$(TEST_ROOT)/connector_suite
 

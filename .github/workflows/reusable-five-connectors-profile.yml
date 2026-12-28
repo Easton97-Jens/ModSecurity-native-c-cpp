@@ -1,5 +1,8 @@
 name: Reusable four-native-connector No-CRS profile
 
+env:
+  CONNECTOR_TEST_SOURCE_PROFILE: native-cpp
+
 on:
   workflow_call:
     inputs:
