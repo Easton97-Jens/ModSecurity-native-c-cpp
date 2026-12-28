@@ -24,12 +24,6 @@ PATHS = (
 DESIGN_PATHS = ("common/docs/design.md", "common/docs/design.de.md")
 DESIGN_LIMIT = 65536
 COMMON_REPLACEMENTS = {
-    "examples/common/common-connector-configuration.md": (
-        "of the Envoy ext_authz and Traefik ForwardAuth services",
-        "of the shared C HTTP authorization services", 9),
-    "examples/common/common-connector-configuration.de.md": (
-        "der Dienste Envoy ext_authz und Traefik ForwardAuth",
-        "der gemeinsamen C-HTTP-Autorisierungsdienste", 9),
     "examples/common/modsecurity-directives.md": (
         "Apache, NGINX, HAProxy, Envoy, Traefik, or lighttpd",
         "Apache, NGINX, HAProxy, or lighttpd", 1),
@@ -37,6 +31,7 @@ COMMON_REPLACEMENTS = {
         "Apache-, NGINX-, HAProxy-, Envoy-, Traefik- oder lighttpd",
         "Apache-, NGINX-, HAProxy- oder lighttpd", 1),
 }
+# Native Runtime parser references are Product-owned and are not updater outputs.
 COMMON_PATHS = (*DESIGN_PATHS, *COMMON_REPLACEMENTS)
 NATIVE_ROUTES = {
     "Apache": "native-httpd-module",
