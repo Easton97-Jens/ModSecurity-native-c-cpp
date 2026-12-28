@@ -10,11 +10,8 @@ record and the seven-day archive.
 ## Current records
 
 Every `CR-*.md` file in this directory is current: its last change on `master`
-is at most seven days old. The index normally keeps no per-record list, avoiding
-pull-request conflicts. The following explicit local review entry is private
-and unpublished; it is not a new `master` or release entry.
-
-- [Private HTX response-append Reject follow-up (2026-12-27)](CR-20261227-htx-response-append-reject.md)
+is at most seven days old. This index lists no records, so pull requests do not
+edit it and do not conflict on it.
 
 ## Archive access
 

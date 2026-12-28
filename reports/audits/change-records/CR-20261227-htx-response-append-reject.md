@@ -1,4 +1,4 @@
-# Private HTX response-append Reject follow-up
+# HTX response-append Reject follow-up
 
 **Language:** English | [Deutsch](CR-20261227-htx-response-append-reject.de.md)
 
@@ -10,11 +10,13 @@
 | Date (UTC) | 2026-12-27 |
 | Base revision | bd8f79e8fe5cdceb44654b3f4eac6ece2f6f1ae8 |
 | Recorded code revision | 8fc33cdefd7c1fd887740d1730b2543465a316cb |
-| Status | PRIVATE / UNPUBLISHED |
+| Status | Publication approved; Draft PR #3 |
 
-The recorded code revision exists only in local private history. The current
-candidate also includes the runtime-smoke recipe change described below.
-Maintainer approval for publication remains pending.
+The recorded code revision is published on `codex/native-htx-response-limit`.
+The current candidate also includes the runtime-smoke recipe change below.
+The maintainer explicitly approved publication; [Draft PR #3](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/pull/3)
+is stacked on the unchanged bootstrap PR #2. Master integration and release
+qualification remain separate.
 
 ## Motivation and problem statement
 
@@ -24,8 +26,8 @@ decision for EOS while allowing the affected HTX slice to advance. The resulting
 terminal abort did not establish the required response-limit enforcement.
 
 The correction applies the existing postcommit failure action at the append
-boundary and retains its transaction-bound native diagnostic. This record is
-confidential; source-level discussion and evidence remain in private review.
+boundary and retains its transaction-bound native diagnostic. Publication of
+this correction was approved after private review; raw evidence stays private.
 
 ## Acceptance criteria
 
@@ -65,7 +67,9 @@ Product and record surface:
 - `connectors/haproxy/Makefile`.
 - `reports/audits/change-records/CR-20261227-htx-response-append-reject.md`
   and its German counterpart.
-- `reports/audits/change-records/README.md` and `README.de.md`.
+
+The temporary private-review edits to both Change Record indices were restored
+to the bootstrap base; the final PR changes only these four files.
 
 The private workspace regression producer is
 `evidence/test_htx_response_append_reject.py`. It extracts production C functions
@@ -86,8 +90,8 @@ private raw logs are not reconstructed here.
 | Existing native baseline cases | All 9 PASS | Same private acceptance campaign |
 
 The callback fixture checks immediate abort and forwarding permission. The
-separate wire run supplies the client-visible evidence. These new record and
-index edits still require their own main-agent scan and documentation checks.
+separate wire run supplies the client-visible evidence. The paired records
+passed the main-agent Secrets, structure, link and final-diff checks.
 
 ## Security impact
 
@@ -96,9 +100,9 @@ slice. The typed native cause and the existing postcommit action remain linked
 to the same transaction. The correction does not change ordinary Safe rule
 downgrades, MIME exclusion or ProcessPartial into generic delivery limits.
 
-The potential security relevance keeps this change and its review private.
-No public branch, pull request, comment, artifact or release is authorized by
-this record. Publication requires a separate maintainer decision.
+The potential security relevance required private review before publication.
+The maintainer has now explicitly approved publication of this correction.
+This approval does not establish a release or publish the private raw evidence.
 
 ## Runtime evidence
 
@@ -134,23 +138,23 @@ Final review must bind the complete private candidate, including the recipe and
 documentation, to its reviewed source identity. The code revision above is not
 a public release identifier.
 
-Broader runtime and resource qualification remains separate. Confidential
-handling continues until the responsible maintainers approve publication.
+Broader runtime and resource qualification remains separate. Publication of
+this correction was approved; unrelated findings and raw evidence stay private.
 
 ## Checks not run and rationale
 
-- Hosted CI, public delivery and release approval are not established by these
-  private local results.
+- Hosted CI and release approval are not established by these local results.
+  The approved public branch and Draft PR #3 exist.
 - Canonical capability promotion was not requested or performed.
 - Four-host, CRS, H2/H3 and load/stability acceptance are outside this bounded
   HTX correction record.
-- The newly written bilingual records and indices await main-agent Secrets,
-  schema, link and final-diff checks.
+- The paired records passed main-agent Secrets, structure, link and final-diff
+  checks; these documentation checks do not replace runtime or hosted CI.
 
 ## Final diff and review status
 
 The candidate retains the unchanged Framework wire contract and the reported
 successful callback, build, helper and native wire results. The native recipe
-includes the existing P4 probes. This paired record and its index references are
-prepared locally for private review only. Main-agent verification and separate
-maintainer publication approval remain required.
+includes the existing P4 probes. This paired record reflects the maintainer's
+explicit publication approval and the verified public branch / Draft PR #3.
+Hosted CI, master integration and release acceptance remain open.

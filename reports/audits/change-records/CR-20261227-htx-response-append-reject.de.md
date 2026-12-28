@@ -1,4 +1,4 @@
-# Privates Follow-up für HTX-Response-Append-Reject
+# Follow-up für HTX-Response-Append-Reject
 
 **Sprache:** [English](CR-20261227-htx-response-append-reject.md) | Deutsch
 
@@ -10,11 +10,14 @@
 | Datum (UTC) | 2026-12-27 |
 | Basis-Revision | bd8f79e8fe5cdceb44654b3f4eac6ece2f6f1ae8 |
 | Aufgezeichnete Code-Revision | 8fc33cdefd7c1fd887740d1730b2543465a316cb |
-| Status | PRIVATE / UNPUBLISHED |
+| Status | Veröffentlichung freigegeben; Draft-PR #3 |
 
-Die aufgezeichnete Code-Revision existiert nur in lokaler privater Historie.
-Der aktuelle Kandidat enthält außerdem die unten beschriebene Änderung der
-Runtime-Smoke-Recipe. Die Maintainerfreigabe zur Veröffentlichung steht aus.
+Die aufgezeichnete Code-Revision ist auf `codex/native-htx-response-limit`
+veröffentlicht. Der aktuelle Kandidat enthält außerdem die unten beschriebene
+Änderung der Runtime-Smoke-Recipe. Der Maintainer hat die Veröffentlichung
+ausdrücklich freigegeben; [Draft-PR #3](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/pull/3)
+baut auf dem unveränderten Bootstrap-PR #2 auf. Master-Integration und
+Release-Abnahme bleiben getrennte Schritte.
 
 ## Motivation und Problemstellung
 
@@ -25,8 +28,8 @@ Der anschließende terminale Abbruch belegte die erforderliche Durchsetzung des
 Response-Limits nicht.
 
 Die Korrektur wendet die bestehende Postcommit-Fehleraktion an der Append-Grenze
-an und erhält ihre transaktionsgebundene native Diagnose. Dieser Record ist
-vertraulich; Quelldiskussion und Nachweise bleiben im privaten Review.
+an und erhält ihre transaktionsgebundene native Diagnose. Nach privatem Review
+wurde die Veröffentlichung dieser Korrektur freigegeben; rohe Nachweise bleiben privat.
 
 ## Akzeptanzkriterien
 
@@ -68,7 +71,9 @@ Produkt- und Record-Umfang:
 - `connectors/haproxy/Makefile`.
 - `reports/audits/change-records/CR-20261227-htx-response-append-reject.md`
   und sein deutsches Gegenstück.
-- `reports/audits/change-records/README.md` und `README.de.md`.
+
+Die vorübergehenden privaten Reviewzusätze in beiden Change-Record-Indizes sind
+auf die Bootstrap-Basis zurückgeführt; der finale PR ändert nur diese vier Dateien.
 
 Der private Regressionserzeuger im Arbeitsbereich ist
 `evidence/test_htx_response_append_reject.py`. Er extrahiert Produktions-C-Funktionen
@@ -89,9 +94,8 @@ Befehlsargumente und private Rohlogs werden hier nicht rekonstruiert.
 | Bestehende native Basisfälle | Alle 9 PASS | Dieselbe private Abnahmekampagne |
 
 Die Callback-Fixture prüft sofortigen Abbruch und Weitergabeerlaubnis. Der
-getrennte Wire-Lauf liefert die Clientbeobachtung. Die neuen Record- und
-Indexänderungen benötigen noch ihren eigenen Scan und Dokumentationsprüfungen
-durch den Hauptagenten.
+getrennte Wire-Lauf liefert die Clientbeobachtung. Das Record-Paar hat die
+Secrets-, Struktur-, Link- und finale Diffprüfung durch den Hauptagenten bestanden.
 
 ## Security-Auswirkung
 
@@ -101,10 +105,10 @@ bleiben derselben Transaktion zugeordnet. Die Korrektur macht aus gewöhnlichen
 Safe-Regelabstufungen, MIME-Ausnahmen oder ProcessPartial keine allgemeinen
 Auslieferungslimits.
 
-Die mögliche Sicherheitsrelevanz hält Änderung und Review vertraulich.
-Dieser Record autorisiert weder öffentlichen Branch noch Pull Request,
-Kommentar, Artefakt oder Release. Veröffentlichung benötigt eine getrennte
-Maintainerentscheidung.
+Die mögliche Sicherheitsrelevanz erforderte vor Veröffentlichung einen privaten
+Review. Der Maintainer hat die Veröffentlichung dieser Korrektur jetzt
+ausdrücklich freigegeben. Dies belegt weder ein Release noch eine Freigabe zur
+Veröffentlichung der privaten rohen Nachweise.
 
 ## Runtime-Evidence
 
@@ -141,24 +145,23 @@ Der finale Review muss den vollständigen privaten Kandidaten einschließlich
 Recipe und Dokumentation an seine geprüfte Quellidentität binden. Die obige
 Code-Revision ist kein öffentlicher Releasebezeichner.
 
-Breitere Runtime- und Ressourcenqualifikation bleibt getrennt. Vertrauliche
-Behandlung gilt weiter, bis die zuständigen Maintainer Veröffentlichung erlauben.
+Breitere Runtime- und Ressourcenqualifikation bleibt getrennt. Die Veröffentlichung
+dieser Korrektur ist freigegeben; andere Befunde und rohe Nachweise bleiben privat.
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-- Gehostete CI, öffentliche Lieferung und Releasefreigabe werden durch diese
-  privaten lokalen Ergebnisse nicht belegt.
+- Gehostete CI und Releasefreigabe werden durch diese lokalen Ergebnisse nicht
+  belegt. Der freigegebene öffentliche Branch und Draft-PR #3 existieren.
 - Kanonische Capability-Promotion wurde weder angefordert noch durchgeführt.
 - Vier-Host-, CRS-, H2/H3- sowie Last-/Stabilitätsabnahme liegen außerhalb dieses
   begrenzten HTX-Korrekturrecords.
-- Die neu geschriebenen Sprachpaare und Indizes warten auf Secrets-, Schema-,
-  Link- und finale Diffprüfung durch den Hauptagenten.
+- Das Record-Paar besteht Secrets-, Struktur-, Link- und finale Diffprüfung
+  durch den Hauptagenten; dies ersetzt weder Runtime-Prüfung noch gehostete CI.
 
 ## Finaler Diff- und Review-Status
 
 Der Kandidat erhält den unveränderten Framework-Wirevertrag und die gemeldeten
 erfolgreichen Callback-, Build-, Helper- und nativen Wire-Ergebnisse. Die native
-Recipe enthält die bestehenden P4-Probes. Dieses Record-Paar und seine
-Indexreferenzen sind ausschließlich lokal für privaten Review vorbereitet.
-Hauptagentenprüfung und getrennte Maintainerfreigabe zur Veröffentlichung
-stehen weiterhin aus.
+Recipe enthält die bestehenden P4-Probes. Dieses Record-Paar dokumentiert die
+ausdrückliche Maintainerfreigabe und den geprüften öffentlichen Branch / Draft-PR #3.
+Gehostete CI, Master-Integration und Release-Abnahme bleiben offen.
