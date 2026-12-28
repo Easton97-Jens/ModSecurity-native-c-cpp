@@ -17,6 +17,10 @@ SPEC = importlib.util.spec_from_file_location("parent_document_projection", TOOL
 assert SPEC is not None and SPEC.loader is not None
 TOOL = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(TOOL)
+RUNTIME_PARSER_DOCUMENTS = (
+    "examples/common/common-connector-configuration.md",
+    "examples/common/common-connector-configuration.de.md",
+)
 STATE = runpy.run_path(
     str(TOOL_PATH.with_name("validate-submodule-candidate-state.py"))
 )
@@ -105,6 +109,37 @@ class CommonDesignProjectionTests(unittest.TestCase):
             {name: (self.root / name).stat().st_mtime_ns for name in TOOL.COMMON_PATHS},
             mtimes,
         )
+
+    def test_committed_native_parser_references_survive_round_trip(self) -> None:
+        source_root = TOOL_PATH.parents[2]
+        paths = tuple(dict.fromkeys((*TOOL.COMMON_PATHS, *RUNTIME_PARSER_DOCUMENTS)))
+        for relative in paths:
+            path = self.root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes((source_root / relative).read_bytes())
+        self.git("add", "--", *paths)
+        self.git(
+            "-c", "user.name=Projection test",
+            "-c", "user.email=projection@example.invalid",
+            "commit", "-qm", "actual native document fixture",
+        )
+        sha = self.git("rev-parse", "HEAD").strip()
+        before = {name: (self.root / name).read_bytes() for name in paths}
+        mtimes = {name: (self.root / name).stat().st_mtime_ns for name in paths}
+        TOOL.project_common_documents(self.root, sha)
+        TOOL.project_common_documents(self.root, sha, restore=True)
+        self.assertEqual({name: (self.root / name).read_bytes() for name in paths}, before)
+        self.assertEqual(
+            {name: (self.root / name).stat().st_mtime_ns for name in paths}, mtimes
+        )
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_runtime_parser_references_are_not_projection_targets(self) -> None:
+        for relative in RUNTIME_PARSER_DOCUMENTS:
+            with self.subTest(path=relative):
+                self.assertNotIn(relative, TOOL.COMMON_PATHS)
+                with self.assertRaisesRegex(ValueError, "unregistered"):
+                    TOOL.project_common_document(relative, b"native parser reference")
 
     def test_native_baseline_is_accepted_without_content_change(self) -> None:
         for relative in TOOL.COMMON_PATHS:
@@ -470,6 +505,12 @@ class PublisherRawDiffTests(unittest.TestCase):
             "ci/tools/unregistered.py",
             ".github/workflows/update-submodules.yml",
         ):
+            with self.subTest(path=path):
+                result = self.run_guard([self.gitlink(), self.record(path)])
+                self.assertNotEqual(result.returncode, 0)
+
+    def test_runtime_parser_reference_changes_are_rejected(self) -> None:
+        for path in RUNTIME_PARSER_DOCUMENTS:
             with self.subTest(path=path):
                 result = self.run_guard([self.gitlink(), self.record(path)])
                 self.assertNotEqual(result.returncode, 0)

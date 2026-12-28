@@ -710,8 +710,6 @@ jobs:
                 -e docs/build/compilers/lighttpd.de.md \
                 -e common/docs/design.md \
                 -e common/docs/design.de.md \
-                -e examples/common/common-connector-configuration.md \
-                -e examples/common/common-connector-configuration.de.md \
                 -e examples/common/modsecurity-directives.md \
                 -e examples/common/modsecurity-directives.de.md \
                 -e examples/apache/configuration-reference.md \
@@ -744,8 +742,6 @@ jobs:
 
                 $6 == "common/docs/design.md" ||
                 $6 == "common/docs/design.de.md" ||
-                $6 == "examples/common/common-connector-configuration.md" ||
-                $6 == "examples/common/common-connector-configuration.de.md" ||
                 $6 == "examples/common/modsecurity-directives.md" ||
                 $6 == "examples/common/modsecurity-directives.de.md" ||
                 $6 == "examples/apache/configuration-reference.md" ||
@@ -1226,8 +1222,6 @@ jobs:
             docs/build/compilers/lighttpd.de.md \
             common/docs/design.md \
             common/docs/design.de.md \
-            examples/common/common-connector-configuration.md \
-            examples/common/common-connector-configuration.de.md \
             examples/common/modsecurity-directives.md \
             examples/common/modsecurity-directives.de.md \
             examples/apache/configuration-reference.md \
