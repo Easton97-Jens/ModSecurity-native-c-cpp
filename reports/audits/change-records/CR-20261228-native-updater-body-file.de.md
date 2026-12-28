@@ -8,7 +8,7 @@
 | --- | --- |
 | Change-ID | CR-20261228-native-updater-body-file |
 | Datum (UTC) | 2026-12-28 |
-| Basis-Revision | `a54bd69c94bd34dec17aeac4f7788dd14ec395de` |
+| Basis-Revision | `78d9f2bf0fccdf0e9024c18986f22cd1455a6ef1` |
 
 ## Motivation und Problemstellung
 
@@ -53,3 +53,5 @@ Aktuelle gehostete Head-CI benötigt Veröffentlichung. Ein echter offizieller U
 ## Finaler Diff- und Review-Status
 
 Der Workflow-Diff entspricht dem durch den Maintainer geprüften Vier-Verwendungen-Patch. Vollständiger lokaler Kandidaten-Quick-Check und 36 fokussierte Framework-Methoden bestehen. Genau drei native Pfade sind ausgewählt; finale gepaarte Dokumentation, begrenzter Secrets-Scan und Staging-Pfadkontrolle erfolgen vor Veröffentlichung. Keine öffentlichen Pin-Änderungen, privaten Rohlogs oder Zugangsdaten sind enthalten. Gehostete aktuelle Head-CI und eine echte offizielle Veröffentlichung bleiben getrennt.
+
+Nach dem ausdrücklich freigegebenen nativen PR #7 übernimmt dieser Branch master `78d9f2bf0fccdf0e9024c18986f22cd1455a6ef1` und den offiziellen Framework `5b5f996a1d69e474e567ed52c6f7645d87bec4f1` durch einen normalen Branch-Merge. Der vollständige Kandidatenlauf `make quick-check` besteht für `82f1a422cfebd1a8f160e06b399da9978ed93d1b` mit exakt dieser Framework-Revision, einschließlich registrierter Ausführungszählung und Workflowprüfungen. Dies sind lokale Ergebnisse; gehostete Prüfungen des danach veröffentlichten Heads bleiben getrennt. Nur dieses Sprachpaar ändert sich nach diesem Lauf. Keine manuelle Pin-Änderung, History-Umschreibung, zusätzliche Befundveröffentlichung oder automatische Masterintegration ist enthalten.

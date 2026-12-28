@@ -8,7 +8,7 @@
 | --- | --- |
 | Change ID | CR-20261228-native-updater-body-file |
 | Date (UTC) | 2026-12-28 |
-| Base revision | `a54bd69c94bd34dec17aeac4f7788dd14ec395de` |
+| Base revision | `78d9f2bf0fccdf0e9024c18986f22cd1455a6ef1` |
 
 ## Motivation and problem statement
 
@@ -53,3 +53,5 @@ Current-head hosted CI awaits publication. A real official updater rerun awaits 
 ## Final diff and review status
 
 The workflow delta matches the maintainer-reviewed four-reference patch. The complete local candidate quick-check and 36 focused Framework methods pass. Exactly three native paths are selected; final paired documentation, scoped secret and staged-path checks precede publication. No public pin edits, private raw logs or credentials are included. Hosted current-head CI and a real official publication remain separate.
+
+After the explicitly authorized native PR #7, this branch inherits master `78d9f2bf0fccdf0e9024c18986f22cd1455a6ef1` and official Framework `5b5f996a1d69e474e567ed52c6f7645d87bec4f1` through a normal branch merge. The complete candidate `make quick-check` passes for `82f1a422cfebd1a8f160e06b399da9978ed93d1b` with that exact Framework revision, including registered execution accounting and workflow checks. These are local results; hosted checks of the subsequently published head remain separate. Only this paired record changes after that run. No manual pin edit, history rewrite, additional finding publication or automatic master integration is included.
