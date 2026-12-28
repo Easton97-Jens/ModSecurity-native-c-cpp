@@ -2,77 +2,166 @@
 
 **Sprache:** [English](README.md) | Deutsch
 
-Native libModSecurity-Integrationen für **Apache, NGINX, HAProxy HTX und
-gepatchtes lighttpd**, mit gemeinsamer C-first-Runtime und hostspezifischen
-C/C++-Adaptern. Der Host liefert Request- und Response-Daten; libModSecurity
-wertet Regeln aus; der Connector setzt eine zulässige Engine-Entscheidung
-in eine Hostaktion um.
+Native C/C++-Integrationen für **Apache, NGINX, HAProxy HTX und gepatchtes
+lighttpd**. Der Host liefert die HTTP-Daten, libModSecurity wertet Regeln aus,
+und der Connector setzt die zulässige Entscheidung im Host um.
 
-Dieses Repository enthält das native Produkt, Build-Anbindung und Betriebsanleitungen.
-Die wiederverwendbare Testinfrastruktur liegt im unabhängig gepinnten
+Dieses eigenständige Repository führt die native Arbeit aus
+[ModSecurity-conector](https://github.com/Easton97-Jens/ModSecurity-conector) fort.
+Es enthält Produktquellen, gemeinsame Runtime, Beispiele und Build-Anleitungen.
+Die wiederverwendbaren Tests liegen im unabhängig gepinnten
 [Test-Framework](https://github.com/Easton97-Jens/ModSecurity-test-Framework).
-Go- und Rust-Implementierungen sowie Envoy und Traefik gehören nicht zum Produkt.
 
-## Inhalt
+**Neu im Projekt?** Mit [Erste Schritte](docs/getting-started.de.md) und den
+[Beispielen](examples/README.de.md) beginnen. **Bestehende Installation aktualisieren?**
+Vor der Wiederverwendung alter Einstellungen [Migration](docs/migration.de.md) lesen.
 
-- [Aktueller Stand](#aktueller-stand-und-nachweise) und [Architektur](#produktgrenzen-und-architektur)
-- [Connector auswählen](#native-integration-auswählen), [Voraussetzungen](#voraussetzungen) und [erste Prüfungen](#checkout-und-erste-prüfungen)
-- [Build- und Testbefehle](#make-einstiegspunkte)
-- [Konfiguration](#konfiguration-und-transaktionsphasen), [Phase 4](#phase-4-frühe-und-späte-entscheidungen) und [Protokolle](#protokolle-kompression-und-regelsicht)
-- [CRS](#crs-und-ressourcenpolicy), [Abnahmeziele](#last-und-abnahmeziele) und [Testnachweise](#prüfebenen-und-auswertung)
-- [CI und Scanner](#ci-codeql-und-sonar), [Betrieb](#betrieb-logs-und-upgrades) und [Fehlersuche](#fehlersuche)
-- [Repository-Übersicht und Lizenz](#repository-übersicht-und-weitere-informationen)
+<a id="aktueller-stand-und-nachweise"></a>
 
-## Aktueller Stand und Nachweise
+## Connector-Status
 
-Die Produktionsabnahme ist offen. Vorhandener Source, erfolgreicher Build und
-eine einzelne bestandene Prüfung haben jeweils einen engeren Aussagebereich
-als eine Release-Freigabe.
-Die [Reifekriterien](docs/decisions/ADR-006-production-readiness-criteria.de.md)
-beschreiben die Release-Checkliste, erklären sie aber nicht für abgeschlossen.
+Die vier Produktintegrationen laufen im jeweiligen Hostprozess. Die Tabellen
+beschreiben die veröffentlichte Implementierung und ihre Build-Voraussetzungen.
+Die Produktionsabnahme nach [ADR-006](docs/decisions/ADR-006-production-readiness-criteria.de.md)
+bleibt offen. Jedes zugelassene Ergebnis braucht Quellrevision, Konfiguration,
+Protokoll und Laufidentität.
 
-| Bereich | Aktuelle begrenzte Beobachtung | Verbleibende Grenze |
-| --- | --- | --- |
-| Common C17 | Sechs lokale Ausführungen mit dem frisch gepinnten libModSecurity-SDK 3.0.18 bestanden: drei Unit-Programme jeweils als Plain- und ASan/UBSan-Build | Common-Ergebnisse belegen weder Hostverhalten noch Lastkapazität |
-| NGINX HTTP/1.1 | 54/54 Fälle mit einem privaten Lifecycle-Matrixkandidaten bestanden | Dieser Kandidat ist nicht der veröffentlichte Framework-Pin; HTTP/2, HTTP/3 und Release-Abnahme sind getrennt |
-| Apache HTTP/1.1 | 54/54 Fälle mit demselben lokalen Lifecycle-Matrixkandidaten nach Korrektur des Zugriffs auf Testverzeichnisse bestanden | Dieser Kandidat ist nicht der veröffentlichte Framework-Pin; HTTP/2, CRS und Release-Abnahme sind getrennt |
-| HAProxy HTX und gepatchtes lighttpd | Die nativen Produktrouten bleiben erhalten | Die aktuelle vollständige Host-, Protokoll-, CRS- und Lastabnahme benötigt weiterhin abgegrenzte Nachweise |
-| Veröffentlichte CI-Integration | Die Kompatibilitätsarbeit am rein nativen Inventar läuft | Eine Ablehnung vor Testbeginn ist ein Integrationsblocker und kein ausgeführter Testnachweis |
+Der native Framework-Handoff ist integriert. Auf der geprüften Integrationsbasis
+`86335dd` bestehen die Master-CI-Workflows und das commitgenaue
+[Sonar Quality Gate](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/actions/runs/52363698845).
+Die [Versionslockdatei](ci/tooling/project-versions.lock.json) wählt die
+Framework-Revision aus. Diese Prüfungen ersetzen keine Vier-Host-Releaseabnahme.
 
-Das kommende Framework-Quellprofil `native-cpp` ist Kompatibilitätsarbeit,
-keine veröffentlichte Setup-Voraussetzung. Bis zum geprüften Pin-Handoff kann
-das ausgewählte Framework-Inventar weiterhin entfernte Produktpfade ablehnen.
-Aus diesen HTTP/1.1-Ergebnissen oder den Common-Programmen folgt kein Vier-Host-PASS.
+**Auf dieser Seite:** [Übersicht](#status-overview) · [Vergleich](#status-comparison) ·
+[Apache](#status-apache) · [NGINX](#status-nginx) · [HAProxy](#status-haproxy) ·
+[lighttpd](#status-lighttpd) · [Wie es weitergeht](#status-next)
 
-Mit [Einstieg](docs/getting-started.de.md) beginnen, einen
-[Connector-Guide](docs/connectors/README.de.md) wählen und ein
-[Beispielpaket](examples/README.de.md) anpassen.
-Vorhandene Installationen sollten vor der Übernahme älterer Optionen die
-[Migration](docs/migration.de.md) lesen.
+### Übersicht <a id="status-overview"></a>
 
-## Produktgrenzen und Architektur
-
-Die vier Integrationen laufen als Module oder native Filter im ausgewählten
-Hostprozess. Hosttransport, Transaktionsbesitz und Engine-Policy bleiben getrennt.
-
-| Ebene | Zuständigkeit |
-| --- | --- |
-| Hostserver | Verbindungen, Protokoll-Framing, konfiguriertes TLS, native Request-/Response-Objekte, Worker und Reload-Lebenszyklus |
-| Hostconnector | Lifecycle-Hooks, Header-/Body-Abbildung, Response-Commitment, Engine-Intervention und Cleanup |
-| `common/` | Connector-neutrale Typen, Transaktions-/Phasenverträge, Parser-Helfer, Zähler, Ereignisformate und wiederverwendbare Runtime-Unterstützung |
-| libModSecurity | Regelausführung, Request-/Response-Inspection, Engine-Limits, disruptive Ergebnisse und Audit-Verhalten |
-| Externes Framework | Wiederverwendbare Tests, Fälle, Auswahl-Inventar, Fixtures, Provisionierung, Runner, Normalisierung und Nachweisvalidierung |
-
-Common ersetzt kein Host-SDK und stellt keine universelle Server-ABI bereit.
-Öffentliche Header und zugehörige Implementierungen müssen gemeinsam neu gebaut werden.
-Ein neutraler Helfertest belegt weder Buffer-Besitz noch Shutdown eines Hostfilters.
-Siehe [Architektur](docs/architecture.de.md), die
-[Common-Übersicht](common/README.de.md) und den
-[gemeinsamen Phasenvertrag](common/docs/transaction-phase-contract.de.md).
+| Profil | Native Integration | Vorhandener Weg | Ausstehende Abnahme |
+| --- | --- | --- | --- |
+| `apache` | HTTPD-Modul | Request-/Response-Phasen über die Apache-Filterkette | Vollständige Protokoll-, CRS- und Lastnachweise des Release-Tupels |
+| `nginx` | NGINX-HTTP-Modul | Request-/Response-Phasen mit passendem Host-/Modulbuild | Vollständige Protokoll-, CRS- und Lastnachweise des Release-Tupels |
+| `haproxy-htx` | In HAProxy einkompilierter Filter | Native HTX-Phasen und Precommit-/Late-Response-Behandlung | Große gehaltene Requests sowie Protokoll-/Lastabnahme des Release-Tupels |
+| `lighttpd-patched` | Modul mit gepatchtem Core | Native Stream-Hooks und gemeinsame Runtime | Vollständige Hostisolations-, Protokoll- und Stabilitätsnachweise |
 
 <a id="was-jeder-connector-kann"></a>
 
-## Native Integration auswählen
+### Vergleich <a id="status-comparison"></a>
+
+Dies ist ein Vertrags-/Buildvergleich, keine Tabelle neuer Benchmark-Ergebnisse.
+Der [Phase-4-Ergebnisvertrag](docs/phase4-response-result.de.md) beschreibt eine
+gehaltene gewöhnliche Antwort mit höchstens 64 KiB Bodydaten. Streaming-Ausnahmen
+und native Engine-Fehler haben eigene Behandlungspfade.
+
+| Verhalten oder Voraussetzung | Apache | NGINX | HAProxy HTX | Gepatchtes lighttpd |
+| --- | --- | --- | --- | --- |
+| Request-Header, Phase 1 | Nativer Block/Redirect | Nativer Block/Redirect | Nativer Block/Redirect | Nativer Block/Redirect |
+| Request-Body, Phase 2 | Nativer Block/Redirect | Nativer Block/Redirect | Nativer Block/Redirect | Nativer Block/Redirect |
+| Response-Header, Phase 3 | Nativer Block/Redirect | Nativer Block/Redirect | Nativer Block/Redirect | Nativer Block/Redirect |
+| Gehaltene Antwort, Phase 4 vor Commit | Nativer Status/Redirect | Nativer Status/Redirect | Nativer Status/Redirect | Nativer Status/Redirect |
+| Bereits begonnene Antwort, gesunde späte Regel in Safe | Loggen; Original läuft weiter | Loggen; Original läuft weiter | Loggen; Original läuft weiter | Loggen; Original läuft weiter |
+| Bereits begonnene Antwort, späte Regel in Strict | Host-/Stream-Abbruch | Host-/Stream-Abbruch | Host-/Stream-Abbruch | Host-/Stream-Abbruch |
+| HTTP/1.1 | Nativer Pfad | Nativer Pfad | Nativer Pfad | Nativer Pfad |
+| HTTP/2 | `mod_http2` | `--with-http_v2_module` | Passender Hostbuild | `mod_h2` |
+| HTTP/3 | Kein nativer Hostpfad | `--with-http_v3_module` und QUIC-TLS | QUIC-fähiger Hostbuild | Kein nativer Hostpfad |
+| Separater WAF-Dienst | Nicht erforderlich | Nicht erforderlich | Nicht erforderlich | Nicht erforderlich |
+
+Das veröffentlichte Verhalten kleiner Antworten setzt vor dem Commit in Safe,
+Strict und Off den nativen Status/Redirect um. Ein später Abbruch kann bereits
+gesendete Bytes nicht zurückholen; seine Verbindungs-/Streamwirkung hängt von
+Host und Protokoll ab. Native Reject-Ergebnisse und echte Verarbeitungsfehler
+werden getrennt vom Loggen gesunder Safe-Regeltreffer durchgesetzt. Requestgröße
+und Parallelität gehören zur gewählten Konfiguration und zum gemessenen Lauf;
+ein allgemeiner Höchstwert wird hier nicht behauptet.
+
+### Apache <a id="status-apache"></a>
+
+`apache` lädt ein natives Modul in HTTPD.
+
+- **Integration:** Request-Input- und Response-Output-Filter liefern die Phasen
+  1–4 an libModSecurity und setzen zulässige Deny-/Redirect-Entscheidungen um.
+- **Build:** Autotools und das APXS der Ziel-HTTPD-Installation mit passenden
+  APR-Eingaben und libModSecurity-Headern/-Bibliotheken verwenden.
+- **Phase 4:** Gewöhnliche kleine Antworten warten auf das Regelergebnis.
+  Größere oder bewusst gestreamte Antworten folgen der oben beschriebenen Policy.
+- **Hostkontrollen:** HTTPD-Request-/Headergrenzen, Filterreihenfolge und
+  `mod_http2` gehören zur Deployment-Konfiguration. HTTPD bietet hier keinen nativen H3-Pfad.
+- **Abnahme:** Tatsächliches Modul, Worker-Identität, TLS-/Protokolloptionen und
+  Regelkonfiguration vor dem Deployment gemeinsam prüfen.
+
+[Guide](docs/connectors/apache.de.md) · [Manueller Build](docs/build/compilers/apache.de.md) ·
+[Beispiele](examples/apache/README.de.md) · [Offene Aufgaben](connectors/apache/TODO.de.md)
+
+### NGINX <a id="status-nginx"></a>
+
+`nginx` lädt ein natives HTTP-Modul in einen kompatiblen NGINX-Build.
+
+- **Integration:** Native Request-/Response-Hooks liefern die Phasen 1–4;
+  Request-Mapping, Bodypuffer und Output-Commit folgen der NGINX-Eigentümerschaft.
+- **Build:** Quellversion, Distributionspatches, Configure-Features und Modul-ABI
+  abstimmen. Der manuelle Guide erklärt vollständigen Build und `make modules`.
+- **Phase 4:** Small-Response-Hold und die Policy begonnener Antworten gelten;
+  `modsecurity_phase4_streaming_only` wählt den dokumentierten Streaming-Pfad.
+- **Hostkontrollen:** `client_max_body_size` ist eine NGINX-Requestgrenze. H2 und
+  H3 brauchen eigene Build-/TLS-Features und getrennte Verkehrsprüfungen.
+- **Abnahme:** Modulladen, echten Worker-Zugriff und jedes ausgewählte Protokoll
+  bestätigen; ein erfolgreiches `nginx -t` belegt Konfigurationsladen.
+
+[Guide](docs/connectors/nginx.de.md) · [Manueller Build](docs/build/compilers/nginx.de.md) ·
+[Beispiele](examples/nginx/README.de.md) · [Offene Aufgaben](connectors/nginx/TODO.de.md)
+
+### HAProxy <a id="status-haproxy"></a>
+
+`haproxy-htx` wird in den passenden HAProxy-Host einkompiliert.
+
+- **Integration:** Der HTX-Filter führt libModSecurity im Prozess aus und liefert
+  Request-Header/-Body sowie Response-Header/-Body an die native Transaktion.
+- **Build:** Versionspassendes Source-Overlay anwenden und ein separates
+  Hostbinary linken. Ein vorhandenes Distributionsbinary lädt diesen Filter nicht als `.so`.
+- **Phase 4:** Der veröffentlichte vollständige 64-KiB-Response-Hold braucht
+  `tune.bufsize` von mindestens `81920`. Größere/gestreamte Antworten nutzen die Late-Action-Policy.
+- **Hostkontrollen:** Request-Isolation bis Phase 2 benötigt
+  `option http-buffer-request` und `request-body-mode buffered`. Kanalkapazität,
+  Request-Body-Policy und Response-Hold sind getrennte Konfigurationsfragen.
+- **Abnahme:** Vollständige Prüfungen großer Requests sowie Protokoll-/Lasttests
+  des Release-Tupels stehen aus. HTTP/3 braucht zusätzlich QUIC-Build und Client.
+
+[Guide](docs/connectors/haproxy.de.md) · [Manueller Build](docs/build/compilers/haproxy.de.md) ·
+[Beispiele](examples/haproxy/README.de.md) · [Offene Aufgaben](connectors/haproxy/TODO.de.md)
+
+### lighttpd <a id="status-lighttpd"></a>
+
+`lighttpd-patched` kombiniert `mod_msconnector` mit dem passenden gepatchten lighttpd-Core.
+
+- **Integration:** Die Core-Stream-Hooks liefern Request-/Response-Daten an das
+  native Modul und die gemeinsame Runtime im Hostprozess.
+- **Build:** Gepatchten Core und Modul als kompatibles Paar bauen; der manuelle
+  Guide nennt direkte Compiler-/Linker- und Runtime-Loader-Eingaben.
+- **Phase 4:** Small-Response-Hold und die Policy begonnener Antworten gelten.
+  `server.stream-response-body` beeinflusst zusätzlich die Hostausgabe.
+- **Hostkontrollen:** Requestgrenzen bleiben lighttpd-Konfiguration. HTTP/2 braucht
+  `mod_h2`; TLS braucht das ausgewählte TLS-Modul/-Build. Kein nativer H3-Pfad wird behauptet.
+- **Abnahme:** Freigegebene Hostisolations- und Stabilitätsprofile abschließen;
+  Konfigurationsladen und ein kurzer Smoke schließen diese Profile nicht ab.
+
+[Guide](docs/connectors/lighttpd.de.md) · [Manueller Build](docs/build/compilers/lighttpd.de.md) ·
+[Beispiele](examples/lighttpd/README.de.md) · [Offene Aufgaben](connectors/lighttpd/TODO.de.md)
+
+### Wie es weitergeht <a id="status-next"></a>
+
+| Ziel | Aktueller Stand |
+| --- | --- |
+| Natives C/C++-Produkt und kompatibler Framework-Pin | Integriert; Auswahl über die Versionslockdatei |
+| Einzelne Connectoren ohne internen Builder bauen | In den vier manuellen Compiler-Guides dokumentiert |
+| Aktuelle Master-CI und commitgenaues Automatic-Analysis-Gate | Auf der oben verlinkten Integrationsbasis bestanden |
+| Vollständige Vier-Host-Funktions-/Protokoll-/CRS-Abnahme | Offen; quell-/profil-/laufbezogene Nachweise erhalten |
+| Durchsatz-, Latenz-, RAM- und zehnminütige Stabilitätsziele | Getrennte Abnahmearbeit; Ziele siehe unten |
+| Produktionsfreigabe | Offen bis alle zutreffenden Release-Kriterien bestehen |
+
+<a id="native-integration-auswählen"></a>
+
+## Host und Profil wählen
 
 | Host | Logisches Profil | Produktroute | Guide |
 | --- | --- | --- | --- |
@@ -89,7 +178,22 @@ Die [Body-Inspection-Matrix](docs/body-inspection-review-matrix.de.md) beschreib
 Routengrenzen; der [Connector-Index](docs/connectors/README.de.md) erläutert
 Hostunterschiede bei URI-Normalisierung, doppelten Headern und Protokollmetadaten.
 
-## Voraussetzungen
+## Schnellstart
+
+### Einen Connector für den eigenen Proxy bauen
+
+Ein einfacher Clone und die gewählte [Compiler-Anleitung](docs/build/compilers/README.de.md)
+reichen für den manuellen Buildweg. Abschnitte 4–10 erklären passende Host-/SDK-Eingaben,
+Kompilierung, Installation und Bibliothekssuche zur Laufzeit. Den Connector vor
+Start oder Reload kompilieren. Der interne Builder und das Test-Framework werden
+für diesen Buildweg nicht benötigt; zusätzliche Werkzeugvoraussetzungen stehen im jeweiligen Guide.
+
+~~~sh
+git clone https://github.com/Easton97-Jens/ModSecurity-native-c-cpp.git
+cd ModSecurity-native-c-cpp
+~~~
+
+### Voraussetzungen
 
 Den [Build-Guide](docs/build/README.de.md) und die
 [Compiler-Guides](docs/build/compilers/README.de.md) der ausgewählten Route verwenden.
@@ -103,7 +207,7 @@ Submodule-Voraussetzungen unten gelten für den repositoryverwalteten Testweg.
 | Eingabe | Voraussetzung |
 | --- | --- |
 | Basiswerkzeuge | Git, GNU Make, POSIX-Shell und die dokumentierte native Compiler-/Linker-Toolchain |
-| Python | Exakter Interpreter gemäß Versionspin-Vertrag mit geprüften gelockten Framework-Abhängigkeiten |
+| Python für repositoryverwaltete Tests | Exakter Interpreter gemäß Versionspin-Vertrag mit geprüften gelockten Framework-Abhängigkeiten |
 | Engine-SDK | Passende libModSecurity-Header und -Bibliotheken aus dem geprüften gepinnten Build |
 | Apache | Ausgewählte HTTPD-/APXS- und Development-Header einschließlich APR-bezogener Build-Eingaben |
 | NGINX | Ausgewählte Source-/Buildkonfiguration und optionale Protokoll-/TLS-Abhängigkeiten |
@@ -117,7 +221,9 @@ Header-/Bibliotheksidentität, Compilerflags, Shared-Library-Suche und Host-ABI
 müssen zum ausgewählten Build passen.
 Fehlende Voraussetzungen bleiben blockierte oder fehlgeschlagene Ergebnisse.
 
-## Checkout und erste Prüfungen
+<a id="checkout-und-erste-prüfungen"></a>
+
+### Repositoryverwaltete Prüfungen
 
 Für die repositoryverwalteten Prüfungen das native Repository klonen und seine
 gepinnten Submodule initialisieren. Für einen manuellen Connector-Build reichen
@@ -157,10 +263,12 @@ Verzeichnisverfügbarkeit und Revisionsauthentifizierung sind getrennte Prüfung
 
 `check-active-inventory` lässt die Auswahl zu, ohne ihre Fälle zu starten.
 `quick-check` führt seine definierten Prüfungen und zugelassenen Teilmengen aus.
-Der oben beschriebene aktuelle Inventar-Integrationsblocker muss behoben sein,
-bevor ein anschließender Testlauf als zugelassener nativer Produktnachweis gilt.
+Der native Quellprofil-Handoff ist integriert. Jeder Lauf muss weiterhin seine
+aktuelle Auswahl und Quellidentitäten zulassen; ein Fehler vor Teststart ist kein Laufzeitnachweis.
 
-## Make-Einstiegspunkte
+<a id="make-einstiegspunkte"></a>
+
+## Befehle nach Aufgabe
 
 Die Befehle mit ihren dokumentierten Voraussetzungen im Repository-Hauptverzeichnis ausführen.
 Das Root-[Makefile](Makefile) besitzt lokale Wrapper und delegiert wiederverwendbare
@@ -186,7 +294,9 @@ Spezialkampagnen brauchen ihren dokumentierten ausdrücklichen Auftrag und Opt-i
 `ON_DEMAND_TESTS=1` ist kein normaler Standard und macht aus einer nicht
 unterstützten Route, einem übersprungenen Fall oder fehlendem Nachweis keinen PASS.
 
-## Konfiguration und Transaktionsphasen
+<a id="konfiguration-und-transaktionsphasen"></a>
+
+## Body-Inspection und Phase 4
 
 Zuerst die Hostintegration auswählen, anschließend Engine-Regeln getrennt konfigurieren.
 Hostdirektiven binden Inspection an den Traffic; `Sec*`-Direktiven bestimmen die
@@ -233,7 +343,7 @@ zwischen Reject und ProcessPartial.
 Host-Request-Limits, Arbeitsbuffer, Dateibereiche, Metadatengrenzen und Timeouts
 bleiben getrennte Ressourcenkontrollen.
 
-## Phase 4: frühe und späte Entscheidungen
+### Phase 4: frühe und späte Entscheidungen
 
 Ein Deny oder Redirect kann die Response nur vor dem Commitment ersetzen.
 Der gemeinsame Vertrag hält gewöhnliche endliche Responses bis 64 KiB für die
@@ -262,7 +372,7 @@ Siehe [P4-Response-Ergebnisse](docs/phase4-response-result.de.md),
 Entfernte Connector-Body-Limit-Optionen werden nicht still als Aliase akzeptiert.
 `all` ist ein Beispiellayout und kein vierter Phase-4-Modus.
 
-## Protokolle, Kompression und Regelsicht
+### Protokolle, Kompression und Regelsicht
 
 HTTP/1.1, klares HTTP/2, TLS-HTTP/2 und HTTP/3 sind getrennte Testdimensionen.
 Eine Host-Protokollfunktion oder ein Buildflag belegt kein Connector-Laufzeitverhalten.
@@ -274,7 +384,7 @@ Eine Host-Protokollfunktion oder ein Buildflag belegt kein Connector-Laufzeitver
 | HAProxy HTX | Gepatchten Host und jedes aktivierte Protokoll einschließlich eines optionalen QUIC-Builds qualifizieren |
 | Gepatchtes lighttpd | HTTP/1.1 und HTTP/2 mit ausgewählten Build-/TLS-Optionen qualifizieren; keine native HTTP/3-Behauptung |
 
-Die aktuellen Apache- und NGINX-H1-Beobachtungen decken andere Protokolle nicht ab.
+Jedes Protokollergebnis bleibt an seinen Hostbuild, seine Konfiguration und seinen Lauf gebunden.
 TLS-Terminierung an einem vorgeschalteten Proxy belegt nicht, dass der
 nachgelagerte Connector denselben Transport oder dieselbe EOS-Semantik beobachtet.
 Siehe [Protokollparität](docs/protocol-parity.de.md).
@@ -285,7 +395,7 @@ erst nach Inspection komprimieren lassen. Filterreihenfolge ist besonders bei
 HAProxy HTX wichtig.
 Streaming, Upgrades, gRPC/SSE und ungewöhnliche Response-Enden brauchen eigene Fälle.
 
-## CRS und Ressourcenpolicy
+### CRS und Ressourcenpolicy
 
 Das gepinnte OWASP Core Rule Set über die ausgewählte Framework-Vorbereitung
 und die dokumentierte Setup-/Include-Reihenfolge laden.
@@ -300,31 +410,50 @@ MRTS-Auswahl ist eine getrennte Abhängigkeits-/Testdimension und kein weiterer 
 
 <a id="last-und-abnahmeziele"></a>
 
-## Offene Last- und Abnahmeziele
+<a id="repository-übersicht-und-weitere-informationen"></a>
 
-Das sind Ziele für künftige aufgezeichnete Abnahmen, keine gemessenen PASS-Ergebnisse.
+## Repository-Übersicht
 
-| Profil | Ziel für dauerhaften Durchsatz | P95-Latenz | P99-Latenz | Gleichzeitige Requests | RAM-Budget |
-| --- | --- | --- | --- | --- | --- |
-| Ohne CRS | Mindestens 1.000 Requests/s | Höchstens 50 ms | Höchstens 100 ms | 128 | 1 GiB |
-| CRS Paranoia Level 1 | Mindestens 300 Requests/s | Höchstens 100 ms | Höchstens 250 ms | 128 | 2 GiB |
+| Pfad | Zweck |
+| --- | --- |
+| `common/` | Gemeinsame C-first-Interfaces, Runtime-Unterstützung und aktuelle lokale Common-Programme |
+| `connectors/` | Vier native Hostintegrationen, Build-Anbindung, Herkunft und hostspezifische Anleitungen |
+| `docs/` | Architektur, Konfiguration, Migration, Betrieb und Abnahmeverträge |
+| `examples/` | An ausgewählten Host und Regeln anzupassende Konfigurationen |
+| `ci/` und `.github/workflows/` | Produkt-Bootstrap, Pin-Metadaten und CI-Steuerung |
+| `modules/ModSecurity-test-Framework/` | Unabhängig versionierte wiederverwendbare Testabhängigkeit |
+| `licenses/` | Herkunft von Drittquellen und aufbewahrte Hinweise |
+| `reports/` | Revisions-/laufbezogene Zusammenfassungen und historische Aufzeichnungen |
 
-Jedes logische Profil benötigt zusätzlich eine zehnminütige Funktions-/Soak-
-Kampagne bei 100 Requests/s. Diese Kampagne ist von den Durchsatzzielen oben getrennt.
-Bis zu 10.000-fache Parallelität ist eine mögliche Erkundungsobergrenze, keine
-gemessene unterstützte Kapazität und keine Standard-Lastkonfiguration.
-Vor Protokollvergleichen festlegen, ob Verbindungen, Streams oder Requests
-gezählt werden.
+[Dokumentationsindex](docs/README.de.md),
+[Variablenreferenz](docs/reference/variables.de.md), [Glossar](docs/reference/glossary.de.md)
+und die hostspezifischen Guides/TODO-Listen oben führen weiter.
+Ältere Berichte und Routenbeschreibungen behalten ihren ursprünglichen Umfang;
+sie aktivieren keine entfernten Implementierungen.
 
-Referenzmaschine, Host-/Backend-Baseline, Payload-Mix, Clientplatzierung,
-Warm-up, TLS-/Protokolloptionen und Grenze der Speicherbilanz im Testplan festlegen.
-Abgeschlossenen Durchsatz, Fehler-/Timeout-Zahlen, Latenzverteilungen,
-Prozessneustarts, verbleibenden Speicher und Descriptor-Cleanup ausweisen.
-Wiederholungen dürfen fehlgeschlagene Operationen nicht verdecken.
-Die Ziele zusammen mit der Release-Checkliste aus ADR-006 und einem geprüften,
-reproduzierbaren Abnahmeplan anwenden.
+### Produktgrenzen und Architektur
 
-## Prüfebenen und Auswertung
+Die vier Integrationen laufen als Module oder native Filter im ausgewählten
+Hostprozess. Hosttransport, Transaktionsbesitz und Engine-Policy bleiben getrennt.
+
+| Ebene | Zuständigkeit |
+| --- | --- |
+| Hostserver | Verbindungen, Protokoll-Framing, konfiguriertes TLS, native Request-/Response-Objekte, Worker und Reload-Lebenszyklus |
+| Hostconnector | Lifecycle-Hooks, Header-/Body-Abbildung, Response-Commitment, Engine-Intervention und Cleanup |
+| `common/` | Connector-neutrale Typen, Transaktions-/Phasenverträge, Parser-Helfer, Zähler, Ereignisformate und wiederverwendbare Runtime-Unterstützung |
+| libModSecurity | Regelausführung, Request-/Response-Inspection, Engine-Limits, disruptive Ergebnisse und Audit-Verhalten |
+| Externes Framework | Wiederverwendbare Tests, Fälle, Auswahl-Inventar, Fixtures, Provisionierung, Runner, Normalisierung und Nachweisvalidierung |
+
+Common ersetzt kein Host-SDK und stellt keine universelle Server-ABI bereit.
+Öffentliche Header und zugehörige Implementierungen müssen gemeinsam neu gebaut werden.
+Ein neutraler Helfertest belegt weder Buffer-Besitz noch Shutdown eines Hostfilters.
+Siehe [Architektur](docs/architecture.de.md), die
+[Common-Übersicht](common/README.de.md) und den
+[gemeinsamen Phasenvertrag](common/docs/transaction-phase-contract.de.md).
+
+## Ergebnisse, Sicherheit und Herkunft
+
+### Prüfebenen und Auswertung
 
 | Ebene | Aussage eines erfolgreichen Ergebnisses |
 | --- | --- |
@@ -356,7 +485,31 @@ Sein Durchsatz misst den Common-Harness und keine Webserver- oder CRS-Arbeitslas
 [Tests und Nachweise](docs/testing-and-evidence.de.md) erläutert Belege, Run-IDs,
 Capability-Deklarationen und historische [Berichte](reports/README.de.md).
 
-## CI, CodeQL und Sonar
+### Offene Last- und Abnahmeziele
+
+Das sind Ziele für künftige aufgezeichnete Abnahmen, keine gemessenen PASS-Ergebnisse.
+
+| Profil | Ziel für dauerhaften Durchsatz | P95-Latenz | P99-Latenz | Gleichzeitige Requests | RAM-Budget |
+| --- | --- | --- | --- | --- | --- |
+| Ohne CRS | Mindestens 1.000 Requests/s | Höchstens 50 ms | Höchstens 100 ms | 128 | 1 GiB |
+| CRS Paranoia Level 1 | Mindestens 300 Requests/s | Höchstens 100 ms | Höchstens 250 ms | 128 | 2 GiB |
+
+Jedes logische Profil benötigt zusätzlich eine zehnminütige Funktions-/Soak-
+Kampagne bei 100 Requests/s. Diese Kampagne ist von den Durchsatzzielen oben getrennt.
+Bis zu 10.000-fache Parallelität ist eine mögliche Erkundungsobergrenze, keine
+gemessene unterstützte Kapazität und keine Standard-Lastkonfiguration.
+Vor Protokollvergleichen festlegen, ob Verbindungen, Streams oder Requests
+gezählt werden.
+
+Referenzmaschine, Host-/Backend-Baseline, Payload-Mix, Clientplatzierung,
+Warm-up, TLS-/Protokolloptionen und Grenze der Speicherbilanz im Testplan festlegen.
+Abgeschlossenen Durchsatz, Fehler-/Timeout-Zahlen, Latenzverteilungen,
+Prozessneustarts, verbleibenden Speicher und Descriptor-Cleanup ausweisen.
+Wiederholungen dürfen fehlgeschlagene Operationen nicht verdecken.
+Die Ziele zusammen mit der Release-Checkliste aus ADR-006 und einem geprüften,
+reproduzierbaren Abnahmeplan anwenden.
+
+### CI, CodeQL und Sonar
 
 | CI-Oberfläche | Umfang |
 | --- | --- |
@@ -382,7 +535,7 @@ Workflow-Berechtigungen, Exact-Head-Prüfungen und unabhängige Sicherheitsgates
 bleiben Teil ihrer eigenen Verträge.
 Siehe [CI-Sicherheitswerkzeuge](docs/security/ci-security-tooling.de.md).
 
-## Betrieb, Logs und Upgrades
+### Betrieb, Logs und Upgrades
 
 Worker mit dokumentierten Nicht-Root-Identitäten und minimalen Rechten betreiben.
 Regeldateien, Modulbinaries und Konfiguration unter kontrolliertem Besitz halten.
@@ -411,12 +564,12 @@ Konfiguration validieren, betroffene Funktions-/Protokolltests wiederholen
 und ein getestetes Rollback-Tupel erhalten.
 Einen alten Erfolgsbeleg nicht für einen neuen Build oder Abhängigkeitspin wiederverwenden.
 
-## Fehlersuche
+### Fehlersuche
 
 | Symptom | Erste Prüfungen |
 | --- | --- |
 | Framework fehlt oder passt nicht | Submodulinitialisierung, Projekt-Lock und vertrauenswürdiger `FRAMEWORK_ROOT` |
-| `ACTIVE_INVENTORY_REJECTED` vor Testbeginn | Kompatibilität des ausgewählten Frameworks/Produkts und ausstehender nativer Inventar-Handoff |
+| `ACTIVE_INVENTORY_REJECTED` vor Testbeginn | Ausgewähltes Quellprofil, exakter Framework-Pin und geprüfte Quellbindungen |
 | Compiler, Header oder Bibliothek fehlt | Exakter SDK-Prefix, Host-Buildvoraussetzungen sowie Linker-/Laufzeitsuche |
 | HAProxy-/lighttpd-Modul lädt nicht | Zusammenpassender gepatchter Host, Modul und Buildoptionen |
 | Strict-Modus wird abgelehnt | Unterstützter Late-Action-Vertrag des ausgewählten Profils |
@@ -430,27 +583,21 @@ Bereinigte Diagnosen mit Revisions-, Profil- und Fallidentitäten verwenden.
 Cookies, Autorisierungswerte, Bodies und Schlüssel vor dem Teilen entfernen.
 Mögliche Schwachstellen gemäß [SECURITY.de.md](SECURITY.de.md) melden.
 
-## Repository-Übersicht und weitere Informationen
-
-| Pfad | Zweck |
-| --- | --- |
-| `common/` | Gemeinsame C-first-Interfaces, Runtime-Unterstützung und aktuelle lokale Common-Programme |
-| `connectors/` | Vier native Hostintegrationen, Build-Anbindung, Herkunft und hostspezifische Anleitungen |
-| `docs/` | Architektur, Konfiguration, Migration, Betrieb und Abnahmeverträge |
-| `examples/` | An ausgewählten Host und Regeln anzupassende Konfigurationen |
-| `ci/` und `.github/workflows/` | Produkt-Bootstrap, Pin-Metadaten und CI-Steuerung |
-| `modules/ModSecurity-test-Framework/` | Unabhängig versionierte wiederverwendbare Testabhängigkeit |
-| `licenses/` | Herkunft von Drittquellen und aufbewahrte Hinweise |
-| `reports/` | Revisions-/laufbezogene Zusammenfassungen und historische Aufzeichnungen |
-
-[Dokumentationsindex](docs/README.de.md),
-[Variablenreferenz](docs/reference/variables.de.md), [Glossar](docs/reference/glossary.de.md)
-und die hostspezifischen Guides/TODO-Listen oben führen weiter.
-Ältere Berichte und Routenbeschreibungen behalten ihren ursprünglichen Umfang;
-sie aktivieren keine entfernten Implementierungen.
+### Lizenz
 
 Projekteigene Inhalte verwenden die [Apache License, Version 2.0](LICENSE).
 Für Dateien Dritter gelten deren jeweilige Bedingungen und Upstream-Hinweise.
 [Herkunft](PROVENANCE.de.md), [Drittquellenhinweise](licenses/README.de.md)
 sowie `ORIGIN.md`/Source-Maps der Connectoren nennen die Quellen.
 Englische und deutsche Dokumentation werden gemeinsam gepflegt.
+
+## Dokumentation
+
+Der [Dokumentationsindex](docs/README.de.md) verbindet Architektur, Konfiguration,
+Migration, Betrieb und Tests. Für einen eigenen Build die
+[Compiler-Guides](docs/build/compilers/README.de.md) verwenden; für das Einordnen
+von Ergebnissen [Prüfebenen und Nachweise](docs/testing-and-evidence.de.md).
+Die [Variablenreferenz](docs/reference/variables.de.md) und der
+[Versionspin-Vertrag](docs/reference/version-pins.de.md) erklären die ausgewählten Eingaben.
+Englische und deutsche Fassungen werden gemeinsam gepflegt. Generierte Referenzen
+werden über ihre Quellen und Generatoren aktualisiert.
