@@ -1325,8 +1325,8 @@ jobs:
             exit 1
           fi
 
-          pr_body="$RUNNER_TEMP/submodule-update-pr-body.md"
-          cat > "$pr_body" <<EOF
+          pr_body_file="$RUNNER_TEMP/submodule-update-pr-body.md"
+          cat > "$pr_body_file" <<EOF
           $PR_MARKER
 
           Automated Framework gitlink and component-pin update.
@@ -1343,7 +1343,7 @@ jobs:
           case "$BRANCH_STATE" in
             B)
               verify_open_draft_pr "$OPEN_PR_NUMBER" "$NEW_COMMIT"
-              gh pr edit "$OPEN_PR_NUMBER" --repo "$GITHUB_REPOSITORY" --title "$PR_TITLE" --body-file "$pr_body"
+              gh pr edit "$OPEN_PR_NUMBER" --repo "$GITHUB_REPOSITORY" --title "$PR_TITLE" --body-file "$pr_body_file"
               verify_open_draft_pr "$OPEN_PR_NUMBER" "$NEW_COMMIT"
               ;;
             A|C)
@@ -1358,7 +1358,7 @@ jobs:
                 --base "$DEFAULT_BRANCH" \
                 --head "$UPDATE_BRANCH" \
                 --title "$PR_TITLE" \
-                --body-file "$pr_body"; then
+                --body-file "$pr_body_file"; then
                 echo "::error::GitHub CLI could not create the Draft pull request with github.token. Enable Settings -> Actions -> General -> Workflow permissions -> Allow GitHub Actions to create and approve pull requests." >&2
                 exit 1
               fi
