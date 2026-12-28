@@ -66,6 +66,8 @@ A neutral helper test cannot prove a host filter's buffer ownership or shutdown.
 See [Architecture](docs/architecture.md), the [Common overview](common/README.md)
 and the [shared phase contract](common/docs/transaction-phase-contract.md).
 
+<a id="what-each-connector-can-do"></a>
+
 ## Choose a native integration
 
 | Host | Logical profile | Product route | Guide |
