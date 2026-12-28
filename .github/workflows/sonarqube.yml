@@ -25,36 +25,77 @@ jobs:
           submodules: false
           persist-credentials: false
 
-      - name: Install native header prerequisites
+      - name: Verify the selected revision and public project binding
         shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get -o APT::Update::Error-Mode=any update
-          sudo apt-get install --no-install-recommends --yes apache2-dev libmodsecurity-dev
-
-      - name: Verify the project binding and authentication prerequisite
-        shell: bash
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test -z "$(git status --porcelain --untracked-files=all)"
           grep -Fxq 'sonar.projectKey=Easton97-Jens_ModSecurity-native-c-cpp' sonar-project.properties
-          if [ -z "$SONAR_TOKEN" ]; then
-            echo 'Configure the SONAR_TOKEN repository secret for the native SonarQube project.' >&2
-            exit 1
-          fi
 
-      - name: Analyze the native product and wait for its Quality Gate
-        uses: SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65 # v8.4.1
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-          SONAR_USER_HOME: ${{ runner.temp }}/native-sonar-cache
-        with:
-          scannerVersion: 8.2.0.6438
-          args: >-
-            -Dsonar.scm.revision=${{ github.sha }}
-            -Dsonar.working.directory=${{ runner.temp }}/native-sonar-work
-            -Dsonar.cfamily.customCIncludes=${{ github.workspace }}/common/include,${{ github.workspace }},/usr/include,/usr/include/apache2,/usr/include/apr-1.0
-            -Dsonar.cfamily.customCppIncludes=${{ github.workspace }}/common/include,${{ github.workspace }},/usr/include
+      - name: Wait for Automatic Analysis and verify this commit's Quality Gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'JS'
+          const revision = process.env.GITHUB_SHA;
+          const project = 'Easton97-Jens_ModSecurity-native-c-cpp';
+          const deadline = Date.now() + 600000;
+          const pause = () => new Promise(resolve => setTimeout(resolve, 10000));
+          async function readApi(path, parameters) {
+            const url = new URL(path, 'https://sonarcloud.io');
+            url.search = new URLSearchParams(parameters).toString();
+            let response;
+            try {
+              response = await fetch(url, {
+                headers: { Accept: 'application/json' }, redirect: 'error',
+                signal: AbortSignal.timeout(Math.max(1, Math.min(15000, deadline - Date.now()))),
+              });
+            } catch {
+              return null;
+            }
+            if (response.status === 429 || response.status >= 500) return null;
+            if (!response.ok) throw new Error(`http_${response.status}`);
+            let body;
+            try { body = await response.text(); } catch { return null; }
+            if (Date.now() >= deadline) throw new Error('analysis_or_gate_timeout');
+            if (body.length > 2000000) throw new Error('response_too_large');
+            try { return JSON.parse(body); } catch { throw new Error('invalid_json'); }
+          }
+          try {
+            if (!/^[a-f0-9]{40}$/.test(revision || '')) throw new Error('invalid_revision');
+            let passed = false;
+            while (Date.now() < deadline) {
+              const result = await readApi('/api/project_analyses/search', { project, branch: 'master', ps: '100' });
+              if (result !== null) {
+                if (!Array.isArray(result.analyses)) throw new Error('invalid_analyses');
+                const analysis = result.analyses.find(item => item && item.revision === revision);
+                if (analysis) {
+                  if (typeof analysis.key !== 'string' || !/^[A-Za-z0-9_-]+$/.test(analysis.key)) {
+                    throw new Error('invalid_analysis_id');
+                  }
+                  const gateResult = await readApi('/api/qualitygates/project_status', { analysisId: analysis.key });
+                  if (gateResult !== null) {
+                    const gate = gateResult.projectStatus;
+                    if (!gate || !Array.isArray(gate.conditions) || gate.conditions.length === 0) {
+                      throw new Error('invalid_quality_gate');
+                    }
+                    if (gate.status !== 'OK' || gate.conditions.some(condition => condition.status !== 'OK')) {
+                      throw new Error('quality_gate_rejected');
+                    }
+                    console.log(JSON.stringify({ revision, analysisId: analysis.key, status: gate.status,
+                      conditions: gate.conditions.map(condition => ({ metric: condition.metricKey,
+                        status: condition.status, actual: condition.actualValue, threshold: condition.errorThreshold })) }));
+                    passed = true;
+                    break;
+                  }
+                }
+              }
+              await pause();
+            }
+            if (!passed) throw new Error('analysis_or_gate_timeout');
+          } catch (error) {
+            console.error(`::error::Exact-commit Sonar Quality Gate failed: ${error.message}`);
+            process.exitCode = 1;
+          }
+          JS
