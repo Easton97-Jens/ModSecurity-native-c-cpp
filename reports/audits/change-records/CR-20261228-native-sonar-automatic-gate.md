@@ -9,7 +9,7 @@
 | --- | --- |
 | Change ID | CR-20261228-native-sonar-automatic-gate |
 | Date (UTC) | 2026-12-28 |
-| Base revision | `a54bd69c94bd34dec17aeac4f7788dd14ec395de` |
+| Base revision | `78d9f2bf0fccdf0e9024c18986f22cd1455a6ef1` |
 
 ## Motivation and problem statement
 
@@ -50,7 +50,7 @@ No connector runtime, performance or stability qualification is claimed. The liv
 
 ## Known limitations
 
-The public project API must remain readable and contain an analysis of the selected master revision. The bounded check fails if that prerequisite changes. The workflow depends on separate Framework contract delivery and official Parent pin adoption.
+The public project API must remain readable and contain an analysis of the selected master revision. The bounded check fails if that prerequisite changes. The required Framework contract and official Parent pin were adopted by authorized native PR #7.
 
 ## Remaining risks
 
@@ -58,8 +58,10 @@ Current public master and its pins remain unchanged by this prepared branch. Hos
 
 ## Checks not run and rationale
 
-Hosted current-head CI and a master dispatch of the new workflow await separately authorized adoption of the Framework contract, official pin update and Native workflow. Product C/C++ and host configuration are unchanged; no additional runtime campaign was executed or claimed for this control-plane change.
+Hosted checks of the renewed native PR head and a master dispatch after separately authorized Native workflow adoption remain required. The Framework contract and official pin adoption are complete. Product C/C++ and host configuration are unchanged; no additional runtime campaign was executed or claimed for this control-plane change.
 
 ## Final diff and review status
 
 The intended five paths and source changes are reviewed. Whitespace checks and the complete local candidate quick-check pass. Final staged-path and paired documentation checks precede publication; hosted current-head results remain separate. No public pin edits, private raw logs, credentials or finding details are included.
+
+After the explicitly authorized native PR #7, this branch inherits master `78d9f2bf0fccdf0e9024c18986f22cd1455a6ef1` and official Framework `5b5f996a1d69e474e567ed52c6f7645d87bec4f1` through a normal branch merge. The complete candidate `make quick-check` passes for `c3d9fccca8102ff42ad82b3ee23283d5a23aa507` with that exact Framework revision, including registered execution accounting and workflow checks. These are local results; hosted checks of the subsequently published head remain separate. Only this paired record changes after that run. No manual pin edit, history rewrite, additional finding publication or automatic master integration is included.

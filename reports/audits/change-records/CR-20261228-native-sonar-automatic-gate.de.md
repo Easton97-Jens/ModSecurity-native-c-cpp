@@ -9,7 +9,7 @@
 | --- | --- |
 | Change-ID | CR-20261228-native-sonar-automatic-gate |
 | Datum (UTC) | 2026-12-28 |
-| Basis-Revision | `a54bd69c94bd34dec17aeac4f7788dd14ec395de` |
+| Basis-Revision | `78d9f2bf0fccdf0e9024c18986f22cd1455a6ef1` |
 
 ## Motivation und Problemstellung
 
@@ -50,7 +50,7 @@ Keine Connector-Runtime-, Last- oder Stabilitätsabnahme wird beansprucht. Der L
 
 ## Bekannte Einschränkungen
 
-Die öffentliche Projekt-API muss lesbar bleiben und eine Analyse der ausgewählten Master-Revision enthalten. Bei geänderten Voraussetzungen schlägt die begrenzte Prüfung fehl. Getrennte Framework-Vertragslieferung und offizieller Parent-Pin-Handoff sind Abhängigkeiten.
+Die öffentliche Projekt-API muss lesbar bleiben und eine Analyse der ausgewählten Master-Revision enthalten. Bei geänderten Voraussetzungen schlägt die begrenzte Prüfung fehl. Der erforderliche Framework-Vertrag und offizielle Parent-Pin wurden durch den freigegebenen nativen PR #7 übernommen.
 
 ## Verbleibende Risiken
 
@@ -58,8 +58,10 @@ Die öffentliche Projekt-API muss lesbar bleiben und eine Analyse der ausgewähl
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-Gehostete aktuelle Head-CI und ein Master-Dispatch des neuen Workflows benötigen getrennt freizugebende Framework-Vertragsübernahme, offiziellen Pin-Handoff und nativen Workflow. Produkt-C/C++ und Hostkonfiguration ändern sich nicht; für diese Steuerungsänderung wurde keine zusätzliche Runtime-Kampagne ausgeführt oder beansprucht.
+Gehostete Prüfungen des erneuerten nativen PR-Heads und ein Master-Dispatch nach gesondert freizugebender Übernahme des nativen Workflows bleiben erforderlich. Framework-Vertrag und offizieller Pin-Handoff sind übernommen. Produkt-C/C++ und Hostkonfiguration ändern sich nicht; für diese Steuerungsänderung wurde keine zusätzliche Runtime-Kampagne ausgeführt oder beansprucht.
 
 ## Finaler Diff- und Review-Status
 
 Die fünf beabsichtigten Pfade und Quelländerungen sind geprüft. Whitespace-Prüfungen und vollständiger lokaler Kandidaten-Quick-Check bestehen. Finale Staging-Pfad- und Sprachpaarprüfungen erfolgen vor Veröffentlichung; gehostete aktuelle Head-Ergebnisse bleiben getrennt. Keine öffentlichen Pin-Änderungen, privaten Rohlogs, Zugangsdaten oder Befunddetails werden aufgenommen.
+
+Nach dem ausdrücklich freigegebenen nativen PR #7 übernimmt dieser Branch master `78d9f2bf0fccdf0e9024c18986f22cd1455a6ef1` und den offiziellen Framework `5b5f996a1d69e474e567ed52c6f7645d87bec4f1` durch einen normalen Branch-Merge. Der vollständige Kandidatenlauf `make quick-check` besteht für `c3d9fccca8102ff42ad82b3ee23283d5a23aa507` mit exakt dieser Framework-Revision, einschließlich registrierter Ausführungszählung und Workflowprüfungen. Dies sind lokale Ergebnisse; gehostete Prüfungen des danach veröffentlichten Heads bleiben getrennt. Nur dieses Sprachpaar ändert sich nach diesem Lauf. Keine manuelle Pin-Änderung, History-Umschreibung, zusätzliche Befundveröffentlichung oder automatische Masterintegration ist enthalten.
