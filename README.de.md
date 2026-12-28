@@ -366,11 +366,14 @@ Capability-Deklarationen und historische [Berichte](reports/README.de.md).
 | Workflow-Lint | Geprüfte Workflow-Parser/-Sicherheitswerkzeuge und ihre Vertrags-Fixtures |
 | Secret-/Abhängigkeitsscans | Deklarierter Revisionsbereich oder Abhängigkeitssnapshot |
 | Scorecard | Repository-/Workflow-Konfigurationssignale, die abgegrenzt bewertet werden müssen |
-| SonarQube | Ausgewählte Quellen/Konfiguration des nativen Projekts und wartendes Quality Gate |
+| SonarQube | Automatic Analysis des nativen Projekts und manuelle Gate-Prüfung für genau diesen Commit |
 
-Der native Sonar-Workflow ist ein manueller Dispatch, beschränkt auf `master`.
-Er prüft Revisions-/Projektvoraussetzungen und führt die gepinnte Scanner-Action aus.
-Eine fehlende Voraussetzung oder ein fehlgeschlagenes Quality Gate bleibt ein Fehler.
+Das native Projekt verwendet SonarQube Cloud Automatic Analysis. Der manuelle
+Sonar-Workflow ist auf `master` beschränkt: Er prüft Checkout und Projektbindung,
+wartet bis zu zehn Minuten auf eine Analyse genau dieses Commits und prüft deren
+Quality Gate anhand der Analyse-ID über die öffentliche API. Fehlende Analyse,
+API-Fehler, Zeitlimits und fehlgeschlagene Bedingungen lassen den Workflow
+fehlschlagen. Die Helferlogik dieser Prüfung steht im Workflow-YAML.
 Kein Scannerergebnis zertifiziert das gesamte Hostverhalten oder Produktionsreife.
 
 Action-/Werkzeugidentitäten stehen im [Security-Tool-Lock](ci/tooling/security-tools.lock.yml);

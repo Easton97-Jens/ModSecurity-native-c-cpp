@@ -357,11 +357,14 @@ run IDs, capability declarations and historical [reports](reports/README.md).
 | Workflow lint | Reviewed workflow parsing/security tools and their contract fixtures |
 | Secret/dependency scanning | The declared revision range or dependency snapshot |
 | Scorecard | Repository/workflow configuration signals requiring scoped review |
-| SonarQube | The native project's selected source/configuration and waiting Quality Gate |
+| SonarQube | Automatic Analysis of the native project and a manual check of that commit's Quality Gate |
 
-The native Sonar workflow is a manual dispatch restricted to `master`.
-It checks revision/project prerequisites and runs the pinned scanner action.
-A missing prerequisite or failed Quality Gate remains a failure.
+The native project uses SonarQube Cloud Automatic Analysis. The manual Sonar
+workflow is restricted to `master`: it verifies the checkout and project binding,
+waits up to ten minutes for an analysis of that exact commit, and checks its
+Quality Gate by analysis ID through the public API. Missing analysis, API errors,
+timeouts and failed conditions fail the workflow. Analysis and Gate helper code
+for this check lives inside the workflow YAML.
 No scanner result certifies all host behavior or production readiness.
 
 Action/tool identities belong to the [security-tool lock](ci/tooling/security-tools.lock.yml);
