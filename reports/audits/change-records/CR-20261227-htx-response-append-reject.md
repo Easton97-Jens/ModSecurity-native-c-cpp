@@ -8,14 +8,14 @@
 | --- | --- |
 | Change ID | CR-20261227-htx-response-append-reject |
 | Date (UTC) | 2026-12-27 |
-| Base revision | bd8f79e8fe5cdceb44654b3f4eac6ece2f6f1ae8 |
+| Base revision | `78d9f2bf0fccdf0e9024c18986f22cd1455a6ef1` |
 | Recorded code revision | 8fc33cdefd7c1fd887740d1730b2543465a316cb |
 | Status | Publication approved; Draft PR #3 |
 
 The recorded code revision is published on `codex/native-htx-response-limit`.
 The current candidate also includes the runtime-smoke recipe change below.
 The maintainer explicitly approved publication; [Draft PR #3](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/pull/3)
-is stacked on the unchanged bootstrap PR #2. Master integration and release
+now targets the officially updated master. Master integration and release
 qualification remain separate.
 
 ## Motivation and problem statement
@@ -158,3 +158,5 @@ successful callback, build, helper and native wire results. The native recipe
 includes the existing P4 probes. This paired record reflects the maintainer's
 explicit publication approval and the verified public branch / Draft PR #3.
 Hosted CI, master integration and release acceptance remain open.
+
+After the explicitly authorized native PR #7, this branch inherits master `78d9f2bf0fccdf0e9024c18986f22cd1455a6ef1` and official Framework `5b5f996a1d69e474e567ed52c6f7645d87bec4f1` through a normal branch merge. The complete candidate `make quick-check` passes for `48e58ed7a86bafca0315f101944d2e193d8556e2` with that exact Framework revision, including registered execution accounting and workflow checks. These are local results; hosted checks of the subsequently published head remain separate. Only this paired record changes after that run. No manual pin edit, history rewrite, additional finding publication or automatic master integration is included.

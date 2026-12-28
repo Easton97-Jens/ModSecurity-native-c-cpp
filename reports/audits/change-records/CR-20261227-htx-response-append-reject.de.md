@@ -8,7 +8,7 @@
 | --- | --- |
 | Change-ID | CR-20261227-htx-response-append-reject |
 | Datum (UTC) | 2026-12-27 |
-| Basis-Revision | bd8f79e8fe5cdceb44654b3f4eac6ece2f6f1ae8 |
+| Basis-Revision | `78d9f2bf0fccdf0e9024c18986f22cd1455a6ef1` |
 | Aufgezeichnete Code-Revision | 8fc33cdefd7c1fd887740d1730b2543465a316cb |
 | Status | Veröffentlichung freigegeben; Draft-PR #3 |
 
@@ -16,7 +16,7 @@ Die aufgezeichnete Code-Revision ist auf `codex/native-htx-response-limit`
 veröffentlicht. Der aktuelle Kandidat enthält außerdem die unten beschriebene
 Änderung der Runtime-Smoke-Recipe. Der Maintainer hat die Veröffentlichung
 ausdrücklich freigegeben; [Draft-PR #3](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/pull/3)
-baut auf dem unveränderten Bootstrap-PR #2 auf. Master-Integration und
+zielt jetzt auf den offiziell aktualisierten Master. Master-Integration und
 Release-Abnahme bleiben getrennte Schritte.
 
 ## Motivation und Problemstellung
@@ -165,3 +165,5 @@ erfolgreichen Callback-, Build-, Helper- und nativen Wire-Ergebnisse. Die native
 Recipe enthält die bestehenden P4-Probes. Dieses Record-Paar dokumentiert die
 ausdrückliche Maintainerfreigabe und den geprüften öffentlichen Branch / Draft-PR #3.
 Gehostete CI, Master-Integration und Release-Abnahme bleiben offen.
+
+Nach dem ausdrücklich freigegebenen nativen PR #7 übernimmt dieser Branch master `78d9f2bf0fccdf0e9024c18986f22cd1455a6ef1` und den offiziellen Framework `5b5f996a1d69e474e567ed52c6f7645d87bec4f1` durch einen normalen Branch-Merge. Der vollständige Kandidatenlauf `make quick-check` besteht für `48e58ed7a86bafca0315f101944d2e193d8556e2` mit exakt dieser Framework-Revision, einschließlich registrierter Ausführungszählung und Workflowprüfungen. Dies sind lokale Ergebnisse; gehostete Prüfungen des danach veröffentlichten Heads bleiben getrennt. Nur dieses Sprachpaar ändert sich nach diesem Lauf. Keine manuelle Pin-Änderung, History-Umschreibung, zusätzliche Befundveröffentlichung oder automatische Masterintegration ist enthalten.
