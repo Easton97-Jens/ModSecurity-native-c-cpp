@@ -103,6 +103,7 @@ HAPROXY_VERSION = HAPROXY_CONTRACT["version"]
 HAPROXY_SOURCE_URL = HAPROXY_CONTRACT["source_url"]
 HAPROXY_SHA256 = HAPROXY_CONTRACT["sha256"]
 HAPROXY_MAKEFILE_PATCH = HAPROXY_CONTRACT["makefile_patch"]
+HAPROXY_VERSION_COMMAND = '"$HAPROXY_HTX_BIN" -vv'
 NGINX_RELEASE_TAG = NGINX_CONTRACT["NGINX_PINNED_RELEASE_TAG"]
 NGINX_VERSION = NGINX_RELEASE_TAG.removeprefix("release-")
 MODSECURITY_REF_COMMAND = "MODSECURITY_REF=\"v3.0.18\""
@@ -1805,7 +1806,7 @@ MANUAL_GUIDES: dict[str, dict[str, object]] = {
             'CONNECTOR_ROOT="$CONNECTOR_ROOT" sh "$CONNECTOR_ROOT/connectors/haproxy/htx-overlay/build-overlay.sh"',
             'export HAPROXY_HTX_BIN="$HAPROXY_HTX_BUILD_DIR/worktree/haproxy"',
             'test -x "$HAPROXY_HTX_BIN"',
-            '"$HAPROXY_HTX_BIN" -vv',
+            HAPROXY_VERSION_COMMAND,
         ),
         "config_commands": (
             RULES_FILE_EXPORT_COMMAND,
@@ -1815,7 +1816,7 @@ MANUAL_GUIDES: dict[str, dict[str, object]] = {
             '"$HAPROXY_HTX_BIN" -c -f "$HAPROXY_CONFIG"',
         ),
         "validation": (
-            '"$HAPROXY_HTX_BIN" -vv',
+            HAPROXY_VERSION_COMMAND,
             'file "$HAPROXY_HTX_BIN"',
             'ldd "$HAPROXY_HTX_BIN" | grep -F libmodsecurity | grep -Fv "not found"',
             'test -f "$HAPROXY_HTX_BUILD_DIR/worktree/src/haproxy_modsecurity_htx_filter.c"',
@@ -3010,7 +3011,7 @@ def haproxy_connector_build(german: bool) -> str:
         'make -j2 TARGET=linux-glibc USE_OPENSSL=1 USE_QUIC=0 \\\n    CFLAGS="-I$WORKTREE/src/connectors -I$MODSECURITY_INCLUDE_DIR" \\\n    ADDLIB="$MODSECURITY_LIB_DIR/libmodsecurity.so -Wl,-rpath,$MODSECURITY_LIB_DIR -lstdc++" haproxy',
         'export HAPROXY_HTX_BIN="$WORKTREE/haproxy"',
         'test -x "$HAPROXY_HTX_BIN"',
-        '"$HAPROXY_HTX_BIN" -vv',
+        HAPROXY_VERSION_COMMAND,
     )
     note = (
         "The Makefile patch selects the required Common translation units; copying the other Common files does not add them to the link. Retain the include and link inputs when adding deployment-specific HAProxy flags. For HTTP/3, select a compatible OpenSSL QUIC API and USE_QUIC=1 as described in the connector README. Install the resulting executable at an explicit deployment path only after the config and traffic checks below; a host update requires rebuilding this binary.",

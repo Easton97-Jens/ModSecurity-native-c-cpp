@@ -23,6 +23,8 @@ Unabhängige Build-/Installationswege für Apache, NGINX, HAProxy und lighttpd, 
 
 ## Implementierungsentscheidung und Begründung
 
+Der wiederholte HAProxy-Versionsbefehl steht in HAPROXY_VERSION_COMMAND. Das behebt die Duplikationsmeldung des Generators, ohne einen gerenderten Befehl oder eine Guide-Ausgabe zu verändern.
+
 Apache verwendet Autotools und passendes APXS. NGINX beschreibt ein vollständiges Host-/Modulpaar und den reinen Modulbuild mit passender Quelle, Distributionspatches und Configure-Features. HAProxy kopiert und patcht die ausgewählte Quelle und verwendet deren natives Makefile. lighttpd baut den passenden gepatchten Core und kompiliert/linkt den Connector direkt mit cc. Header-, Linker- und Laufzeit-Loader-Pfade sind explizit. Optionale Repositorytests folgen in Abschnitt 12 und wählen das öffentliche native Repository/master.
 
 ## Geänderte Dateien

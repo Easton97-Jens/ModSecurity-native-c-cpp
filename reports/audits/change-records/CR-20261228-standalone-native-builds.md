@@ -23,6 +23,8 @@ Document independent Apache, NGINX, HAProxy and lighttpd build/install paths, ma
 
 ## Implementation decision and rationale
 
+The repeated HAProxy version command is kept in HAPROXY_VERSION_COMMAND, addressing the generator's duplication warning without changing any rendered command or guide output.
+
 Apache uses Autotools and matching APXS. NGINX explains a complete host/module pair and a module-only build with matching source, distribution patches and configure features. HAProxy copies and patches the selected source, then uses its native Makefile. lighttpd builds the matching patched core and compiles/links the connector directly with cc. Header, linker and runtime-loader paths are explicit. Optional repository tests follow in Section 12 and select the public native repository/master.
 
 ## Changed files
