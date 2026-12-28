@@ -6,7 +6,7 @@
 
 ## 1. Purpose and selected integration path
 
-This guide describes the manual development and integration build for `native-htx-filter` on HAProxy. The manual source build is the primary path; the repository test path follows it as an automated verification route.
+This guide describes the standalone build and runtime installation of `native-htx-filter` on HAProxy. Sections 4–10 use native compiler/build tools, the connector source and a separately provided libmodsecurity; they need no Framework checkout or internal component builder. Compile before starting or reloading the proxy, then load its module or select the rebuilt binary. The optional repository test path is in Section 12.
 
 ## 2. Build components
 
@@ -128,23 +128,43 @@ make install-bin DESTDIR="$STAGE" PREFIX="$INSTALL_DIR"
 
 ## 7. Build and integrate the connector
 
-The official HAProxy release does not contain this connector. The repository native HTX integration copies the compatible source to a fresh external worktree, checks and applies its overlay, adds the HTX filter plus Common/libmodsecurity bridge, and rebuilds the host. The timestamped worktree avoids accidental reuse because the builder refuses an existing worktree. SPOE/SPOP is a separate compatibility path and is not evidence for this native filter.
-
-The host path is reintroduced here only so that the connector commands can consume the Section 6 host without rebuilding it.
+This native filter is compiled into HAProxy. An existing package binary cannot load it as a .so. Use the exact source version in the repository version contract and rebuild a separate binary with the overlay. The commands below use the verified source from Section 6, copy the C sources and apply the checked-in Makefile patch directly; they invoke no internal builder. Existing host services are not replaced by this private build.
 
 ```sh
-export HOST_BUILD_BASE="$HOME/connector-build/haproxy"
-export HAPROXY_SRC="$HOST_BUILD_BASE/haproxy-3.2.28"
-export HAPROXY_HTX_BUILD_DIR="$HOST_BUILD_BASE/htx-overlay"
-cd "$CONNECTOR_ROOT"
-export HAPROXY_HTX_SOURCE_DIR="$HAPROXY_SRC"
-export HAPROXY_HTX_BUILD_DIR="$HOST_BUILD_BASE/htx-overlay-$(date -u +%Y%m%dT%H%M%SZ)"
-export MAKE_JOBS=2
-CONNECTOR_ROOT="$CONNECTOR_ROOT" sh "$CONNECTOR_ROOT/connectors/haproxy/htx-overlay/build-overlay.sh"
-export HAPROXY_HTX_BIN="$HAPROXY_HTX_BUILD_DIR/worktree/haproxy"
+export HOST_BUILD_BASE="$WORKDIR"
+export HAPROXY_SRC="$WORKDIR/haproxy-$VERSION"
+test "$(tr -d '[:space:]' < "$HAPROXY_SRC/VERSION")" = "3.2.28"
+export HAPROXY_HTX_BUILD_DIR="$(mktemp -d "$HOST_BUILD_BASE/htx-overlay.XXXXXX")"
+WORKTREE="$HAPROXY_HTX_BUILD_DIR/worktree"
+mkdir -p "$WORKTREE"
+cp -R "$HAPROXY_SRC/." "$WORKTREE/"
+make -C "$WORKTREE" clean
+OVERLAY="$CONNECTOR_ROOT/connectors/haproxy/htx-overlay"
+cp "$OVERLAY/haproxy_modsecurity_htx_filter.c" "$WORKTREE/src/"
+for name in haproxy_modsecurity_binding haproxy_modsecurity_mapper; do
+    cp "$CONNECTOR_ROOT/connectors/haproxy/src/$name.c" "$WORKTREE/src/"
+    cp "$CONNECTOR_ROOT/connectors/haproxy/src/$name.h" "$WORKTREE/src/"
+done
+mkdir -p "$WORKTREE/src/connectors"
+cp "$CONNECTOR_ROOT/connectors/profile_registry.c" "$WORKTREE/src/msconnector_profile_registry.c"
+cp "$CONNECTOR_ROOT/connectors/profile_registry.h" "$WORKTREE/src/connectors/"
+cp -R "$CONNECTOR_ROOT/common/include/msconnector" "$WORKTREE/include/"
+cp "$CONNECTOR_ROOT"/common/src/*.h "$WORKTREE/src/"
+for source in "$CONNECTOR_ROOT"/common/src/*.c; do
+    cp "$source" "$WORKTREE/src/msconnector_$(basename "$source")"
+done
+cd "$WORKTREE"
+patch --dry-run --fuzz=0 -p1 < "$OVERLAY/haproxy-makefile.patch"
+patch --fuzz=0 -p1 < "$OVERLAY/haproxy-makefile.patch"
+make -j2 TARGET=linux-glibc USE_OPENSSL=1 USE_QUIC=0 \
+    CFLAGS="-I$WORKTREE/src/connectors -I$MODSECURITY_INCLUDE_DIR" \
+    ADDLIB="$MODSECURITY_LIB_DIR/libmodsecurity.so -Wl,-rpath,$MODSECURITY_LIB_DIR -lstdc++" haproxy
+export HAPROXY_HTX_BIN="$WORKTREE/haproxy"
 test -x "$HAPROXY_HTX_BIN"
 "$HAPROXY_HTX_BIN" -vv
 ```
+
+The Makefile patch selects the required Common translation units; copying the other Common files does not add them to the link. Retain the include and link inputs when adding deployment-specific HAProxy flags. For HTTP/3, select a compatible OpenSSL QUIC API and USE_QUIC=1 as described in the connector README. Install the resulting executable at an explicit deployment path only after the config and traffic checks below; a host update requires rebuilding this binary.
 
 ## 8. Configuration
 
@@ -178,12 +198,14 @@ EOF
 
 Validate the selected host, connector artifact, dynamic library resolution, and generated configuration before sending traffic.
 
+The compiler needs headers, the linker needs the library, and the proxy's runtime loader must also find libmodsecurity and its dependencies. The HAProxy/lighttpd commands embed the selected library path; the NGINX configure adapter supplies its library link settings. Apache's local examples set LD_LIBRARY_PATH for the selected process. An export in your build shell does not configure a system service. For deployment, use your chosen trusted loader configuration or an explicit service environment and repeat the config check in that environment. Keep the SDK prefix available, and do not install duplicate library copies merely to hide a missing dependency.
+
 ```sh
 "$HAPROXY_HTX_BIN" -c -f "$HAPROXY_CONFIG"
 "$HAPROXY_HTX_BIN" -vv
 file "$HAPROXY_HTX_BIN"
 ldd "$HAPROXY_HTX_BIN" | grep -F libmodsecurity | grep -Fv "not found"
-test -f "$HAPROXY_HTX_BUILD_DIR/overlay-build.env"
+test -f "$HAPROXY_HTX_BUILD_DIR/worktree/src/haproxy_modsecurity_htx_filter.c"
 sha256sum "$HAPROXY_HTX_BIN"
 ```
 
@@ -237,9 +259,9 @@ This section follows the manual build. The targets automate and test the build a
 export VERIFIED_RUN_PARENT="$HOME/modsecurity-connector-work"
 mkdir -p "$VERIFIED_RUN_PARENT"
 cd "$VERIFIED_RUN_PARENT"
-git clone --recurse-submodules https://github.com/Easton97-Jens/ModSecurity-conector.git
-cd ModSecurity-conector
-git switch feature/all-connectors-no-crs-baseline
+git clone --recurse-submodules https://github.com/Easton97-Jens/ModSecurity-native-c-cpp.git
+cd ModSecurity-native-c-cpp
+git switch master
 git submodule update --init --recursive
 make check-framework
 make prepare-runtime-components
@@ -258,7 +280,6 @@ Before an update, recheck the linked upstream documentation, release version, an
 
 ```sh
 git -C "$CONNECTOR_ROOT" pull --ff-only
-git -C "$CONNECTOR_ROOT" submodule update --init --recursive
 # Rebuild the selected host and connector with the commands above.
 ```
 
@@ -295,6 +316,13 @@ The overlay refuses a version other than 3.2.28, an in-tree build directory, mis
 | LD_LIBRARY_PATH | Process-local loader search path used only for a documented local module or service check; do not set it globally. |
 | upstream_pid | Local test-upstream process ID from $!; use it only in the same shell run. |
 | haproxy_pid | Local started-HAProxy process ID from $!; use it only in the same shell run. |
+| WORKTREE | Fresh external HAProxy source/build copy. |
+| OVERLAY | Checked-in HAProxy filter and Makefile patch directory. |
+| CFLAGS | HAProxy C include flags retained alongside selected host flags. |
+| ADDLIB | HAProxy link inputs for libmodsecurity, its runtime path and the C++ runtime. |
+| USE_QUIC | HAProxy QUIC build switch; 0 in this HTTP/1.1 example. |
+| source | Current C source in the explicit copy/compile loop. |
+| name | HAProxy binding/mapper filename stem in the copy loop. |
 | HAPROXY_SRC | Verified upstream source tree. |
 | HAPROXY_HTX_SOURCE_DIR | Verified source consumed by the overlay builder. |
 | HAPROXY_HTX_BUILD_DIR | External disposable overlay worktree and provenance directory. |

@@ -90,6 +90,12 @@ host differences in URI normalization, duplicate headers and protocol metadata.
 Use the [build guide](docs/build/README.md) and
 [compiler guides](docs/build/compilers/README.md) for the selected route.
 
+For a connector built separately for your own proxy, follow Sections 4–10 of
+its compiler guide. Those manual commands need no internal builder or Framework
+checkout. They explain matching host inputs, compilation, installation and
+runtime library loading. The Python and submodule requirements below apply to
+the repository-managed test path.
+
 | Input | Requirement |
 | --- | --- |
 | Base tools | Git, GNU Make, a POSIX shell and the documented native compiler/linker toolchain |
@@ -109,7 +115,9 @@ Missing prerequisites remain blocked or failed results rather than a PASS.
 
 ## Checkout and first checks
 
-Clone the native repository and initialize its pinned submodules:
+For the repository-managed checks, clone the native repository and initialize
+its pinned submodules. A manual connector build can use a plain clone and the
+selected compiler guide instead:
 
 ~~~sh
 git clone --recurse-submodules https://github.com/Easton97-Jens/ModSecurity-native-c-cpp.git

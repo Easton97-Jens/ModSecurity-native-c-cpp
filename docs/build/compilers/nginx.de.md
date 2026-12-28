@@ -6,7 +6,7 @@
 
 ## 1. Zweck und ausgewählter Integrationspfad
 
-Dieser Guide beschreibt den manuellen Entwicklungs- und Integrationsbuild für `native-nginx-http-module` bei NGINX. Der manuelle Source-Build ist der Hauptpfad; der Repository-Testweg folgt danach als automatisierte Prüfstrecke.
+Dieser Guide beschreibt den eigenständigen Build und die Laufzeitinstallation von `native-nginx-http-module` bei NGINX. Die Abschnitte 4–10 verwenden native Compiler-/Buildwerkzeuge, die Connectorquelle und separat bereitgestelltes libmodsecurity; sie benötigen weder Framework-Checkout noch internen Komponentenbuilder. Vor dem Start oder Reload des Proxys kompilieren, danach sein Modul laden oder das neu gebaute Binary auswählen. Der optionale Repository-Testweg steht in Abschnitt 12.
 
 ## 2. Komponenten des Builds
 
@@ -135,6 +135,10 @@ make -j"$JOBS"
 make install
 ```
 
+### Nur das Modul für ein vorhandenes NGINX bauen
+
+Die exakte NGINX-Quellversion und gegebenenfalls Distributionspatches passend zum vorgesehenen Executable wählen. Dessen Ausgabe `nginx -V` prüfen und die zutreffenden Configure-Features und Buildoptionen in einer frischen Quellkopie nachbilden; `--with-compat` macht beliebige Versionen oder Modulsignaturen nicht austauschbar. Die ausdrücklichen Common- und ModSecurity-Umgebungszuweisungen des Configure-Befehls oben beibehalten, die gewählten Hostoptionen ergänzen und danach `make -j2 modules` anstelle von `make` und `make install` ausführen. Das Artefakt ist `objs/ngx_http_modsecurity_module.so`. Nur dieses Artefakt in das Modulverzeichnis des vorgesehenen Hosts kopieren, seinen absoluten Pfad in `load_module` verwenden und vor dem Reload mit dessen Executable `nginx -t` gegen die Deploymentkonfiguration ausführen. Configure-Argumente aus `nginx -V` nicht mit `eval` ausführen. Eine Modulablehnung erfordert die Korrektur der passenden Quelle/Optionen; die ABI-Prüfung niemals umgehen.
+
 ## 8. Konfiguration
 
 Eine lokale Testregel und nginx.conf erstellen. Der primäre Connector ist ein dynamisches Modul; deshalb lädt nginx.conf es vor den Blöcken events und http. Dieser Abschnitt schreibt nur Konfiguration; Abschnitt 10 validiert und startet sie.
@@ -176,6 +180,8 @@ Für den vollständigen Direktivenvertrag vor der Anpassung dieses lokalen Beisp
 ## 9. Build- und ABI-Validierung
 
 Ausgewählten Host, Connector-Artefakt, Auflösung dynamischer Libraries und erzeugte Konfiguration vor dem Senden von Traffic validieren.
+
+Der Compiler benötigt Header, der Linker die Bibliothek, und auch der Laufzeitloader des Proxys muss libmodsecurity und dessen Abhängigkeiten finden. Die HAProxy-/lighttpd-Befehle betten den gewählten Bibliothekspfad ein; der NGINX-Configure-Adapter liefert seine Library-Linkeinstellungen. Die lokalen Apache-Beispiele setzen LD_LIBRARY_PATH für den gewählten Prozess. Ein Export in der Build-Shell konfiguriert keinen Systemdienst. Im Betrieb die gewählte vertrauenswürdige Loaderkonfiguration oder eine ausdrückliche Dienstumgebung verwenden und die Konfigurationsprüfung in dieser Umgebung wiederholen. Den SDK-Prefix verfügbar halten und keine doppelten Bibliothekskopien installieren, um eine fehlende Abhängigkeit zu verdecken.
 
 ```sh
 test -x "$INSTALL_DIR/sbin/nginx"
@@ -224,9 +230,9 @@ Dieser Abschnitt folgt nach dem manuellen Build. Die Targets automatisieren und 
 export VERIFIED_RUN_PARENT="$HOME/modsecurity-connector-work"
 mkdir -p "$VERIFIED_RUN_PARENT"
 cd "$VERIFIED_RUN_PARENT"
-git clone --recurse-submodules https://github.com/Easton97-Jens/ModSecurity-conector.git
-cd ModSecurity-conector
-git switch feature/all-connectors-no-crs-baseline
+git clone --recurse-submodules https://github.com/Easton97-Jens/ModSecurity-native-c-cpp.git
+cd ModSecurity-native-c-cpp
+git switch master
 git submodule update --init --recursive
 make check-framework
 make prepare-runtime-components
@@ -245,7 +251,6 @@ Vor einem Update immer die verlinkte Upstream-Anleitung, Releaseversion sowie Co
 
 ```sh
 git -C "$CONNECTOR_ROOT" pull --ff-only
-git -C "$CONNECTOR_ROOT" submodule update --init --recursive
 # Rebuild the selected host and connector with the commands above.
 ```
 

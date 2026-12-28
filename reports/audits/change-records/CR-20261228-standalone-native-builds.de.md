@@ -1,0 +1,56 @@
+# Change Record: CR-20261228-standalone-native-builds
+
+**Sprache:** [English](CR-20261228-standalone-native-builds.md) | Deutsch
+
+
+## Identität
+
+| Feld | Wert |
+| --- | --- |
+| Change-ID | CR-20261228-standalone-native-builds |
+| Datum (UTC) | 2026-12-28 |
+| Basis-Revision | `78d9f2bf0fccdf0e9024c18986f22cd1455a6ef1` |
+
+## Motivation und Problemstellung
+
+Die einzelnen Connectoranleitungen vermischten manuelle Installation mit internen Komponenten-Buildern. Ein Connector ließ sich damit nicht zuverlässig allein mit nativen Werkzeugen für den ausgewählten Proxy nachbauen.
+
+## Akzeptanzkriterien
+
+Unabhängige Build-/Installationswege für Apache, NGINX, HAProxy und lighttpd, passende Host-/SDK-Eingaben und die Bibliotheksauflösung zur Laufzeit dokumentieren. Manuelle Kompilierung und Konfigurationsladen einschließlich NGINX-Modul-only-Laden belegen. EN/DE-Shellparität, reproduzierbaren Generator und den getrennten optionalen Framework-Testweg erhalten.
+
+## Implementierungsentscheidung und Begründung
+
+Apache verwendet Autotools und passendes APXS. NGINX beschreibt ein vollständiges Host-/Modulpaar und den reinen Modulbuild mit passender Quelle, Distributionspatches und Configure-Features. HAProxy kopiert und patcht die ausgewählte Quelle und verwendet deren natives Makefile. lighttpd baut den passenden gepatchten Core und kompiliert/linkt den Connector direkt mit cc. Header-, Linker- und Laufzeit-Loader-Pfade sind explizit. Optionale Repositorytests folgen in Abschnitt 12 und wählen das öffentliche native Repository/master.
+
+## Geänderte Dateien
+
+scripts/generate_compiler_guides.py; README.md/README.de.md; docs/build/README.md/docs/build/README.de.md; generierte EN/DE-Paare von docs/build/compilers/README und apache/nginx/haproxy/lighttpd; dieses Change-Record-Paar. Insgesamt siebzehn Pfade. Keine Änderungen an C/C++-Produkt, Framework-/MRTS-Pin, Abhängigkeit, Workflow oder Deploymenteinstellung.
+
+## Ausgeführte Befehle
+
+Die kanonische CLI new-change-record.py create erzeugte beide Vorlagen auf Basis 78d9f2bf0fccdf0e9024c18986f22cd1455a6ef1 mit explizitem offiziellem Framework 5b5f996a1d69e474e567ed52c6f7645d87bec4f1. generate_compiler_guides.py renderte alle 14 Ausgaben. Ein nur lesender Vergleich mit erneutem Rendern besteht; alle 69 Shellblöcke je Sprache sind exakt gleich und bestehen sh -n. Abschnitte 4–10 enthalten keinen ausführbaren internen Builderaufruf. Aus den tatsächlichen Anleitungen entnommene Befehle kompilierten alle vier Connectoren. Konfigurationsladen von Apache/HAProxy/NGINX bestand. Ergänzend bestanden lighttpd -tt sowie NGINX make modules und -t im passenden Host. git diff --check bestand. Finale Sprachpaar-, Repositorypfad- und Dokumentationslinkprüfungen bestanden mit dem offiziellen Framework 5b5f996a1d69e474e567ed52c6f7645d87bec4f1. Die kanonische Change-Record-Strukturprüfung bestand. Alle siebzehn vorgesehenen Dateien bestanden den begrenzten Gitleaks-Scan ohne Fund; die genaue Dateiauswahl und Generatorsyntax bestanden ebenfalls. Die Staging-Pfadprüfung erfolgt unmittelbar vor dem Commit.
+
+## Security-Auswirkung
+
+Nur Dokumentation und ihr Generator. Keine Änderung an Befundentscheidungen, Quellausschlüssen, Compilerwarnungen, Hostisolation, Berechtigungen, Diensten oder Quality Gates. Die Anleitungen verlangen passende ABI und Bibliotheksprüfung und empfehlen niemals, nginx -V-Ausgabe als Shellcode auszuwerten. Vorhandene geprüfte Toolchains und SDKs wurden verwendet; kein Paket wurde installiert und kein gemeinsamer Hostcache überschrieben.
+
+## Runtime-Evidence
+
+Diese Ergebnisse belegen ausschließlich Kompilierung, Linken und Konfigurationsladen. Dieses Record beansprucht keinen laufenden Hostdienst und keinen Connectorverkehr. Der umfassendere Connector-Abnahmeauftrag behält seine getrennten Quell-/Profil-/Laufnachweise.
+
+## Bekannte Einschränkungen
+
+Der Nachweis verwendete das geprüfte libModSecurity-3.0.18-SDK und vorhandene ausgewählte Apache-/NGINX-/HAProxy-/lighttpd-Quellen auf dem isolierten Linux-Testhost. Engine-Downloads/-Neubuilds und Paketinstallation wurden nicht wiederholt. HOME-Beispielverzeichnisse wurden durch eigene externe Aufgabenverzeichnisse ersetzt; Apache make install in den gemeinsamen gecachten Host wurde bewusst ausgelassen und stattdessen das neue externe Modul per Konfiguration geladen. NGINX-Beispiel und Modul-only-Nachweis verwenden die dokumentierten grundlegenden Hostfeatures, keine H2/H3-Abnahme.
+
+## Verbleibende Risiken
+
+Distributionspatches, Host-Buildoptionen und SDK-/Loaderpfade variieren. Jedes Deployment muss gegen seinen ausgewählten passenden Host neu bauen und den Konfigurationstest in der tatsächlichen Dienstumgebung wiederholen. Erfolgreicher Build oder Modulladen ist keine Produktionsfreigabe.
+
+## Nicht ausgeführte Prüfungen mit Begründung
+
+Gehostete Prüfungen eines neuen Dokumentations-PRs benötigen dessen Veröffentlichung. OS-/Paketmatrizen, vollständige Engine-Neubuilds und neue Verkehrs-/Last-/Stabilitätsläufe liegen außerhalb dieser reinen Dokumentationsvalidierung; die finale Produktabnahme bleibt getrennt.
+
+## Finaler Diff- und Review-Status
+
+Manuelle native Wege, Eigentümerschaft generierter Ausgaben, sprachgleiche Befehle und beobachtete Compile-/Konfigurationsgrenzen sind geprüft. Das Sprachpaar bleibt im selben PR wie Generator und Anleitungen. Aktuelle Head-CI, Mergefreigabe und Produktionsfreigabe werden aus diesen lokalen Ergebnissen nicht abgeleitet.

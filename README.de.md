@@ -94,6 +94,12 @@ Hostunterschiede bei URI-Normalisierung, doppelten Headern und Protokollmetadate
 Den [Build-Guide](docs/build/README.de.md) und die
 [Compiler-Guides](docs/build/compilers/README.de.md) der ausgewählten Route verwenden.
 
+Für einen separat für den eigenen Proxy gebauten Connector die Abschnitte 4–10
+seiner Compiler-Anleitung verwenden. Diese manuellen Befehle benötigen weder
+internen Builder noch Framework-Checkout. Sie erklären passende Hosteingaben,
+Kompilierung, Installation und Bibliothekssuche zur Laufzeit. Die Python- und
+Submodule-Voraussetzungen unten gelten für den repositoryverwalteten Testweg.
+
 | Eingabe | Voraussetzung |
 | --- | --- |
 | Basiswerkzeuge | Git, GNU Make, POSIX-Shell und die dokumentierte native Compiler-/Linker-Toolchain |
@@ -113,7 +119,9 @@ Fehlende Voraussetzungen bleiben blockierte oder fehlgeschlagene Ergebnisse.
 
 ## Checkout und erste Prüfungen
 
-Das native Repository klonen und seine gepinnten Submodule initialisieren:
+Für die repositoryverwalteten Prüfungen das native Repository klonen und seine
+gepinnten Submodule initialisieren. Für einen manuellen Connector-Build reichen
+stattdessen ein einfacher Clone und die gewählte Compiler-Anleitung:
 
 ~~~sh
 git clone --recurse-submodules https://github.com/Easton97-Jens/ModSecurity-native-c-cpp.git

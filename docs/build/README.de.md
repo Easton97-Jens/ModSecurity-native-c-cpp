@@ -2,6 +2,26 @@
 
 **Sprache:** [English](README.md) | Deutsch
 
+## Einen Connector für den eigenen Proxy bauen
+
+Die [eigenständigen Compiler-Anleitungen](compilers/README.de.md) verwenden.
+Ihre Abschnitte 4–10 bauen und laden den gewählten Connector mit nativen
+Werkzeugen und separat installiertem libmodsecurity; interner Komponentenbuilder
+und Framework-Checkout sind dafür nicht erforderlich. Vor dem Start oder
+Reload des Proxys kompilieren.
+
+| Proxy | Manueller Build und Laufzeitartefakt |
+| --- | --- |
+| [Apache](compilers/apache.de.md) | Autotools und das APXS des vorgesehenen Servers bauen `mod_security3.so`; mit `LoadModule` laden. |
+| [NGINX](compilers/nginx.de.md) | Passende Hostquelle konfigurieren und mit `make modules` `ngx_http_modsecurity_module.so` bauen; ABI prüfen und mit `load_module` laden. |
+| [HAProxy](compilers/haproxy.de.md) | Overlay des nativen Filters anwenden und `haproxy` neu bauen; dieses Executable für den Betrieb auswählen. |
+| [lighttpd](compilers/lighttpd.de.md) | Gepatchten Host bauen und `mod_msconnector.so` mit dessen passenden Headern und `config.h` kompilieren; beide zusammen betreiben. |
+
+Jede Anleitung beschreibt Quell-/Versionsauswahl, libmodsecurity-Include- und
+Linkeingaben, Bibliothekssuche zur Laufzeit, Konfigurationsprüfung und lokalen
+HTTP-Test. Die Make-Targets unten sind der optionale repositoryverwaltete
+Build-/Testweg.
+
 Dieser Bereich erläutert, wie Root- und Connector-Make-Targets ausgewählte
 Connector-Routen vorbereiten und bauen. Ein Build-, Link- oder Config-Load-
 Ergebnis ist keine Runtime-Evidence und erhebt keinen Production-, CRS-,

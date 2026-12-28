@@ -6,7 +6,7 @@
 
 ## 1. Zweck und ausgewählter Integrationspfad
 
-Dieser Guide beschreibt den manuellen Entwicklungs- und Integrationsbuild für `native-httpd-module` bei Apache HTTP Server. Der manuelle Source-Build ist der Hauptpfad; der Repository-Testweg folgt danach als automatisierte Prüfstrecke.
+Dieser Guide beschreibt den eigenständigen Build und die Laufzeitinstallation von `native-httpd-module` bei Apache HTTP Server. Die Abschnitte 4–10 verwenden native Compiler-/Buildwerkzeuge, die Connectorquelle und separat bereitgestelltes libmodsecurity; sie benötigen weder Framework-Checkout noch internen Komponentenbuilder. Vor dem Start oder Reload des Proxys kompilieren, danach sein Modul laden oder das neu gebaute Binary auswählen. Der optionale Repository-Testweg steht in Abschnitt 12.
 
 ## 2. Komponenten des Builds
 
@@ -163,7 +163,7 @@ test -x "$INSTALL_DIR/bin/apxs"
 
 ## 7. Connector bauen und einbinden
 
-Der in dieser Anleitung verwendete Adapter befindet sich unter [connectors/apache](../../../connectors/apache/README.de.md). Der produktive Modulcode liegt unter [connectors/apache/src](../../../connectors/apache/src/). Das in Abschnitt 6 geprüfte APXS verwenden; der Paketweg stellt normalerweise apxs bereit, während die optionale Source-Host-Zuweisung unten das passende private APXS ausdrücklich auswählt. Der unterstützte Materialisierungsschritt hält erzeugte Autotools-Templates in einem externen Worktree, während connectors/apache/ die maßgebliche Adapterquelle bleibt.
+Den eingecheckten [Apache-Connector](../../../connectors/apache/README.de.md) mit seinen eigenen Autotools-Dateien und dem APXS des vorgesehenen httpd bauen. Die externe Quellkopie unten benötigt weder den Framework-Materialisierer noch den internen Komponentenbuilder. CONNECTOR_ROOT exportieren, damit der APXS-Wrapper Common und die Profilregistrierung in diesem Checkout findet; seine erzeugten Objekte bleiben in der externen Kopie.
 
 #### Optional: Source-Host-APXS auswählen
 
@@ -173,7 +173,7 @@ Wenn der optionale Apache-Source-Host aus Abschnitt 6 gebaut wurde, diese Zuweis
 APXS="$HOME/.local/apache-modsecurity/bin/apxs"
 ```
 
-#### Adapter materialisieren, bauen und installieren
+#### Adapter kopieren, bauen und installieren
 
 configure.ac akzeptiert --with-apache als optionales Lookup-Override, aber diese Anleitung übergibt das aus dem ausgewählten APXS abgeleitete httpd ausdrücklich. Der Repository-Buildhelper verwendet dieselbe Paarung und verhindert so, dass der Adapter gegen ein anderes Hostbinary konfiguriert wird.
 
@@ -185,9 +185,9 @@ cd "$CONNECTOR_ROOT/connectors/apache"
 test -f "$CONNECTOR_ROOT/connectors/apache/configure.ac"
 mkdir -p "$HOME/connector-build/apache"
 CONNECTOR_BUILD_DIR="$(mktemp -d "$HOME/connector-build/apache/connector-src.XXXXXX")"
-CONNECTOR_ROOT="$CONNECTOR_ROOT" sh "$CONNECTOR_ROOT/modules/ModSecurity-test-Framework/ci/provisioning/materialize-connector-source.sh" --connector apache --adapter-dir "$CONNECTOR_ROOT/connectors/apache" --dest-dir "$CONNECTOR_BUILD_DIR"
+cp -R "$CONNECTOR_ROOT/connectors/apache/." "$CONNECTOR_BUILD_DIR/"
 cd "$CONNECTOR_BUILD_DIR"
-./autogen.sh
+autoreconf --install
 ./configure --with-libmodsecurity="$MODSECURITY_PREFIX" --with-apxs="$APXS" --with-apache="$HTTPD_BIN"
 make -j2
 if [ -w "$("$APXS" -q LIBEXECDIR)" ]; then
@@ -255,6 +255,8 @@ EOF
 
 Ausgewählten Host, Connector-Artefakt, Auflösung dynamischer Libraries und erzeugte Konfiguration vor dem Senden von Traffic validieren.
 
+Der Compiler benötigt Header, der Linker die Bibliothek, und auch der Laufzeitloader des Proxys muss libmodsecurity und dessen Abhängigkeiten finden. Die HAProxy-/lighttpd-Befehle betten den gewählten Bibliothekspfad ein; der NGINX-Configure-Adapter liefert seine Library-Linkeinstellungen. Die lokalen Apache-Beispiele setzen LD_LIBRARY_PATH für den gewählten Prozess. Ein Export in der Build-Shell konfiguriert keinen Systemdienst. Im Betrieb die gewählte vertrauenswürdige Loaderkonfiguration oder eine ausdrückliche Dienstumgebung verwenden und die Konfigurationsprüfung in dieser Umgebung wiederholen. Den SDK-Prefix verfügbar halten und keine doppelten Bibliothekskopien installieren, um eine fehlende Abhängigkeit zu verdecken.
+
 ```sh
 "$HTTPD_BIN" -v
 "$HTTPD_BIN" -M | grep -E "(^|[[:space:]])so_module"
@@ -299,9 +301,9 @@ Dieser Abschnitt folgt nach dem manuellen Build. Die Targets automatisieren und 
 export VERIFIED_RUN_PARENT="$HOME/modsecurity-connector-work"
 mkdir -p "$VERIFIED_RUN_PARENT"
 cd "$VERIFIED_RUN_PARENT"
-git clone --recurse-submodules https://github.com/Easton97-Jens/ModSecurity-conector.git
-cd ModSecurity-conector
-git switch feature/all-connectors-no-crs-baseline
+git clone --recurse-submodules https://github.com/Easton97-Jens/ModSecurity-native-c-cpp.git
+cd ModSecurity-native-c-cpp
+git switch master
 git submodule update --init --recursive
 make check-framework
 make prepare-runtime-components
@@ -320,7 +322,6 @@ Vor einem Update immer die verlinkte Upstream-Anleitung, Releaseversion sowie Co
 
 ```sh
 git -C "$CONNECTOR_ROOT" pull --ff-only
-git -C "$CONNECTOR_ROOT" submodule update --init --recursive
 # Rebuild the selected host and connector with the commands above.
 ```
 

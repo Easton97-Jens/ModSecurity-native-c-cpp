@@ -6,7 +6,7 @@
 
 ## 1. Purpose and selected integration path
 
-This guide describes the manual development and integration build for `native-nginx-http-module` on NGINX. The manual source build is the primary path; the repository test path follows it as an automated verification route.
+This guide describes the standalone build and runtime installation of `native-nginx-http-module` on NGINX. Sections 4–10 use native compiler/build tools, the connector source and a separately provided libmodsecurity; they need no Framework checkout or internal component builder. Compile before starting or reloading the proxy, then load its module or select the rebuilt binary. The optional repository test path is in Section 12.
 
 ## 2. Build components
 
@@ -135,6 +135,10 @@ make -j"$JOBS"
 make install
 ```
 
+### Build only the module for an existing NGINX
+
+Select the exact NGINX source version and any distribution patches matching the intended executable. Inspect its `nginx -V` output and reproduce the applicable configure features and build options in a fresh source copy; `--with-compat` does not make arbitrary versions or module signatures interchangeable. Keep the explicit Common and ModSecurity environment assignments from the configure command above, add the selected host options, then run `make -j2 modules` instead of `make` and `make install`. The artifact is `objs/ngx_http_modsecurity_module.so`. Copy only this artifact to the intended host's module directory, use its absolute path in `load_module`, and run that executable's `nginx -t` against its deployment configuration before reload. Do not execute configure arguments from `nginx -V` with `eval`. A module rejection requires fixing the matching source/options; never bypass the ABI check.
+
 ## 8. Configuration
 
 Create a local test rule and nginx.conf. The primary connector is a dynamic module, so nginx.conf loads it before the events and http blocks. This section writes configuration only; Section 10 validates and starts it.
@@ -176,6 +180,8 @@ For the complete directive-level contract, read the repository [NGINX configurat
 ## 9. Build and ABI validation
 
 Validate the selected host, connector artifact, dynamic library resolution, and generated configuration before sending traffic.
+
+The compiler needs headers, the linker needs the library, and the proxy's runtime loader must also find libmodsecurity and its dependencies. The HAProxy/lighttpd commands embed the selected library path; the NGINX configure adapter supplies its library link settings. Apache's local examples set LD_LIBRARY_PATH for the selected process. An export in your build shell does not configure a system service. For deployment, use your chosen trusted loader configuration or an explicit service environment and repeat the config check in that environment. Keep the SDK prefix available, and do not install duplicate library copies merely to hide a missing dependency.
 
 ```sh
 test -x "$INSTALL_DIR/sbin/nginx"
@@ -224,9 +230,9 @@ This section follows the manual build. The targets automate and test the build a
 export VERIFIED_RUN_PARENT="$HOME/modsecurity-connector-work"
 mkdir -p "$VERIFIED_RUN_PARENT"
 cd "$VERIFIED_RUN_PARENT"
-git clone --recurse-submodules https://github.com/Easton97-Jens/ModSecurity-conector.git
-cd ModSecurity-conector
-git switch feature/all-connectors-no-crs-baseline
+git clone --recurse-submodules https://github.com/Easton97-Jens/ModSecurity-native-c-cpp.git
+cd ModSecurity-native-c-cpp
+git switch master
 git submodule update --init --recursive
 make check-framework
 make prepare-runtime-components
@@ -245,7 +251,6 @@ Before an update, recheck the linked upstream documentation, release version, an
 
 ```sh
 git -C "$CONNECTOR_ROOT" pull --ff-only
-git -C "$CONNECTOR_ROOT" submodule update --init --recursive
 # Rebuild the selected host and connector with the commands above.
 ```
 
