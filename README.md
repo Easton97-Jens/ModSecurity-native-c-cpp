@@ -2,73 +2,164 @@
 
 **Language:** English | [Deutsch](README.de.md)
 
-Native libModSecurity integrations for **Apache, NGINX, HAProxy HTX and patched
-lighttpd**, with a shared C-first runtime and host-specific C/C++ adapters.
-The host supplies request and response data; libModSecurity evaluates the rules;
-the connector translates an eligible engine decision into a host action.
+Native C/C++ integrations for **Apache, NGINX, HAProxy HTX and patched
+lighttpd**. The host supplies HTTP data, libModSecurity evaluates rules,
+and the connector applies an eligible decision inside the host.
 
-This repository contains the native product, build glue and operator guidance.
-Reusable test infrastructure belongs to the independently pinned
+This independent repository continues the native work from
+[ModSecurity-conector](https://github.com/Easton97-Jens/ModSecurity-conector).
+It contains product source, the shared runtime, examples and build guides.
+Reusable tests live in the independently pinned
 [Test Framework](https://github.com/Easton97-Jens/ModSecurity-test-Framework).
-Go and Rust implementations, Envoy and Traefik are outside this product.
 
-## Contents
+**New to the project?** Start with [Getting started](docs/getting-started.md)
+and [Examples](examples/README.md). **Updating an existing installation?**
+Read [Migration](docs/migration.md) before reusing older settings.
 
-- [Current status](#current-status-and-evidence) and [architecture](#product-boundaries-and-architecture)
-- [Choose a connector](#choose-a-native-integration), [prerequisites](#prerequisites) and [first checks](#checkout-and-first-checks)
-- [Build and test commands](#make-entry-points)
-- [Configuration](#configuration-and-transaction-phases), [Phase 4](#phase-4-early-decisions-and-late-decisions) and [protocols](#protocols-compression-and-rule-visibility)
-- [CRS](#crs-and-resource-policy), [acceptance targets](#open-load-and-acceptance-targets) and [test evidence](#test-layers-and-interpretation)
-- [CI and scanners](#ci-codeql-and-sonar), [operations](#operations-logs-and-upgrades) and [troubleshooting](#troubleshooting)
-- [Repository map and licensing](#repository-map-and-further-reading)
+<a id="current-status-and-evidence"></a>
 
-## Current status and evidence
+## Connector status
 
-Production acceptance remains open. Source availability, successful compilation
-and a green individual check each establish a narrower result than a release.
-The [readiness criteria](docs/decisions/ADR-006-production-readiness-criteria.md)
-describe the release checklist; they do not declare that it has been completed.
+The four product integrations run inside their host process. The tables describe
+the published implementation and its build requirements. Production acceptance
+is still open under [ADR-006](docs/decisions/ADR-006-production-readiness-criteria.md).
+Each accepted result needs its own source revision, configuration, protocol and run.
 
-| Area | Current bounded observation | Remaining boundary |
-| --- | --- | --- |
-| Common C17 | Six local executions passed with the freshly pinned libModSecurity SDK 3.0.18: three unit programs in plain and ASan/UBSan builds | Common results do not establish host behavior or load capacity |
-| NGINX HTTP/1.1 | 54/54 cases passed using a private lifecycle-matrix candidate | This candidate is not the published Framework pin; HTTP/2, HTTP/3 and release qualification are separate |
-| Apache HTTP/1.1 | 54/54 cases passed using the same local lifecycle-matrix candidate after correcting test-directory access | This candidate is not the published Framework pin; HTTP/2, CRS and release qualification are separate |
-| HAProxy HTX and patched lighttpd | Native product routes are retained | Current complete host, protocol, CRS and load acceptance still need scoped evidence |
-| Published CI integration | Native-only inventory compatibility work is in progress | A rejection before tests start is an integration blocker, not executed test evidence |
+The native Framework handoff is integrated. At the verified integration baseline
+`86335dd`, the master CI workflows and the exact-commit
+[Sonar Quality Gate](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/actions/runs/52363698845)
+pass. The [version lock](ci/tooling/project-versions.lock.json) selects the
+Framework revision. These checks do not replace four-host release acceptance.
 
-The forthcoming Framework `native-cpp` source profile is compatibility work,
-not a published setup requirement. Until its reviewed pin handoff is complete,
-the selected Framework inventory can still reject removed product paths.
-Do not infer a four-host PASS from these HTTP/1.1 results or from the Common programs.
+**On this page:** [Overview](#status-overview) · [Comparison](#status-comparison) ·
+[Apache](#status-apache) · [NGINX](#status-nginx) · [HAProxy](#status-haproxy) ·
+[lighttpd](#status-lighttpd) · [What comes next](#status-next)
 
-Start with [Getting started](docs/getting-started.md), choose a
-[connector guide](docs/connectors/README.md), and adapt an
-[example bundle](examples/README.md). Existing installations should read
-[Migration](docs/migration.md) before reusing older options.
+### Overview <a id="status-overview"></a>
 
-## Product boundaries and architecture
-
-The four integrations run in the selected host process as modules or native
-filters. Host transport, transaction ownership and engine policy remain distinct.
-
-| Layer | Responsibility |
-| --- | --- |
-| Host server | Connections, protocol framing, TLS where configured, native request/response objects, workers and reload lifecycle |
-| Host connector | Lifecycle hooks, header/body mapping, response commitment, engine intervention and cleanup |
-| `common/` | Connector-neutral types, transaction/phase contracts, parsing helpers, counters, event shapes and reusable runtime support |
-| libModSecurity | Rule execution, request/response inspection, engine limits, disruptive results and audit behavior |
-| External Framework | Reusable tests, cases, selection inventory, fixtures, provisioning, runners, normalization and evidence validation |
-
-Common does not replace a host SDK or provide a universal server ABI.
-Its public headers and matching implementations must be rebuilt together.
-A neutral helper test cannot prove a host filter's buffer ownership or shutdown.
-See [Architecture](docs/architecture.md), the [Common overview](common/README.md)
-and the [shared phase contract](common/docs/transaction-phase-contract.md).
+| Profile | Native integration | Available path | Remaining acceptance |
+| --- | --- | --- | --- |
+| `apache` | HTTPD module | Request/response phases through the Apache filter chain | Complete release-tuple protocol, CRS and load evidence |
+| `nginx` | NGINX HTTP module | Request/response phases with a matching host/module build | Complete release-tuple protocol, CRS and load evidence |
+| `haproxy-htx` | Filter compiled into HAProxy | Native HTX phases and precommit/late response handling | Large-request hold, protocol and load acceptance for the release tuple |
+| `lighttpd-patched` | Module with the patched core | Native stream hooks and the shared runtime | Complete host-isolation, protocol and stability evidence |
 
 <a id="what-each-connector-can-do"></a>
 
-## Choose a native integration
+### Comparison <a id="status-comparison"></a>
+
+This is a contract/build comparison, not a table of new benchmark results.
+The [Phase-4 result contract](docs/phase4-response-result.md) defines a held
+ordinary response as at most 64 KiB of body data. Streaming exceptions and
+native engine failures have their own handling.
+
+| Behavior or prerequisite | Apache | NGINX | HAProxy HTX | Patched lighttpd |
+| --- | --- | --- | --- | --- |
+| Request headers, Phase 1 | Native block/redirect | Native block/redirect | Native block/redirect | Native block/redirect |
+| Request body, Phase 2 | Native block/redirect | Native block/redirect | Native block/redirect | Native block/redirect |
+| Response headers, Phase 3 | Native block/redirect | Native block/redirect | Native block/redirect | Native block/redirect |
+| Held response, Phase 4 before commitment | Native status/redirect | Native status/redirect | Native status/redirect | Native status/redirect |
+| Committed response, healthy late rule in Safe | Log; original continues | Log; original continues | Log; original continues | Log; original continues |
+| Committed response, late rule in Strict | Host/stream abort | Host/stream abort | Host/stream abort | Host/stream abort |
+| HTTP/1.1 | Native path | Native path | Native path | Native path |
+| HTTP/2 | `mod_http2` | `--with-http_v2_module` | Matched host build | `mod_h2` |
+| HTTP/3 | No native host route | `--with-http_v3_module` and QUIC TLS | QUIC-enabled host build | No native host route |
+| Separate WAF service | Not required | Not required | Not required | Not required |
+
+The published small-response behavior applies the native status/redirect in
+Safe, Strict and Off before commitment. A late abort cannot recall bytes already
+sent; its connection/stream effect depends on the host and protocol.
+Native Reject and genuine processing failures are enforced separately from
+healthy Safe rule logging. Request-size and concurrency values belong to the
+selected configuration and measured run; no universal maximum is claimed here.
+
+### Apache <a id="status-apache"></a>
+
+`apache` loads a native module into HTTPD.
+
+- **Integration:** request input and response output filters supply phases 1–4
+  to libModSecurity and translate eligible deny/redirect decisions.
+- **Build:** use Autotools and the APXS of the target HTTPD installation, with
+  matching APR inputs and libModSecurity headers/libraries.
+- **Phase 4:** ordinary small responses wait for the rule result. Larger or
+  deliberately streamed responses follow the committed-response policy above.
+- **Host controls:** HTTPD request/header limits, filter order and `mod_http2`
+  remain part of the deployment configuration. HTTPD offers no native H3 route here.
+- **Acceptance:** validate the actual module, worker identity, TLS/protocol
+  options and rule configuration together before deployment.
+
+[Guide](docs/connectors/apache.md) · [Manual build](docs/build/compilers/apache.md) ·
+[Examples](examples/apache/README.md) · [Open tasks](connectors/apache/TODO.md)
+
+### NGINX <a id="status-nginx"></a>
+
+`nginx` loads a native HTTP module into a compatible NGINX build.
+
+- **Integration:** native request and response hooks supply phases 1–4;
+  request mapping, body buffers and output commitment follow NGINX ownership.
+- **Build:** match the source version, distribution patches, configure features
+  and module ABI. The manual guide covers a complete build and `make modules`.
+- **Phase 4:** the small-response hold and committed-response policy apply;
+  `modsecurity_phase4_streaming_only` selects the documented streaming route.
+- **Host controls:** `client_max_body_size` is an NGINX request limit. H2 and H3
+  require their own build/TLS features and separate traffic checks.
+- **Acceptance:** confirm module loading, real worker access and each selected
+  protocol; a successful `nginx -t` proves configuration loading.
+
+[Guide](docs/connectors/nginx.md) · [Manual build](docs/build/compilers/nginx.md) ·
+[Examples](examples/nginx/README.md) · [Open tasks](connectors/nginx/TODO.md)
+
+### HAProxy <a id="status-haproxy"></a>
+
+`haproxy-htx` is compiled into the matched HAProxy host.
+
+- **Integration:** the HTX filter runs libModSecurity in process and supplies
+  request headers/body and response headers/body to the native transaction.
+- **Build:** apply the version-matched source overlay and link a separate host
+  binary. An existing distribution binary cannot load this filter as a `.so`.
+- **Phase 4:** the published full 64-KiB response hold needs `tune.bufsize` of
+  at least `81920`. Larger/streamed responses use the late-action policy.
+- **Host controls:** request isolation until Phase 2 requires
+  `option http-buffer-request` and `request-body-mode buffered`. Channel capacity,
+  request-body policy and response holding are distinct configuration concerns.
+- **Acceptance:** complete large-request and protocol/load checks are still
+  required for the release tuple. HTTP/3 also needs the QUIC build and client.
+
+[Guide](docs/connectors/haproxy.md) · [Manual build](docs/build/compilers/haproxy.md) ·
+[Examples](examples/haproxy/README.md) · [Open tasks](connectors/haproxy/TODO.md)
+
+### lighttpd <a id="status-lighttpd"></a>
+
+`lighttpd-patched` pairs `mod_msconnector` with the matching patched lighttpd core.
+
+- **Integration:** the core stream hooks supply request/response data to the
+  native module and shared runtime inside the host process.
+- **Build:** compile the patched core and module as one compatible pair; the
+  manual guide lists direct compiler/linker and runtime-loader inputs.
+- **Phase 4:** the small-response hold and committed-response policy apply.
+  `server.stream-response-body` also affects host delivery behavior.
+- **Host controls:** request limits remain lighttpd configuration. HTTP/2 needs
+  `mod_h2`; TLS needs the selected TLS module/build. No native H3 route is claimed.
+- **Acceptance:** finish the approved host-isolation and stability profiles;
+  configuration loading and a short smoke do not complete those profiles.
+
+[Guide](docs/connectors/lighttpd.md) · [Manual build](docs/build/compilers/lighttpd.md) ·
+[Examples](examples/lighttpd/README.md) · [Open tasks](connectors/lighttpd/TODO.md)
+
+### What comes next <a id="status-next"></a>
+
+| Goal | Current state |
+| --- | --- |
+| Native C/C++ product and compatible Framework pin | Integrated; selected by the version lock |
+| Build individual connectors without the internal builder | Documented in the four manual compiler guides |
+| Current master CI and exact-commit automatic-analysis gate | Passing at the integration baseline linked above |
+| Complete four-host functional/protocol/CRS acceptance | Open; retain source/profile/run-specific evidence |
+| Throughput, latency, RAM and ten-minute stability targets | Separate acceptance work; see the targets below |
+| Production approval | Open until all applicable release criteria pass |
+
+<a id="choose-a-native-integration"></a>
+
+## Choose a host and profile
 
 | Host | Logical profile | Product route | Guide |
 | --- | --- | --- | --- |
@@ -85,15 +176,36 @@ The [body-inspection matrix](docs/body-inspection-review-matrix.md) records
 route boundaries; the connector [index](docs/connectors/README.md) explains
 host differences in URI normalization, duplicate headers and protocol metadata.
 
-## Prerequisites
+## Quick start
+
+### Build one connector for your proxy
+
+A plain clone and the selected [compiler guide](docs/build/compilers/README.md)
+provide the manual build path. Sections 4–10 cover matching host/SDK inputs,
+compilation, installation and runtime library loading. Compile the connector before
+starting or reloading the proxy. This path needs no internal builder or Test Framework;
+each guide lists its additional tool prerequisites.
+
+~~~sh
+git clone https://github.com/Easton97-Jens/ModSecurity-native-c-cpp.git
+cd ModSecurity-native-c-cpp
+~~~
+
+### Prerequisites
 
 Use the [build guide](docs/build/README.md) and
 [compiler guides](docs/build/compilers/README.md) for the selected route.
 
+For a connector built separately for your own proxy, follow Sections 4–10 of
+its compiler guide. Those manual commands need no internal builder or Framework
+checkout. They explain matching host inputs, compilation, installation and
+runtime library loading. The Python and submodule requirements below apply to
+the repository-managed test path.
+
 | Input | Requirement |
 | --- | --- |
 | Base tools | Git, GNU Make, a POSIX shell and the documented native compiler/linker toolchain |
-| Python | The exact interpreter selected by the version-pin contract, with reviewed locked Framework dependencies |
+| Python for repository-managed tests | The exact interpreter selected by the version-pin contract, with reviewed locked Framework dependencies |
 | Engine SDK | Matching libModSecurity headers and libraries from the reviewed pinned build |
 | Apache | The selected HTTPD/APXS and development headers, including its APR-related build inputs |
 | NGINX | The selected source/build configuration and optional protocol/TLS dependencies |
@@ -107,9 +219,13 @@ Header/library identity, compiler flags, shared-library lookup and host ABI
 must match the selected build.
 Missing prerequisites remain blocked or failed results rather than a PASS.
 
-## Checkout and first checks
+<a id="checkout-and-first-checks"></a>
 
-Clone the native repository and initialize its pinned submodules:
+### Repository-managed checks
+
+For the repository-managed checks, clone the native repository and initialize
+its pinned submodules. A manual connector build can use a plain clone and the
+selected compiler guide instead:
 
 ~~~sh
 git clone --recurse-submodules https://github.com/Easton97-Jens/ModSecurity-native-c-cpp.git
@@ -144,10 +260,12 @@ Directory availability and revision authentication are separate checks.
 
 `check-active-inventory` admits the selection without starting its cases.
 `quick-check` runs its defined checks and admitted subsets.
-The current inventory integration blocker described above must be resolved
-before interpreting a subsequent test run as accepted native-product evidence.
+The native source-profile handoff is integrated. Every run must still admit its
+current selection and source identities; a rejection before test start is not runtime evidence.
 
-## Make entry points
+<a id="make-entry-points"></a>
+
+## Commands by task
 
 Run these commands from the repository root with their documented prerequisites.
 The root [Makefile](Makefile) owns local wrappers and delegates reusable targets
@@ -173,7 +291,9 @@ Specialist campaigns require their documented explicit authorization and opt-in.
 `ON_DEMAND_TESTS=1` is not an ordinary default and does not turn an unsupported
 route, a skipped case or missing evidence into a pass.
 
-## Configuration and transaction phases
+<a id="configuration-and-transaction-phases"></a>
+
+## Body inspection and Phase 4
 
 Choose the host integration first, then configure engine rules separately.
 Host directives attach inspection to traffic; `Sec*` directives define engine
@@ -219,7 +339,7 @@ versus ProcessPartial.
 Host request limits, working buffers, file ranges, metadata bounds and timeouts
 remain separate resource controls.
 
-## Phase 4: early decisions and late decisions
+### Phase 4: early decisions and late decisions
 
 A deny or redirect can replace the response only before commitment.
 The shared contract holds ordinary finite responses up to 64 KiB for the P4
@@ -248,7 +368,7 @@ See [P4 response results](docs/phase4-response-result.md),
 Removed connector body-limit options are not silently accepted aliases.
 `all` is an example layout, not a fourth Phase-4 mode.
 
-## Protocols, compression and rule visibility
+### Protocols, compression and rule visibility
 
 HTTP/1.1, cleartext HTTP/2, TLS HTTP/2 and HTTP/3 are separate test dimensions.
 A host's protocol feature or build flag is not connector runtime evidence.
@@ -260,7 +380,7 @@ A host's protocol feature or build flag is not connector runtime evidence.
 | HAProxy HTX | Qualify the patched host and each enabled protocol, including any optional QUIC build |
 | Patched lighttpd | Qualify HTTP/1.1 and HTTP/2 with its selected build/TLS options; no native HTTP/3 claim |
 
-The current Apache and NGINX H1 observations do not cover the other protocols.
+Each protocol result remains bound to its own host build, configuration and run.
 TLS termination in a front proxy does not prove that the backend connector
 observes the same transport or end-of-stream semantics.
 See [Protocol parity](docs/protocol-parity.md).
@@ -270,7 +390,7 @@ Where the guide requires it, remove backend `Accept-Encoding` and let the host
 compress after inspection. Filter order matters, particularly for HAProxy HTX.
 Streaming, upgrades, gRPC/SSE and unusual response endings need their own cases.
 
-## CRS and resource policy
+### CRS and resource policy
 
 Load the pinned OWASP Core Rule Set through the selected Framework preparation
 and the documented setup/include order.
@@ -283,31 +403,49 @@ It does not qualify NGINX or HAProxy HTX for that CRS gate.
 See the [bounded CRS profile contract](docs/reference/with-crs-no-mrts-profile-contract.md).
 MRTS selection is a separate dependency/test dimension, not another connector.
 
-## Open load and acceptance targets
+<a id="repository-map-and-further-reading"></a>
 
-These are goals for future recorded acceptance, not measured PASS results.
+## Repository map
 
-| Profile | Sustained throughput goal | P95 latency | P99 latency | In-flight requests | RAM budget |
-| --- | --- | --- | --- | --- | --- |
-| Without CRS | At least 1,000 requests/s | At most 50 ms | At most 100 ms | 128 | 1 GiB |
-| CRS paranoia level 1 | At least 300 requests/s | At most 100 ms | At most 250 ms | 128 | 2 GiB |
+| Path | Purpose |
+| --- | --- |
+| `common/` | Shared C-first interfaces, runtime support and current local Common programs |
+| `connectors/` | Four native host integrations, build glue, origin notes and host-specific guidance |
+| `docs/` | Architecture, configuration, migration, operations and acceptance contracts |
+| `examples/` | Configurations to adapt to the selected host and rules |
+| `ci/` and `.github/workflows/` | Product bootstrap, pin metadata and CI orchestration |
+| `modules/ModSecurity-test-Framework/` | Independently versioned reusable testing dependency |
+| `licenses/` | Third-party source attribution and retained notices |
+| `reports/` | Revision/run-scoped summaries and historical records |
 
-Each logical profile also needs a ten-minute functional/soak campaign at
-100 requests/s. This campaign is distinct from the throughput goals above.
-Up to 10,000-way parallelism is a possible exploration ceiling, not a measured
-supported capacity or the default load configuration.
-Define whether a campaign counts connections, streams or requests before
-comparing protocols.
+Use the [documentation index](docs/README.md),
+[variable reference](docs/reference/variables.md), [glossary](docs/reference/glossary.md)
+and the per-host guides/TODO lists above to navigate further.
+Older reports and route descriptions retain their original scope; they do not
+activate removed implementations.
 
-Fix the reference machine, host/backend baseline, payload mix, client placement,
-warm-up, TLS/protocol options and memory-accounting boundary in the test plan.
-Report completed throughput, error/timeout counts, latency distributions,
-process restarts, retained memory and descriptor cleanup.
-Retries must not hide failed operations.
-Apply these goals together with the ADR-006 release checklist and a reviewed,
-reproducible acceptance plan.
+### Product boundaries and architecture
 
-## Test layers and interpretation
+The four integrations run in the selected host process as modules or native
+filters. Host transport, transaction ownership and engine policy remain distinct.
+
+| Layer | Responsibility |
+| --- | --- |
+| Host server | Connections, protocol framing, TLS where configured, native request/response objects, workers and reload lifecycle |
+| Host connector | Lifecycle hooks, header/body mapping, response commitment, engine intervention and cleanup |
+| `common/` | Connector-neutral types, transaction/phase contracts, parsing helpers, counters, event shapes and reusable runtime support |
+| libModSecurity | Rule execution, request/response inspection, engine limits, disruptive results and audit behavior |
+| External Framework | Reusable tests, cases, selection inventory, fixtures, provisioning, runners, normalization and evidence validation |
+
+Common does not replace a host SDK or provide a universal server ABI.
+Its public headers and matching implementations must be rebuilt together.
+A neutral helper test cannot prove a host filter's buffer ownership or shutdown.
+See [Architecture](docs/architecture.md), the [Common overview](common/README.md)
+and the [shared phase contract](common/docs/transaction-phase-contract.md).
+
+## Results, security, and provenance
+
+### Test layers and interpretation
 
 | Layer | What a successful result establishes |
 | --- | --- |
@@ -339,7 +477,31 @@ Its throughput measures the Common harness, not a web server or CRS workload.
 Use [Testing and evidence](docs/testing-and-evidence.md) to interpret receipts,
 run IDs, capability declarations and historical [reports](reports/README.md).
 
-## CI, CodeQL and Sonar
+### Open load and acceptance targets
+
+These are goals for future recorded acceptance, not measured PASS results.
+
+| Profile | Sustained throughput goal | P95 latency | P99 latency | In-flight requests | RAM budget |
+| --- | --- | --- | --- | --- | --- |
+| Without CRS | At least 1,000 requests/s | At most 50 ms | At most 100 ms | 128 | 1 GiB |
+| CRS paranoia level 1 | At least 300 requests/s | At most 100 ms | At most 250 ms | 128 | 2 GiB |
+
+Each logical profile also needs a ten-minute functional/soak campaign at
+100 requests/s. This campaign is distinct from the throughput goals above.
+Up to 10,000-way parallelism is a possible exploration ceiling, not a measured
+supported capacity or the default load configuration.
+Define whether a campaign counts connections, streams or requests before
+comparing protocols.
+
+Fix the reference machine, host/backend baseline, payload mix, client placement,
+warm-up, TLS/protocol options and memory-accounting boundary in the test plan.
+Report completed throughput, error/timeout counts, latency distributions,
+process restarts, retained memory and descriptor cleanup.
+Retries must not hide failed operations.
+Apply these goals together with the ADR-006 release checklist and a reviewed,
+reproducible acceptance plan.
+
+### CI, CodeQL and Sonar
 
 | CI surface | Scope |
 | --- | --- |
@@ -365,7 +527,7 @@ Workflow permissions, exact-head checks and independent security gates remain
 part of their own contracts.
 See [CI security tooling](docs/security/ci-security-tooling.md).
 
-## Operations, logs and upgrades
+### Operations, logs and upgrades
 
 Run workers with the documented non-root identities and minimum permissions.
 Keep rule files, module binaries and configuration under controlled ownership.
@@ -393,12 +555,12 @@ Validate configuration, repeat the affected functional/protocol tests and
 retain a tested rollback tuple.
 Do not reuse an old successful receipt for a new build or dependency pin.
 
-## Troubleshooting
+### Troubleshooting
 
 | Symptom | First checks |
 | --- | --- |
 | Framework missing or mismatched | Submodule initialization, project lock and trusted `FRAMEWORK_ROOT` |
-| `ACTIVE_INVENTORY_REJECTED` before tests | Selected Framework/product compatibility; the pending native inventory handoff |
+| `ACTIVE_INVENTORY_REJECTED` before tests | Selected source profile, exact Framework pin and reviewed source bindings |
 | Missing compiler, headers or library | Exact SDK prefix, host build prerequisites and linker/runtime lookup |
 | HAProxy/lighttpd module will not load | Matched patched host, module and build options |
 | Strict mode rejected | The selected profile's supported late-action contract |
@@ -412,27 +574,21 @@ Use sanitized diagnostics with revision/profile/case identifiers.
 Remove cookies, authorization values, bodies and keys before sharing artifacts.
 Report potential vulnerabilities through [SECURITY.md](SECURITY.md).
 
-## Repository map and further reading
-
-| Path | Purpose |
-| --- | --- |
-| `common/` | Shared C-first interfaces, runtime support and current local Common programs |
-| `connectors/` | Four native host integrations, build glue, origin notes and host-specific guidance |
-| `docs/` | Architecture, configuration, migration, operations and acceptance contracts |
-| `examples/` | Configurations to adapt to the selected host and rules |
-| `ci/` and `.github/workflows/` | Product bootstrap, pin metadata and CI orchestration |
-| `modules/ModSecurity-test-Framework/` | Independently versioned reusable testing dependency |
-| `licenses/` | Third-party source attribution and retained notices |
-| `reports/` | Revision/run-scoped summaries and historical records |
-
-Use the [documentation index](docs/README.md),
-[variable reference](docs/reference/variables.md), [glossary](docs/reference/glossary.md)
-and the per-host guides/TODO lists above to navigate further.
-Older reports and route descriptions retain their original scope; they do not
-activate removed implementations.
+### License
 
 Project-owned material uses the [Apache License, Version 2.0](LICENSE).
 Third-party files retain their applicable terms and upstream notices.
 Read [Provenance](PROVENANCE.md), [third-party notices](licenses/README.md)
 and the connector-local `ORIGIN.md`/source maps for source attribution.
 English and German documentation are maintained together.
+
+## Documentation
+
+The [documentation index](docs/README.md) connects architecture, configuration,
+migration, operations and testing. Use the
+[compiler guides](docs/build/compilers/README.md) for your own build and
+[Testing and evidence](docs/testing-and-evidence.md) to interpret results.
+The [variable reference](docs/reference/variables.md) and
+[version-pin contract](docs/reference/version-pins.md) explain the selected inputs.
+English and German versions are maintained together. Generated references are
+updated through their sources and generators.

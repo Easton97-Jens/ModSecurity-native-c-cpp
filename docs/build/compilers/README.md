@@ -6,8 +6,9 @@
 
 ## Purpose
 
-Each detailed guide describes a repository-controlled test path, a local source
-build, and an honest package path. A build, link, config check, start, or
+Each detailed guide starts with a standalone source build and runtime
+installation without an internal builder; the optional Framework test path
+follows in Section 12. A build, link, config check, start, or
 package-install result alone is not runtime, CRS, security, production, or
 full-matrix evidence.
 
@@ -21,10 +22,10 @@ own host and connector.
 
 | Connector | Test path | Source build | Package status | Selected core path |
 | --- | --- | --- | --- | --- |
-| [Apache HTTP Server](apache.md) | `make build-apache` | `make full-lifecycle-apache` | `package-assisted source build` | `native-httpd-module` |
-| [NGINX](nginx.md) | `make build-nginx` | `make full-lifecycle-nginx` | `package-assisted source build` | `native-nginx-http-module` |
-| [HAProxy](haproxy.md) | `make build-haproxy` | `make full-lifecycle-haproxy-htx` | `package-assisted source build` | `native-htx-filter` |
-| [lighttpd](lighttpd.md) | `make build-lighttpd` | `make full-lifecycle-lighttpd-patched` | `selected profile not available package-only` | `patched-native` |
+| [Apache HTTP Server](apache.md) | `make build-apache` | `Autotools + APXS → mod_security3.so` | `package-assisted source build` | `native-httpd-module` |
+| [NGINX](nginx.md) | `make build-nginx` | `./configure + make modules → ngx_http_modsecurity_module.so` | `package-assisted source build` | `native-nginx-http-module` |
+| [HAProxy](haproxy.md) | `make build-haproxy` | `patch + make → haproxy` | `package-assisted source build` | `native-htx-filter` |
+| [lighttpd](lighttpd.md) | `make build-lighttpd` | `patch + ./configure + make + cc → lighttpd + mod_msconnector.so` | `selected profile not available package-only` | `patched-native` |
 
 ## Decision tree
 
@@ -32,7 +33,7 @@ Only need to test?
 → Use the repository test path.
 
 Developing a build or change?
-→ Use the local source build with external `VERIFIED_RUN_PARENT`.
+→ Use Sections 4–10 of the selected guide; no Framework is needed.
 
 Need system packages for host and dependencies?
 → Check the package path, query availability before installation, and validate v3/ABI.
@@ -40,7 +41,9 @@ Need system packages for host and dependencies?
 Does the core path need a host patch, module, middleware, or service?
 → Use a package-assisted source build; do not present a standard package as equivalent.
 
-## Shared prerequisite
+## External work directories
+
+For the optional repository tests:
 
 ```sh
 export VERIFIED_RUN_PARENT="$HOME/modsecurity-connector-work"

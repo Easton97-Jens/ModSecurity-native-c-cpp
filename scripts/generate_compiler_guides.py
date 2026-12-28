@@ -103,6 +103,7 @@ HAPROXY_VERSION = HAPROXY_CONTRACT["version"]
 HAPROXY_SOURCE_URL = HAPROXY_CONTRACT["source_url"]
 HAPROXY_SHA256 = HAPROXY_CONTRACT["sha256"]
 HAPROXY_MAKEFILE_PATCH = HAPROXY_CONTRACT["makefile_patch"]
+HAPROXY_VERSION_COMMAND = '"$HAPROXY_HTX_BIN" -vv'
 NGINX_RELEASE_TAG = NGINX_CONTRACT["NGINX_PINNED_RELEASE_TAG"]
 NGINX_VERSION = NGINX_RELEASE_TAG.removeprefix("release-")
 MODSECURITY_REF_COMMAND = "MODSECURITY_REF=\"v3.0.18\""
@@ -924,9 +925,9 @@ def expanded_guide(item: dict[str, str], german: bool) -> str:
     ) if package_host_query else ()
     prepare_commands = selected_preparation(info)
     test_flow = (
-        "git clone --recurse-submodules https://github.com/Easton97-Jens/ModSecurity-conector.git",
-        "cd ModSecurity-conector",
-        "git switch feature/all-connectors-no-crs-baseline",
+        "git clone --recurse-submodules https://github.com/Easton97-Jens/ModSecurity-native-c-cpp.git",
+        "cd ModSecurity-native-c-cpp",
+        "git switch master",
         "git submodule update --init --recursive",
         EXPORT_VERIFIED_RUN_PARENT,
         EXPORT_VERIFIED_RUN_ROOT,
@@ -1805,7 +1806,7 @@ MANUAL_GUIDES: dict[str, dict[str, object]] = {
             'CONNECTOR_ROOT="$CONNECTOR_ROOT" sh "$CONNECTOR_ROOT/connectors/haproxy/htx-overlay/build-overlay.sh"',
             'export HAPROXY_HTX_BIN="$HAPROXY_HTX_BUILD_DIR/worktree/haproxy"',
             'test -x "$HAPROXY_HTX_BIN"',
-            '"$HAPROXY_HTX_BIN" -vv',
+            HAPROXY_VERSION_COMMAND,
         ),
         "config_commands": (
             RULES_FILE_EXPORT_COMMAND,
@@ -1815,10 +1816,10 @@ MANUAL_GUIDES: dict[str, dict[str, object]] = {
             '"$HAPROXY_HTX_BIN" -c -f "$HAPROXY_CONFIG"',
         ),
         "validation": (
-            '"$HAPROXY_HTX_BIN" -vv',
+            HAPROXY_VERSION_COMMAND,
             'file "$HAPROXY_HTX_BIN"',
             'ldd "$HAPROXY_HTX_BIN" | grep -F libmodsecurity | grep -Fv "not found"',
-            'test -f "$HAPROXY_HTX_BUILD_DIR/overlay-build.env"',
+            'test -f "$HAPROXY_HTX_BUILD_DIR/worktree/src/haproxy_modsecurity_htx_filter.c"',
             'sha256sum "$HAPROXY_HTX_BIN"',
         ),
         "http_commands": (
@@ -2686,6 +2687,15 @@ def manual_common_variables(german: bool, slug: str) -> list[tuple[str, str]]:
             "Local started-lighttpd process ID from $!; use it only in the same shell run.",
             "Lokale Prozess-ID des gestarteten lighttpd aus $!; nur im selben Shell-Lauf verwenden.",
         ),
+        "WORKTREE": ("Fresh external HAProxy source/build copy.", "Frische externe HAProxy-Quell-/Buildkopie."),
+        "OVERLAY": ("Checked-in HAProxy filter and Makefile patch directory.", "Verzeichnis des eingecheckten HAProxy-Filters und Makefile-Patches."),
+        "CFLAGS": ("HAProxy C include flags retained alongside selected host flags.", "HAProxy-C-Includeflags zusätzlich zu ausgewählten Hostflags."),
+        "ADDLIB": ("HAProxy link inputs for libmodsecurity, its runtime path and the C++ runtime.", "HAProxy-Linkeingaben für libmodsecurity, dessen Laufzeitpfad und die C++-Laufzeit."),
+        "USE_QUIC": ("HAProxy QUIC build switch; 0 in this HTTP/1.1 example.", "HAProxy-QUIC-Buildschalter; 0 in diesem HTTP/1.1-Beispiel."),
+        "source": ("Current C source in the explicit copy/compile loop.", "Aktuelle C-Quelle in der ausdrücklichen Kopier-/Compileschleife."),
+        "name": ("HAProxy binding/mapper filename stem in the copy loop.", "HAProxy-Binding-/Mapper-Dateistamm in der Kopierschleife."),
+        "OBJ_DIR": ("Fresh external directory for PIC module objects.", "Frisches externes Verzeichnis für PIC-Modulobjekte."),
+        "CC": ("C compiler executable; cc unless deliberately overridden.", "C-Compiler-Executable; cc ohne ausdrücklich gewählten anderen Wert."),
     }
     common_names = (
         "CONNECTOR_ROOT",
@@ -2700,8 +2710,8 @@ def manual_common_variables(german: bool, slug: str) -> list[tuple[str, str]]:
     connector_names: dict[str, tuple[str, ...]] = {
         "apache": ("LD_LIBRARY_PATH",),
         "nginx": (),
-        "haproxy": ("HOST_BUILD_BASE", "LD_LIBRARY_PATH", "upstream_pid", "haproxy_pid"),
-        "lighttpd": ("HOST_BUILD_BASE", "BUILD_ROOT", "LD_LIBRARY_PATH", "lighttpd_pid"),
+        "haproxy": ("HOST_BUILD_BASE", "LD_LIBRARY_PATH", "upstream_pid", "haproxy_pid", "WORKTREE", "OVERLAY", "CFLAGS", "ADDLIB", "USE_QUIC", "source", "name"),
+        "lighttpd": ("HOST_BUILD_BASE", "BUILD_ROOT", "LD_LIBRARY_PATH", "lighttpd_pid", "OBJ_DIR", "CC", "source"),
     }
     names = (*common_names, *connector_names[slug])
     return [
@@ -2864,9 +2874,8 @@ def connector_context(slug: str) -> tuple[str, ...]:
     """Reintroduce only the hand-off paths that later manual stages require."""
     contexts: dict[str, tuple[str, ...]] = {
         "haproxy": (
-            'export HOST_BUILD_BASE="$HOME/connector-build/haproxy"',
-            f'export HAPROXY_SRC="$HOST_BUILD_BASE/haproxy-{HAPROXY_VERSION}"',
-            'export HAPROXY_HTX_BUILD_DIR="$HOST_BUILD_BASE/htx-overlay"',
+            'export HOST_BUILD_BASE="$WORKDIR"',
+            'export HAPROXY_SRC="$WORKDIR/haproxy-$VERSION"',
         ),
         "lighttpd": (
             'export HOST_BUILD_BASE="$HOME/connector-build/lighttpd"',
@@ -2911,13 +2920,17 @@ def nginx_connector_build(german: bool) -> str:
         'make -j"$JOBS"',
         MAKE_INSTALL_COMMAND,
     )
-    return f"{manual_localized(intro, german)}\n\n{shell_groups(commands)}"
+    existing = (
+        "### Build only the module for an existing NGINX\n\nSelect the exact NGINX source version and any distribution patches matching the intended executable. Inspect its `nginx -V` output and reproduce the applicable configure features and build options in a fresh source copy; `--with-compat` does not make arbitrary versions or module signatures interchangeable. Keep the explicit Common and ModSecurity environment assignments from the configure command above, add the selected host options, then run `make -j2 modules` instead of `make` and `make install`. The artifact is `objs/ngx_http_modsecurity_module.so`. Copy only this artifact to the intended host's module directory, use its absolute path in `load_module`, and run that executable's `nginx -t` against its deployment configuration before reload. Do not execute configure arguments from `nginx -V` with `eval`. A module rejection requires fixing the matching source/options; never bypass the ABI check.",
+        "### Nur das Modul für ein vorhandenes NGINX bauen\n\nDie exakte NGINX-Quellversion und gegebenenfalls Distributionspatches passend zum vorgesehenen Executable wählen. Dessen Ausgabe `nginx -V` prüfen und die zutreffenden Configure-Features und Buildoptionen in einer frischen Quellkopie nachbilden; `--with-compat` macht beliebige Versionen oder Modulsignaturen nicht austauschbar. Die ausdrücklichen Common- und ModSecurity-Umgebungszuweisungen des Configure-Befehls oben beibehalten, die gewählten Hostoptionen ergänzen und danach `make -j2 modules` anstelle von `make` und `make install` ausführen. Das Artefakt ist `objs/ngx_http_modsecurity_module.so`. Nur dieses Artefakt in das Modulverzeichnis des vorgesehenen Hosts kopieren, seinen absoluten Pfad in `load_module` verwenden und vor dem Reload mit dessen Executable `nginx -t` gegen die Deploymentkonfiguration ausführen. Configure-Argumente aus `nginx -V` nicht mit `eval` ausführen. Eine Modulablehnung erfordert die Korrektur der passenden Quelle/Optionen; die ABI-Prüfung niemals umgehen.",
+    )
+    return f"{manual_localized(intro, german)}\n\n{shell_groups(commands)}\n\n{manual_localized(existing, german)}"
 
 
 def apache_connector_build(german: bool) -> str:
     intro = (
-        "The adapter used in this guide is under [connectors/apache](../../../connectors/apache/README.md). Its productive module code is under [connectors/apache/src](../../../connectors/apache/src/). Use the APXS checked in Section 6; the package path normally exposes apxs, while the optional source-host assignment below selects the matching private APXS explicitly. The supported materialization step keeps generated Autotools templates in an external worktree while preserving connectors/apache/ as the adapter source of record.",
-        "Der in dieser Anleitung verwendete Adapter befindet sich unter [connectors/apache](../../../connectors/apache/README.de.md). Der produktive Modulcode liegt unter [connectors/apache/src](../../../connectors/apache/src/). Das in Abschnitt 6 geprüfte APXS verwenden; der Paketweg stellt normalerweise apxs bereit, während die optionale Source-Host-Zuweisung unten das passende private APXS ausdrücklich auswählt. Der unterstützte Materialisierungsschritt hält erzeugte Autotools-Templates in einem externen Worktree, während connectors/apache/ die maßgebliche Adapterquelle bleibt.",
+        "Build the checked-in [Apache connector](../../../connectors/apache/README.md) with its own Autotools files and the APXS belonging to the intended httpd. The external source copy below needs neither the Framework materializer nor the internal component builder. Export CONNECTOR_ROOT so the APXS wrapper finds Common and the profile registry in this checkout; its generated objects stay in the external copy.",
+        "Den eingecheckten [Apache-Connector](../../../connectors/apache/README.de.md) mit seinen eigenen Autotools-Dateien und dem APXS des vorgesehenen httpd bauen. Die externe Quellkopie unten benötigt weder den Framework-Materialisierer noch den internen Komponentenbuilder. CONNECTOR_ROOT exportieren, damit der APXS-Wrapper Common und die Profilregistrierung in diesem Checkout findet; seine erzeugten Objekte bleiben in der externen Kopie.",
     )
     source_apxs = (
         "#### Optional: select the source-host APXS\n\nIf you built the optional Apache source host in Section 6, run this in the same shell before the adapter commands. Package-host users skip it.\n\n```sh\nAPXS=\"$HOME/.local/apache-modsecurity/bin/apxs\"\n```",
@@ -2931,9 +2944,9 @@ def apache_connector_build(german: bool) -> str:
         'test -f "$CONNECTOR_ROOT/connectors/apache/configure.ac"',
         'mkdir -p "$HOME/connector-build/apache"',
         'CONNECTOR_BUILD_DIR="$(mktemp -d "$HOME/connector-build/apache/connector-src.XXXXXX")"',
-        'CONNECTOR_ROOT="$CONNECTOR_ROOT" sh "$CONNECTOR_ROOT/modules/ModSecurity-test-Framework/ci/provisioning/materialize-connector-source.sh" --connector apache --adapter-dir "$CONNECTOR_ROOT/connectors/apache" --dest-dir "$CONNECTOR_BUILD_DIR"',
+        'cp -R "$CONNECTOR_ROOT/connectors/apache/." "$CONNECTOR_BUILD_DIR/"',
         'cd "$CONNECTOR_BUILD_DIR"',
-        "./autogen.sh",
+        "autoreconf --install",
         './configure --with-libmodsecurity="$MODSECURITY_PREFIX" --with-apxs="$APXS" --with-apache="$HTTPD_BIN"',
         MAKE_J2_COMMAND,
         'if [ -w "$("$APXS" -q LIBEXECDIR)" ]; then\n    make install\nelse\n    sudo make install\nfi',
@@ -2944,7 +2957,7 @@ def apache_connector_build(german: bool) -> str:
         "configure.ac accepts --with-apache as an optional lookup override, but this guide passes the httpd derived from the selected APXS explicitly. The repository build helper uses the same pairing, preventing an adapter from being configured against a different host binary.",
         "configure.ac akzeptiert --with-apache als optionales Lookup-Override, aber diese Anleitung übergibt das aus dem ausgewählten APXS abgeleitete httpd ausdrücklich. Der Repository-Buildhelper verwendet dieselbe Paarung und verhindert so, dass der Adapter gegen ein anderes Hostbinary konfiguriert wird.",
     )
-    return f"{manual_localized(intro, german)}\n\n{manual_localized(source_apxs, german)}\n\n#### {'Adapter materialisieren, bauen und installieren' if german else 'Materialize, build, and install the adapter'}\n\n{manual_localized(apache_binding_note, german)}\n\n{shell_groups(commands)}"
+    return f"{manual_localized(intro, german)}\n\n{manual_localized(source_apxs, german)}\n\n#### {'Adapter kopieren, bauen und installieren' if german else 'Copy, build, and install the adapter'}\n\n{manual_localized(apache_binding_note, german)}\n\n{shell_groups(commands)}"
 
 
 def connector_build_section(item: dict[str, str], info: dict[str, object], german: bool) -> str:
@@ -2953,6 +2966,10 @@ def connector_build_section(item: dict[str, str], info: dict[str, object], germa
         return nginx_connector_build(german)
     if slug == "apache":
         return apache_connector_build(german)
+    if slug == "haproxy":
+        return haproxy_connector_build(german)
+    if slug == "lighttpd":
+        return lighttpd_connector_build(german)
     intro = manual_localized(info["connector_intro"], german)
     commands = (
         *connector_context(slug),
@@ -2964,6 +2981,75 @@ def connector_build_section(item: dict[str, str], info: dict[str, object], germa
         "Der Hostpfad wird hier nur erneut gesetzt, damit die Connectorbefehle den Host aus Abschnitt 6 verwenden können, ohne ihn erneut zu bauen.",
     )
     return f"{intro}\n\n{manual_localized(handoff, german)}\n\n{shell_groups(commands)}"
+
+
+def haproxy_connector_build(german: bool) -> str:
+    intro = (
+        "This native filter is compiled into HAProxy. An existing package binary cannot load it as a .so. Use the exact source version in the repository version contract and rebuild a separate binary with the overlay. The commands below use the verified source from Section 6, copy the C sources and apply the checked-in Makefile patch directly; they invoke no internal builder. Existing host services are not replaced by this private build.",
+        "Dieser native Filter wird in HAProxy einkompiliert. Ein vorhandenes Paketbinary kann ihn nicht als .so laden. Die exakte Quellversion aus dem Repository-Versionsvertrag verwenden und mit dem Overlay ein separates Binary bauen. Die Befehle unten verwenden die geprüfte Quelle aus Abschnitt 6, kopieren die C-Quellen und wenden den eingecheckten Makefile-Patch direkt an; sie rufen keinen internen Builder auf. Bestehende Hostdienste werden durch diesen privaten Build nicht ersetzt.",
+    )
+    commands = (
+        *connector_context("haproxy"),
+        f'test "$(tr -d \'[:space:]\' < "$HAPROXY_SRC/VERSION")" = "{HAPROXY_VERSION}"',
+        'export HAPROXY_HTX_BUILD_DIR="$(mktemp -d "$HOST_BUILD_BASE/htx-overlay.XXXXXX")"',
+        'WORKTREE="$HAPROXY_HTX_BUILD_DIR/worktree"',
+        'mkdir -p "$WORKTREE"',
+        'cp -R "$HAPROXY_SRC/." "$WORKTREE/"',
+        'make -C "$WORKTREE" clean',
+        'OVERLAY="$CONNECTOR_ROOT/connectors/haproxy/htx-overlay"',
+        'cp "$OVERLAY/haproxy_modsecurity_htx_filter.c" "$WORKTREE/src/"',
+        'for name in haproxy_modsecurity_binding haproxy_modsecurity_mapper; do\n    cp "$CONNECTOR_ROOT/connectors/haproxy/src/$name.c" "$WORKTREE/src/"\n    cp "$CONNECTOR_ROOT/connectors/haproxy/src/$name.h" "$WORKTREE/src/"\ndone',
+        'mkdir -p "$WORKTREE/src/connectors"',
+        'cp "$CONNECTOR_ROOT/connectors/profile_registry.c" "$WORKTREE/src/msconnector_profile_registry.c"',
+        'cp "$CONNECTOR_ROOT/connectors/profile_registry.h" "$WORKTREE/src/connectors/"',
+        'cp -R "$CONNECTOR_ROOT/common/include/msconnector" "$WORKTREE/include/"',
+        'cp "$CONNECTOR_ROOT"/common/src/*.h "$WORKTREE/src/"',
+        'for source in "$CONNECTOR_ROOT"/common/src/*.c; do\n    cp "$source" "$WORKTREE/src/msconnector_$(basename "$source")"\ndone',
+        'cd "$WORKTREE"',
+        f'patch --dry-run --fuzz=0 -p1 < "$OVERLAY/{HAPROXY_MAKEFILE_PATCH}"',
+        f'patch --fuzz=0 -p1 < "$OVERLAY/{HAPROXY_MAKEFILE_PATCH}"',
+        'make -j2 TARGET=linux-glibc USE_OPENSSL=1 USE_QUIC=0 \\\n    CFLAGS="-I$WORKTREE/src/connectors -I$MODSECURITY_INCLUDE_DIR" \\\n    ADDLIB="$MODSECURITY_LIB_DIR/libmodsecurity.so -Wl,-rpath,$MODSECURITY_LIB_DIR -lstdc++" haproxy',
+        'export HAPROXY_HTX_BIN="$WORKTREE/haproxy"',
+        'test -x "$HAPROXY_HTX_BIN"',
+        HAPROXY_VERSION_COMMAND,
+    )
+    note = (
+        "The Makefile patch selects the required Common translation units; copying the other Common files does not add them to the link. Retain the include and link inputs when adding deployment-specific HAProxy flags. For HTTP/3, select a compatible OpenSSL QUIC API and USE_QUIC=1 as described in the connector README. Install the resulting executable at an explicit deployment path only after the config and traffic checks below; a host update requires rebuilding this binary.",
+        "Der Makefile-Patch wählt die benötigten Common-Übersetzungseinheiten; das Kopieren der übrigen Common-Dateien nimmt sie nicht in den Link auf. Bei zusätzlichen HAProxy-Flags für den Einsatz die Include- und Linkeingaben beibehalten. Für HTTP/3 eine kompatible OpenSSL-QUIC-API und USE_QUIC=1 gemäß Connector-README wählen. Das erzeugte Executable erst nach den folgenden Konfigurations- und Trafficprüfungen in einen ausdrücklich gewählten Deploymentpfad installieren; ein Hostupdate erfordert einen Neubau dieses Binarys.",
+    )
+    return f"{manual_localized(intro, german)}\n\n{shell_groups(commands)}\n\n{manual_localized(note, german)}"
+
+
+def lighttpd_connector_build(german: bool) -> str:
+    intro = (
+        "Compile the module against the patched source and generated config.h from Section 6. A stock package host does not supply these body hooks. The direct compiler and linker commands below need no Framework or internal builder. If the host was built out of tree, keep LIGHTTPD_BUILD_DIR pointing to that build; otherwise use the patched source directory. The private module directory is supplied explicitly to lighttpd with -m in Sections 8–10.",
+        "Das Modul gegen die gepatchte Quelle und die erzeugte config.h aus Abschnitt 6 kompilieren. Ein unveränderter Pakethost stellt diese Body-Hooks nicht bereit. Die direkten Compiler- und Linkerbefehle unten benötigen weder Framework noch internen Builder. Bei einem Out-of-tree-Hostbuild LIGHTTPD_BUILD_DIR auf diesen Build zeigen lassen; andernfalls das gepatchte Quellverzeichnis verwenden. Das private Modulverzeichnis wird lighttpd in den Abschnitten 8–10 ausdrücklich mit -m übergeben.",
+    )
+    commands = (
+        *connector_context("lighttpd"),
+        BUILD_ROOT_EXPORT_COMMAND,
+        'mkdir -p "$BUILD_ROOT"',
+        'OBJ_DIR="$(mktemp -d "$BUILD_ROOT/module-objects.XXXXXX")"',
+        'export LIGHTTPD_MODULE_DIR="$BUILD_ROOT/modules"',
+        'mkdir -p "$LIGHTTPD_MODULE_DIR"',
+        'test -f "$LIGHTTPD_BUILD_DIR/config.h"',
+        'grep -F LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION "$LIGHTTPD_PATCHED_SRC/src/plugin.h"',
+        'CC="${CC:-cc}"',
+        'compile_common() {\n    "$CC" -std=c17 -fPIC -Wall -Wextra -Werror \\\n        -I "$CONNECTOR_ROOT/common/include" -I "$CONNECTOR_ROOT/common/runtime" \\\n        -I "$MODSECURITY_INCLUDE_DIR" -c "$1" -o "$2"\n}',
+        'for source in "$CONNECTOR_ROOT"/common/src/*.c; do\n    compile_common "$source" "$OBJ_DIR/common_$(basename "$source" .c).o"\ndone',
+        'for source in "$CONNECTOR_ROOT"/common/runtime/msconnector_runtime*.c; do\n    compile_common "$source" "$OBJ_DIR/runtime_$(basename "$source" .c).o"\ndone',
+        'compile_common "$CONNECTOR_ROOT/connectors/profile_registry.c" "$OBJ_DIR/profile_registry.o"',
+        '"$CC" -std=c17 -fPIC -Wall -Wextra -Werror -DHAVE_CONFIG_H \\\n    -DMSCONNECTOR_LIGHTTPD_HOST_API -I "$LIGHTTPD_BUILD_DIR" \\\n    -I "$LIGHTTPD_PATCHED_SRC/src" -I "$CONNECTOR_ROOT" \\\n    -I "$CONNECTOR_ROOT/common/include" -I "$CONNECTOR_ROOT/common/runtime" \\\n    -c "$CONNECTOR_ROOT/connectors/lighttpd/src/lighttpd_modsecurity_mapper.c" \\\n    -o "$OBJ_DIR/lighttpd_modsecurity_mapper.o"',
+        '"$CC" -std=c17 -fPIC -Wall -Wextra -Werror -DHAVE_CONFIG_H \\\n    -I "$LIGHTTPD_BUILD_DIR" -I "$LIGHTTPD_PATCHED_SRC/src" -I "$CONNECTOR_ROOT" \\\n    -I "$CONNECTOR_ROOT/common/include" -I "$CONNECTOR_ROOT/common/runtime" \\\n    -c "$CONNECTOR_ROOT/connectors/lighttpd/module/mod_msconnector.c" \\\n    -o "$OBJ_DIR/mod_msconnector.o"',
+        'export LIGHTTPD_MODULE="$LIGHTTPD_MODULE_DIR/mod_msconnector.so"',
+        '"$CC" -shared "$OBJ_DIR"/*.o -L "$MODSECURITY_LIB_DIR" \\\n    "-Wl,-rpath,$MODSECURITY_LIB_DIR" -lmodsecurity -o "$LIGHTTPD_MODULE"',
+        'test -f "$LIGHTTPD_MODULE"',
+    )
+    note = (
+        "Unresolved lighttpd host symbols in this shared module are expected; the matching patched binary provides them when loading it. libmodsecurity itself must resolve. Deploy the patched executable, its matching host modules and mod_msconnector.so together; copying this module into an unrelated lighttpd installation does not establish ABI compatibility.",
+        "Nicht aufgelöste lighttpd-Hostsymbole im Shared-Modul sind vorgesehen; das passende gepatchte Binary stellt sie beim Laden bereit. libmodsecurity selbst muss auflösbar sein. Gepatchtes Executable, passende Hostmodule und mod_msconnector.so zusammen installieren; das Kopieren dieses Moduls in eine andere lighttpd-Installation stellt keine ABI-Kompatibilität her.",
+    )
+    return f"{manual_localized(intro, german)}\n\n{shell_groups(commands)}\n\n{manual_localized(note, german)}"
 
 
 def nginx_configuration_section(info: dict[str, object], german: bool) -> str:
@@ -3107,9 +3193,9 @@ def repository_test_path(item: dict[str, str], german: bool) -> str:
         EXPORT_VERIFIED_RUN_PARENT,
         'mkdir -p "$VERIFIED_RUN_PARENT"',
         'cd "$VERIFIED_RUN_PARENT"',
-        'git clone --recurse-submodules https://github.com/Easton97-Jens/ModSecurity-conector.git',
-        'cd ModSecurity-conector',
-        'git switch feature/all-connectors-no-crs-baseline',
+        'git clone --recurse-submodules https://github.com/Easton97-Jens/ModSecurity-native-c-cpp.git',
+        'cd ModSecurity-native-c-cpp',
+        'git switch master',
         'git submodule update --init --recursive',
         'make check-framework',
         'make prepare-runtime-components',
@@ -3133,8 +3219,8 @@ def source_first_guide(item: dict[str, str], german: bool) -> str:
     info = MANUAL_GUIDES[slug]
     name = item["name_de"] if german else item["name"]
     purpose = (
-        f"This guide describes the manual development and integration build for `{item['profile']}` on {name}. The manual source build is the primary path; the repository test path follows it as an automated verification route.",
-        f"Dieser Guide beschreibt den manuellen Entwicklungs- und Integrationsbuild für `{item['profile']}` bei {name}. Der manuelle Source-Build ist der Hauptpfad; der Repository-Testweg folgt danach als automatisierte Prüfstrecke.",
+        f"This guide describes the standalone build and runtime installation of `{item['profile']}` on {name}. Sections 4–10 use native compiler/build tools, the connector source and a separately provided libmodsecurity; they need no Framework checkout or internal component builder. Compile before starting or reloading the proxy, then load its module or select the rebuilt binary. The optional repository test path is in Section 12.",
+        f"Dieser Guide beschreibt den eigenständigen Build und die Laufzeitinstallation von `{item['profile']}` bei {name}. Die Abschnitte 4–10 verwenden native Compiler-/Buildwerkzeuge, die Connectorquelle und separat bereitgestelltes libmodsecurity; sie benötigen weder Framework-Checkout noch internen Komponentenbuilder. Vor dem Start oder Reload des Proxys kompilieren, danach sein Modul laden oder das neu gebaute Binary auswählen. Der optionale Repository-Testweg steht in Abschnitt 12.",
     )
     prereqs = (
         "Build libmodsecurity first with the shared guide. Then install the selected host's documented development tools and keep the host, connector, headers, and libraries compatible.",
@@ -3151,7 +3237,6 @@ def source_first_guide(item: dict[str, str], german: bool) -> str:
     )
     update_commands = (
         'git -C "$CONNECTOR_ROOT" pull --ff-only',
-        'git -C "$CONNECTOR_ROOT" submodule update --init --recursive',
         '# Rebuild the selected host and connector with the commands above.',
     )
     cleanup_paths: dict[str, tuple[str, ...]] = {
@@ -3243,6 +3328,8 @@ def source_first_guide(item: dict[str, str], german: bool) -> str:
 
 {("Validate the selected host, connector artifact, dynamic library resolution, and generated configuration before sending traffic." if not german else "Ausgewählten Host, Connector-Artefakt, Auflösung dynamischer Libraries und erzeugte Konfiguration vor dem Senden von Traffic validieren.")}
 
+{("The compiler needs headers, the linker needs the library, and the proxy's runtime loader must also find libmodsecurity and its dependencies. The HAProxy/lighttpd commands embed the selected library path; the NGINX configure adapter supplies its library link settings. Apache's local examples set LD_LIBRARY_PATH for the selected process. An export in your build shell does not configure a system service. For deployment, use your chosen trusted loader configuration or an explicit service environment and repeat the config check in that environment. Keep the SDK prefix available, and do not install duplicate library copies merely to hide a missing dependency." if not german else "Der Compiler benötigt Header, der Linker die Bibliothek, und auch der Laufzeitloader des Proxys muss libmodsecurity und dessen Abhängigkeiten finden. Die HAProxy-/lighttpd-Befehle betten den gewählten Bibliothekspfad ein; der NGINX-Configure-Adapter liefert seine Library-Linkeinstellungen. Die lokalen Apache-Beispiele setzen LD_LIBRARY_PATH für den gewählten Prozess. Ein Export in der Build-Shell konfiguriert keinen Systemdienst. Im Betrieb die gewählte vertrauenswürdige Loaderkonfiguration oder eine ausdrückliche Dienstumgebung verwenden und die Konfigurationsprüfung in dieser Umgebung wiederholen. Den SDK-Prefix verfügbar halten und keine doppelten Bibliothekskopien installieren, um eine fehlende Abhängigkeit zu verdecken.")}
+
 {validation}
 
 {manual_heading(10, "Local HTTP/1.1 functional test", "Lokaler HTTP/1.1-Funktionstest", german)}
@@ -3315,7 +3402,13 @@ def generated_index(german: bool) -> str:
         info = detail(item)
         guide_name = item["name_de"] if german else item["name"]
         suffix = ".de" if german else ""
-        rows.append((f"[{guide_name}]({item['slug']}{suffix}.md)", f"`make {item['build']}`", f"`make {item['full']}`", f"`{info['package_status']}`", f"`{item['profile']}`"))
+        manual = {
+            "apache": "Autotools + APXS → mod_security3.so",
+            "nginx": "./configure + make modules → ngx_http_modsecurity_module.so",
+            "haproxy": "patch + make → haproxy",
+            "lighttpd": "patch + ./configure + make + cc → lighttpd + mod_msconnector.so",
+        }[item["slug"]]
+        rows.append((f"[{guide_name}]({item['slug']}{suffix}.md)", f"`make {item['build']}`", f"`{manual}`", f"`{info['package_status']}`", f"`{item['profile']}`"))
     if german:
         return f"""{MARKER}
 
@@ -3325,8 +3418,9 @@ def generated_index(german: bool) -> str:
 
 ## Zweck
 
-Jeder Detailguide beschreibt einen repository-gesteuerten Testweg, einen
-lokalen Source-Build und einen ehrlichen Paketweg. Ein Build, Link,
+Jeder Detailguide beginnt mit einem eigenständigen Source-Build und der
+Laufzeitinstallation ohne internen Builder; der optionale Framework-Testweg
+folgt in Abschnitt 12. Ein Build, Link,
 Config-Check, Start oder Paketinstallationsresultat ist für sich allein keine
 Runtime-, CRS-, Sicherheits-, Produktions- oder Vollmatrix-Evidence.
 
@@ -3346,7 +3440,7 @@ Nur testen?
 → Repository-Testweg verwenden.
 
 Eigene Builds oder Änderungen entwickeln?
-→ Lokalen Source-Build mit externem `VERIFIED_RUN_PARENT` verwenden.
+→ Abschnitte 4–10 des jeweiligen Guides verwenden; Framework nicht nötig.
 
 Systempakete für Host und Abhängigkeiten verwenden?
 → Paketweg prüfen, Verfügbarkeit vor Installation abfragen und v3/ABI validieren.
@@ -3354,7 +3448,9 @@ Systempakete für Host und Abhängigkeiten verwenden?
 Benötigt der Kernpfad Hostpatch, Modul, Middleware oder Service?
 → Paketgestützten Source-Build verwenden, kein Standardpaket als gleichwertig ausgeben.
 
-## Gemeinsame Voraussetzung
+## Externe Arbeitsverzeichnisse
+
+Für die optionalen Repository-Tests gilt:
 
 ```sh
 export VERIFIED_RUN_PARENT="$HOME/modsecurity-connector-work"
@@ -3374,8 +3470,9 @@ Siehe auch [den Connectorüberblick](overview.de.md), die
 
 ## Purpose
 
-Each detailed guide describes a repository-controlled test path, a local source
-build, and an honest package path. A build, link, config check, start, or
+Each detailed guide starts with a standalone source build and runtime
+installation without an internal builder; the optional Framework test path
+follows in Section 12. A build, link, config check, start, or
 package-install result alone is not runtime, CRS, security, production, or
 full-matrix evidence.
 
@@ -3395,7 +3492,7 @@ Only need to test?
 → Use the repository test path.
 
 Developing a build or change?
-→ Use the local source build with external `VERIFIED_RUN_PARENT`.
+→ Use Sections 4–10 of the selected guide; no Framework is needed.
 
 Need system packages for host and dependencies?
 → Check the package path, query availability before installation, and validate v3/ABI.
@@ -3403,7 +3500,9 @@ Need system packages for host and dependencies?
 Does the core path need a host patch, module, middleware, or service?
 → Use a package-assisted source build; do not present a standard package as equivalent.
 
-## Shared prerequisite
+## External work directories
+
+For the optional repository tests:
 
 ```sh
 export VERIFIED_RUN_PARENT="$HOME/modsecurity-connector-work"

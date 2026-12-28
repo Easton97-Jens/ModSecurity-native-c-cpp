@@ -6,8 +6,9 @@
 
 ## Zweck
 
-Jeder Detailguide beschreibt einen repository-gesteuerten Testweg, einen
-lokalen Source-Build und einen ehrlichen Paketweg. Ein Build, Link,
+Jeder Detailguide beginnt mit einem eigenständigen Source-Build und der
+Laufzeitinstallation ohne internen Builder; der optionale Framework-Testweg
+folgt in Abschnitt 12. Ein Build, Link,
 Config-Check, Start oder Paketinstallationsresultat ist für sich allein keine
 Runtime-, CRS-, Sicherheits-, Produktions- oder Vollmatrix-Evidence.
 
@@ -21,10 +22,10 @@ ihrem jeweiligen Host und Connector.
 
 | Connector | Testweg | Source-Build | Paketstatus | Ausgewählter Kernpfad |
 | --- | --- | --- | --- | --- |
-| [Apache HTTP Server](apache.de.md) | `make build-apache` | `make full-lifecycle-apache` | `package-assisted source build` | `native-httpd-module` |
-| [NGINX](nginx.de.md) | `make build-nginx` | `make full-lifecycle-nginx` | `package-assisted source build` | `native-nginx-http-module` |
-| [HAProxy](haproxy.de.md) | `make build-haproxy` | `make full-lifecycle-haproxy-htx` | `package-assisted source build` | `native-htx-filter` |
-| [lighttpd](lighttpd.de.md) | `make build-lighttpd` | `make full-lifecycle-lighttpd-patched` | `selected profile not available package-only` | `patched-native` |
+| [Apache HTTP Server](apache.de.md) | `make build-apache` | `Autotools + APXS → mod_security3.so` | `package-assisted source build` | `native-httpd-module` |
+| [NGINX](nginx.de.md) | `make build-nginx` | `./configure + make modules → ngx_http_modsecurity_module.so` | `package-assisted source build` | `native-nginx-http-module` |
+| [HAProxy](haproxy.de.md) | `make build-haproxy` | `patch + make → haproxy` | `package-assisted source build` | `native-htx-filter` |
+| [lighttpd](lighttpd.de.md) | `make build-lighttpd` | `patch + ./configure + make + cc → lighttpd + mod_msconnector.so` | `selected profile not available package-only` | `patched-native` |
 
 ## Entscheidungsbaum
 
@@ -32,7 +33,7 @@ Nur testen?
 → Repository-Testweg verwenden.
 
 Eigene Builds oder Änderungen entwickeln?
-→ Lokalen Source-Build mit externem `VERIFIED_RUN_PARENT` verwenden.
+→ Abschnitte 4–10 des jeweiligen Guides verwenden; Framework nicht nötig.
 
 Systempakete für Host und Abhängigkeiten verwenden?
 → Paketweg prüfen, Verfügbarkeit vor Installation abfragen und v3/ABI validieren.
@@ -40,7 +41,9 @@ Systempakete für Host und Abhängigkeiten verwenden?
 Benötigt der Kernpfad Hostpatch, Modul, Middleware oder Service?
 → Paketgestützten Source-Build verwenden, kein Standardpaket als gleichwertig ausgeben.
 
-## Gemeinsame Voraussetzung
+## Externe Arbeitsverzeichnisse
+
+Für die optionalen Repository-Tests gilt:
 
 ```sh
 export VERIFIED_RUN_PARENT="$HOME/modsecurity-connector-work"

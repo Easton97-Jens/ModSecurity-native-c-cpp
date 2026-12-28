@@ -6,7 +6,7 @@
 
 ## 1. Zweck und ausgewählter Integrationspfad
 
-Dieser Guide beschreibt den manuellen Entwicklungs- und Integrationsbuild für `patched-native` bei lighttpd. Der manuelle Source-Build ist der Hauptpfad; der Repository-Testweg folgt danach als automatisierte Prüfstrecke.
+Dieser Guide beschreibt den eigenständigen Build und die Laufzeitinstallation von `patched-native` bei lighttpd. Die Abschnitte 4–10 verwenden native Compiler-/Buildwerkzeuge, die Connectorquelle und separat bereitgestelltes libmodsecurity; sie benötigen weder Framework-Checkout noch internen Komponentenbuilder. Vor dem Start oder Reload des Proxys kompilieren, danach sein Modul laden oder das neu gebaute Binary auswählen. Der optionale Repository-Testweg steht in Abschnitt 12.
 
 ## 2. Komponenten des Builds
 
@@ -177,22 +177,51 @@ Das Upstream-Installationslayout von 1.4.85 legt lighttpd für diesen Prefix unt
 
 ## 7. Connector bauen und einbinden
 
-Das Repository-Modul muss dieselben gepatchten Source-Header und dieselbe generierte `config.h` wie der Host verwenden. Das Source-Buildskript linkt es mit libmodsecurity und schreibt das Modul in ein externes Verzeichnis. Der ausgewählte Source-Host baut seine Index- und Static-File-Module in das Binary ein; Abschnitt 8 nennt sie ausdrücklich, weil das Kompatibilitätsladen deaktiviert bleibt. Ein normales lighttpd-Paket besitzt den Entity-Body-Hook nicht und kann dieses ausgewählte Modul nicht als gleichwertigen Weg laden.
-
-Der Hostpfad wird hier nur erneut gesetzt, damit die Connectorbefehle den Host aus Abschnitt 6 verwenden können, ohne ihn erneut zu bauen.
+Das Modul gegen die gepatchte Quelle und die erzeugte config.h aus Abschnitt 6 kompilieren. Ein unveränderter Pakethost stellt diese Body-Hooks nicht bereit. Die direkten Compiler- und Linkerbefehle unten benötigen weder Framework noch internen Builder. Bei einem Out-of-tree-Hostbuild LIGHTTPD_BUILD_DIR auf diesen Build zeigen lassen; andernfalls das gepatchte Quellverzeichnis verwenden. Das private Modulverzeichnis wird lighttpd in den Abschnitten 8–10 ausdrücklich mit -m übergeben.
 
 ```sh
 export HOST_BUILD_BASE="$HOME/connector-build/lighttpd"
 export LIGHTTPD_PATCHED_SRC="$HOST_BUILD_BASE/lighttpd-1.4.85-patched"
 export LIGHTTPD_BUILD_DIR="${LIGHTTPD_BUILD_DIR:-$LIGHTTPD_PATCHED_SRC}"
 export LIGHTTPD_PREFIX="$HOME/.local/lighttpd-modsecurity"
-cd "$CONNECTOR_ROOT"
 export BUILD_ROOT="$HOST_BUILD_BASE/repository-build"
+mkdir -p "$BUILD_ROOT"
+OBJ_DIR="$(mktemp -d "$BUILD_ROOT/module-objects.XXXXXX")"
 export LIGHTTPD_MODULE_DIR="$BUILD_ROOT/modules"
-BUILD_ROOT="$BUILD_ROOT" LIGHTTPD_CONNECTOR_OUT_DIR="$BUILD_ROOT/connector" LIGHTTPD_MODULE_DIR="$LIGHTTPD_MODULE_DIR" LIGHTTPD_MSCONNECTOR_CORE_MODE=patched LIGHTTPD_SOURCE_DIR="$LIGHTTPD_PATCHED_SRC" LIGHTTPD_BUILD_ROOT="$LIGHTTPD_BUILD_DIR" MODSECURITY_INCLUDE_DIR="$MODSECURITY_INCLUDE_DIR" MODSECURITY_LIB_DIR="$MODSECURITY_LIB_DIR" sh "$CONNECTOR_ROOT/connectors/lighttpd/build/build_module.sh"
+mkdir -p "$LIGHTTPD_MODULE_DIR"
+test -f "$LIGHTTPD_BUILD_DIR/config.h"
+grep -F LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION "$LIGHTTPD_PATCHED_SRC/src/plugin.h"
+CC="${CC:-cc}"
+compile_common() {
+    "$CC" -std=c17 -fPIC -Wall -Wextra -Werror \
+        -I "$CONNECTOR_ROOT/common/include" -I "$CONNECTOR_ROOT/common/runtime" \
+        -I "$MODSECURITY_INCLUDE_DIR" -c "$1" -o "$2"
+}
+for source in "$CONNECTOR_ROOT"/common/src/*.c; do
+    compile_common "$source" "$OBJ_DIR/common_$(basename "$source" .c).o"
+done
+for source in "$CONNECTOR_ROOT"/common/runtime/msconnector_runtime*.c; do
+    compile_common "$source" "$OBJ_DIR/runtime_$(basename "$source" .c).o"
+done
+compile_common "$CONNECTOR_ROOT/connectors/profile_registry.c" "$OBJ_DIR/profile_registry.o"
+"$CC" -std=c17 -fPIC -Wall -Wextra -Werror -DHAVE_CONFIG_H \
+    -DMSCONNECTOR_LIGHTTPD_HOST_API -I "$LIGHTTPD_BUILD_DIR" \
+    -I "$LIGHTTPD_PATCHED_SRC/src" -I "$CONNECTOR_ROOT" \
+    -I "$CONNECTOR_ROOT/common/include" -I "$CONNECTOR_ROOT/common/runtime" \
+    -c "$CONNECTOR_ROOT/connectors/lighttpd/src/lighttpd_modsecurity_mapper.c" \
+    -o "$OBJ_DIR/lighttpd_modsecurity_mapper.o"
+"$CC" -std=c17 -fPIC -Wall -Wextra -Werror -DHAVE_CONFIG_H \
+    -I "$LIGHTTPD_BUILD_DIR" -I "$LIGHTTPD_PATCHED_SRC/src" -I "$CONNECTOR_ROOT" \
+    -I "$CONNECTOR_ROOT/common/include" -I "$CONNECTOR_ROOT/common/runtime" \
+    -c "$CONNECTOR_ROOT/connectors/lighttpd/module/mod_msconnector.c" \
+    -o "$OBJ_DIR/mod_msconnector.o"
 export LIGHTTPD_MODULE="$LIGHTTPD_MODULE_DIR/mod_msconnector.so"
+"$CC" -shared "$OBJ_DIR"/*.o -L "$MODSECURITY_LIB_DIR" \
+    "-Wl,-rpath,$MODSECURITY_LIB_DIR" -lmodsecurity -o "$LIGHTTPD_MODULE"
 test -f "$LIGHTTPD_MODULE"
 ```
+
+Nicht aufgelöste lighttpd-Hostsymbole im Shared-Modul sind vorgesehen; das passende gepatchte Binary stellt sie beim Laden bereit. libmodsecurity selbst muss auflösbar sein. Gepatchtes Executable, passende Hostmodule und mod_msconnector.so zusammen installieren; das Kopieren dieses Moduls in eine andere lighttpd-Installation stellt keine ABI-Kompatibilität her.
 
 ## 8. Konfiguration
 
@@ -232,6 +261,8 @@ EOF
 ## 9. Build- und ABI-Validierung
 
 Ausgewählten Host, Connector-Artefakt, Auflösung dynamischer Libraries und erzeugte Konfiguration vor dem Senden von Traffic validieren.
+
+Der Compiler benötigt Header, der Linker die Bibliothek, und auch der Laufzeitloader des Proxys muss libmodsecurity und dessen Abhängigkeiten finden. Die HAProxy-/lighttpd-Befehle betten den gewählten Bibliothekspfad ein; der NGINX-Configure-Adapter liefert seine Library-Linkeinstellungen. Die lokalen Apache-Beispiele setzen LD_LIBRARY_PATH für den gewählten Prozess. Ein Export in der Build-Shell konfiguriert keinen Systemdienst. Im Betrieb die gewählte vertrauenswürdige Loaderkonfiguration oder eine ausdrückliche Dienstumgebung verwenden und die Konfigurationsprüfung in dieser Umgebung wiederholen. Den SDK-Prefix verfügbar halten und keine doppelten Bibliothekskopien installieren, um eine fehlende Abhängigkeit zu verdecken.
 
 ```sh
 "$LIGHTTPD_PREFIX/sbin/lighttpd" -tt -f "$LIGHTTPD_CONFIG" -m "$LIGHTTPD_MODULE_DIR"
@@ -289,9 +320,9 @@ Dieser Abschnitt folgt nach dem manuellen Build. Die Targets automatisieren und 
 export VERIFIED_RUN_PARENT="$HOME/modsecurity-connector-work"
 mkdir -p "$VERIFIED_RUN_PARENT"
 cd "$VERIFIED_RUN_PARENT"
-git clone --recurse-submodules https://github.com/Easton97-Jens/ModSecurity-conector.git
-cd ModSecurity-conector
-git switch feature/all-connectors-no-crs-baseline
+git clone --recurse-submodules https://github.com/Easton97-Jens/ModSecurity-native-c-cpp.git
+cd ModSecurity-native-c-cpp
+git switch master
 git submodule update --init --recursive
 make check-framework
 make prepare-runtime-components
@@ -310,7 +341,6 @@ Vor einem Update immer die verlinkte Upstream-Anleitung, Releaseversion sowie Co
 
 ```sh
 git -C "$CONNECTOR_ROOT" pull --ff-only
-git -C "$CONNECTOR_ROOT" submodule update --init --recursive
 # Rebuild the selected host and connector with the commands above.
 ```
 
@@ -347,6 +377,9 @@ Wenn der Patch-Dry-Run fehlschlägt, ihn nicht erzwingen: die exakte 1.4.85-Quel
 | BUILD_ROOT | Externer Build- und Laufzeitstamm der repository-eigenen Connector-Komponenten. |
 | LD_LIBRARY_PATH | Nur für einen dokumentierten lokalen Modul- oder Servicecheck verwendeter Prozess-Loaderpfad; nicht global setzen. |
 | lighttpd_pid | Lokale Prozess-ID des gestarteten lighttpd aus $!; nur im selben Shell-Lauf verwenden. |
+| OBJ_DIR | Frisches externes Verzeichnis für PIC-Modulobjekte. |
+| CC | C-Compiler-Executable; cc ohne ausdrücklich gewählten anderen Wert. |
+| source | Aktuelle C-Quelle in der ausdrücklichen Kopier-/Compileschleife. |
 | LIGHTTPD_PATCHED_SRC | Disponierbare gepatchte Kopie der ausgewählten Quelle. |
 | LIGHTTPD_BUILD_DIR | Out-of-tree-Buildverzeichnis des gepatchten lighttpd. |
 | LIGHTTPD_PREFIX | Privater Installationsprefix des gepatchten Hosts. |
