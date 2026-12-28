@@ -19,7 +19,7 @@ Go- und Rust-Implementierungen sowie Envoy und Traefik gehören nicht zum Produk
 - [Connector auswählen](#native-integration-auswählen), [Voraussetzungen](#voraussetzungen) und [erste Prüfungen](#checkout-und-erste-prüfungen)
 - [Build- und Testbefehle](#make-einstiegspunkte)
 - [Konfiguration](#konfiguration-und-transaktionsphasen), [Phase 4](#phase-4-frühe-und-späte-entscheidungen) und [Protokolle](#protokolle-kompression-und-regelsicht)
-- [CRS](#crs-und-ressourcenpolicy), [Abnahmeziele](#offene-last--und-abnahmeziele) und [Testnachweise](#prüfebenen-und-auswertung)
+- [CRS](#crs-und-ressourcenpolicy), [Abnahmeziele](#last-und-abnahmeziele) und [Testnachweise](#prüfebenen-und-auswertung)
 - [CI und Scanner](#ci-codeql-und-sonar), [Betrieb](#betrieb-logs-und-upgrades) und [Fehlersuche](#fehlersuche)
 - [Repository-Übersicht und Lizenz](#repository-übersicht-und-weitere-informationen)
 
@@ -69,6 +69,8 @@ Ein neutraler Helfertest belegt weder Buffer-Besitz noch Shutdown eines Hostfilt
 Siehe [Architektur](docs/architecture.de.md), die
 [Common-Übersicht](common/README.de.md) und den
 [gemeinsamen Phasenvertrag](common/docs/transaction-phase-contract.de.md).
+
+<a id="was-jeder-connector-kann"></a>
 
 ## Native Integration auswählen
 
@@ -287,6 +289,8 @@ Das aktuelle With-CRS/no-MRTS-CI-Profil wählt Apache und gepatchtes lighttpd au
 Es qualifiziert NGINX oder HAProxy HTX nicht für dieses CRS-Gate.
 Siehe den [begrenzten CRS-Profilvertrag](docs/reference/with-crs-no-mrts-profile-contract.de.md).
 MRTS-Auswahl ist eine getrennte Abhängigkeits-/Testdimension und kein weiterer Connector.
+
+<a id="last-und-abnahmeziele"></a>
 
 ## Offene Last- und Abnahmeziele
 
