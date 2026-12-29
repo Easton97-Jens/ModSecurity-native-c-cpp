@@ -24,7 +24,7 @@ Vor Abschluss des Response-Start-Dispatchs bleiben ungerahmte Nutzbytes in der b
 
 ## Geänderte Dateien
 
-Versionsgebundener lighttpd-Core-Patch, gepaarte Antwortpolicy-Dokumentation und dieses Record-Paar. Framework-Fixtures und Prüfer werden separat geliefert. Keine Pin- oder MRTS-Änderung.
+Versionsgebundener lighttpd-Core-Patch, gepaarte Antwortpolicy, Root-README und lighttpd-TODO-Status sowie dieses Record-Paar. Finale Dokumentation korrigiert überholte UID-/Lastblocker ohne Änderung des freigegebenen Produktpatches. Framework-Fixtures und Prüfer sind separat. Keine manuelle Pin- oder MRTS-Änderung.
 
 ## Ausgeführte Befehle
 
@@ -32,7 +32,7 @@ Frischer zusammengehöriger lighttpd-1.4.85-Core-/Modul-Build bestanden. Leeres 
 
 ## Security-Auswirkung
 
-Vor öffentlicher Lieferung vertraulich gemeldet. Die frühere Erfassung konnte einen von einem vorherigen Response-Start-Erzeuger ergänzten Header auslassen. Der private Kandidat benötigt die Veröffentlichungsfreigabe des Maintainers; keine Advisory-Veröffentlichung ist beantragt.
+Vor öffentlicher Lieferung vertraulich gemeldet. Die frühere Erfassung konnte einen von einem vorherigen Response-Start-Erzeuger ergänzten Header auslassen. Der Maintainer hat öffentliche Lieferung und reguläre Integration nach grüner CI ausdrücklich freigegeben; keine Advisory-Veröffentlichung ist beantragt.
 
 ## Runtime-Evidence
 
@@ -48,12 +48,12 @@ Zusammengehöriger gepatchter Core und Module bleiben Pflicht. Weitere bodyverä
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-CI des öffentlichen Heads, offizielle Abhängigkeitsübernahme und Release bleiben Delivery-Schritte nach Maintainerfreigabe. Frühere Ergebnisse ersetzen diese Schritte nicht.
+Private Hostbelege ersetzen weder CI des aktuellen Heads noch offizielle Abhängigkeitsübernahme. Native-PR #15 dokumentiert diese Delivery-Ergebnisse; der Release verlangt zusätzlich finale Master- und Artefaktprüfung.
 
 ## Finaler Diff- und Review-Status
 
-Ein Produktpatch und gepaarte Dokumentation; finalen exakten Manifestumfang vor Veröffentlichung prüfen. Für diesen Kandidaten gibt es keinen öffentlichen Commit, Branch oder PR.
+Ein unveränderter freigegebener Produktpatch und gepaarte Dokumentation. Native-PR #15 veröffentlicht die Korrektur; finale Dokumentation aktualisiert die beiden README-/TODO-Paare. Vor regulärer Integration exakten Diff und Prüfungen des aktuellen Heads prüfen.
 
 ## Veröffentlichungsentscheidung
 
-Privater Maintainerreview offen; bestehende Advisory unveröffentlicht lassen.
+Nach vertraulichem Review hat der Maintainer Veröffentlichung von Native b960f096 und Framework a96d0c2e, reguläre Integration nach grüner CI, offizielle Pinübernahme und Release nach Endprüfung freigegeben. Die Advisory bleibt unveröffentlicht.

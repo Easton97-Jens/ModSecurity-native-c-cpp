@@ -20,16 +20,27 @@ Read [Migration](docs/migration.md) before reusing older settings.
 
 ## Connector status
 
-The four product integrations run inside their host process. The tables describe
-the published implementation and its build requirements. Production acceptance
-is still open under [ADR-006](docs/decisions/ADR-006-production-readiness-criteria.md).
-Each accepted result needs its own source revision, configuration, protocol and run.
+The four product integrations run inside their host process. The selected
+reference configurations completed host qualification on 2026-12-29: six
+600-second Safe/Strict/Off profiles per host, with and without CRS PL1, and
+separate 128-active-transfer performance gates. The 24 selected profiles contain
+1454400 requests without wrong Allow/Deny decisions or unexpected 5xx.
+[ADR-006](docs/decisions/ADR-006-production-readiness-criteria.md) remains the
+acceptance contract for each deployment tuple.
 
-The native Framework handoff is integrated. At the verified integration baseline
-`86335dd`, the master CI workflows and the exact-commit
-[Sonar Quality Gate](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/actions/runs/52363698845)
-pass. The [version lock](ci/tooling/project-versions.lock.json) selects the
-Framework revision. These checks do not replace four-host release acceptance.
+The final lighttpd runtime inputs are the core patch in Native `b960f096` and the
+Framework changes integrated through [PR #340](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/340)
+as `8620f918`. Its [Change Record](reports/audits/change-records/CR-20261229-lighttpd-header-order.md)
+records full H1/H2/TLS, P2, duration and performance evidence. Existing
+Apache/NGINX and [HAProxy records](reports/audits/change-records/CR-20261229-native-todo-phase4-observations.md)
+retain their actual run identities; unchanged implementation inputs are bound by
+content equivalence. Documentation and pin updates do not rename earlier runs.
+
+The [version lock](ci/tooling/project-versions.lock.json) selects the Framework.
+Use the checks of the exact selected revision and the release's source lock and
+qualification attachments. CI/build results alone do not replace host evidence;
+arbitrary additional filters, configurations and 10000 observed concurrency are
+not covered by the recorded reference profiles.
 
 **On this page:** [Overview](#status-overview) · [Comparison](#status-comparison) ·
 [Apache](#status-apache) · [NGINX](#status-nginx) · [HAProxy](#status-haproxy) ·
@@ -37,12 +48,12 @@ Framework revision. These checks do not replace four-host release acceptance.
 
 ### Overview <a id="status-overview"></a>
 
-| Profile | Native integration | Available path | Remaining acceptance |
+| Profile | Native integration | Available path | Qualified scope / deployment check |
 | --- | --- | --- | --- |
-| `apache` | HTTPD module | Request/response phases through the Apache filter chain | Complete release-tuple protocol, CRS and load evidence |
-| `nginx` | NGINX HTTP module | Request/response phases with a matching host/module build | Complete release-tuple protocol, CRS and load evidence |
-| `haproxy-htx` | Filter compiled into HAProxy | Native HTX phases and precommit/late response handling | Large-request hold, protocol and load acceptance for the release tuple |
-| `lighttpd-patched` | Module with the patched core | Native stream hooks and the shared runtime | Complete host-isolation, protocol and stability evidence |
+| `apache` | HTTPD module | Request/response phases through the Apache filter chain | Six duration profiles and both performance gates; verify the target ABI/TLS configuration |
+| `nginx` | NGINX HTTP module | Request/response phases with a matching host/module build | Six duration profiles and both performance gates; verify the target ABI/TLS configuration |
+| `haproxy-htx` | Filter compiled into HAProxy | Native HTX phases and precommit/late response handling | Held/request-spool and H2/H3 controls, six duration profiles and performance gates |
+| `lighttpd-patched` | Module with the patched core | Native stream hooks and the shared runtime | Full H1/H2/TLS, preventive P2, six duration profiles and performance gates |
 
 <a id="what-each-connector-can-do"></a>
 
@@ -125,8 +136,8 @@ selected configuration and measured run; no universal maximum is claimed here.
 - **Host controls:** request isolation until Phase 2 requires
   `option http-buffer-request` and `request-body-mode buffered`. Channel capacity,
   request-body policy and response holding are distinct configuration concerns.
-- **Acceptance:** complete large-request and protocol/load checks are still
-  required for the release tuple. HTTP/3 also needs the QUIC build and client.
+- **Acceptance:** recorded large-request, H2/H3 and load controls passed for
+  the selected tuple. Other deployments require their own matched QUIC build/client and checks.
 
 [Guide](docs/connectors/haproxy.md) · [Manual build](docs/build/compilers/haproxy.md) ·
 [Examples](examples/haproxy/README.md) · [Open tasks](connectors/haproxy/TODO.md)
@@ -143,8 +154,8 @@ selected configuration and measured run; no universal maximum is claimed here.
   `server.stream-response-body` also affects host delivery behavior.
 - **Host controls:** request limits remain lighttpd configuration. HTTP/2 needs
   `mod_h2`; TLS needs the selected TLS module/build. No native H3 route is claimed.
-- **Acceptance:** finish the approved host-isolation and stability profiles;
-  configuration loading and a short smoke do not complete those profiles.
+- **Acceptance:** approved non-root isolation, full H1/H2/TLS, six stability
+  profiles and both performance gates passed with the matched core/module. Configuration loading alone is not equivalent.
 
 [Guide](docs/connectors/lighttpd.md) · [Manual build](docs/build/compilers/lighttpd.md) ·
 [Examples](examples/lighttpd/README.md) · [Open tasks](connectors/lighttpd/TODO.md)
@@ -155,10 +166,10 @@ selected configuration and measured run; no universal maximum is claimed here.
 | --- | --- |
 | Native C/C++ product and compatible Framework pin | Integrated; selected by the version lock |
 | Build individual connectors without the internal builder | Documented in the four manual compiler guides |
-| Current master CI and exact-commit automatic-analysis gate | Passing at the integration baseline linked above |
-| Complete four-host functional/protocol/CRS acceptance | Open; retain source/profile/run-specific evidence |
-| Throughput, latency, RAM and ten-minute stability targets | Separate acceptance work; see the targets below |
-| Production approval | Open until all applicable release criteria pass |
+| Current master CI and exact-commit automatic-analysis gate | Check the selected revision; the release requires both gates on its exact master |
+| Selected four-host functional/protocol/CRS acceptance | Recorded reference profiles passed; retain source/profile/run-specific evidence |
+| Throughput, latency, RAM and ten-minute stability targets | All selected host profiles and dedicated performance gates passed |
+| Production deployment | Use the exact released source tuple and qualified configuration; changed tuples need their own acceptance |
 
 <a id="choose-a-native-integration"></a>
 
@@ -482,7 +493,7 @@ run IDs, capability declarations and historical [reports](reports/README.md).
 
 ### Open load and acceptance targets
 
-These are goals for future recorded acceptance, not measured PASS results.
+These are the acceptance limits. The selected reference profiles passed them as recorded above; other configurations still need their own measured results.
 
 | Profile | Sustained throughput goal | P95 latency | P99 latency | In-flight requests | RAM budget |
 | --- | --- | --- | --- | --- | --- |

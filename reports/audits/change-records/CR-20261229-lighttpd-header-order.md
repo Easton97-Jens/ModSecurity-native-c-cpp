@@ -24,7 +24,7 @@ Before response-start dispatch finishes, retain unframed entity ranges in the ex
 
 ## Changed files
 
-The version-pinned lighttpd core patch, paired response-policy documentation and this record pair. Framework fixtures and validators are delivered separately. No dependency pin or MRTS source is edited.
+The version-pinned lighttpd core patch, paired response-policy documentation, root README and lighttpd TODO status updates, and this record pair. Final documentation corrects obsolete UID/load blockers without changing the approved product patch. Framework fixtures and validators are separate. No dependency pin or MRTS source is manually edited.
 
 ## Commands executed
 
@@ -32,7 +32,7 @@ A fresh matched lighttpd 1.4.85 core/module build passed. Both empty-local and p
 
 ## Security impact
 
-Reported confidentially before public delivery. The earlier capture could omit a header added by a preceding response-start producer. The private candidate remains subject to maintainer publication approval; no advisory publication is requested.
+Reported confidentially before public delivery. The earlier capture could omit a header added by a preceding response-start producer. The maintainer explicitly approved public delivery and regular integration after green CI; no advisory publication is requested.
 
 ## Runtime evidence
 
@@ -48,12 +48,12 @@ Matching patched core and modules remain mandatory. Additional modules that chan
 
 ## Checks not run and rationale
 
-Public-head CI, official dependency adoption and release publication remain delivery steps after maintainer approval. Earlier results do not replace these steps.
+Private host evidence does not replace current-head CI or official dependency adoption. Native PR #15 records those delivery results; release publication additionally requires final-master and artifact verification.
 
 ## Final diff and review status
 
-One product patch and paired documentation only; inspect the final exact manifest before publication. No public commit, branch or PR has been created for this candidate.
+One unchanged approved product patch and paired documentation. Native PR #15 publishes the correction; the final documentation follow-up updates the two README/TODO pairs. Inspect its final exact diff and current-head checks before regular integration.
 
 ## Publication decision
 
-Private maintainer review pending; keep the existing advisory unpublished.
+After confidential review, the maintainer approved Native b960f096 and Framework a96d0c2e publication, regular integration after green CI, official pin adoption and release after final verification. The advisory remains unpublished.
