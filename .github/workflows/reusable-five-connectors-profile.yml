@@ -32,9 +32,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@2c688223a4d5b39235a8c9cc4754e48b2ed29f8f
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@8620f918ed7aa70e8b2920bf5f255c5e4d568225
         with:
-          framework-revision: 2c688223a4d5b39235a8c9cc4754e48b2ed29f8f
+          framework-revision: 8620f918ed7aa70e8b2920bf5f255c5e4d568225
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -70,9 +70,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@2c688223a4d5b39235a8c9cc4754e48b2ed29f8f
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@8620f918ed7aa70e8b2920bf5f255c5e4d568225
         with:
-          framework-revision: 2c688223a4d5b39235a8c9cc4754e48b2ed29f8f
+          framework-revision: 8620f918ed7aa70e8b2920bf5f255c5e4d568225
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -96,6 +96,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@2c688223a4d5b39235a8c9cc4754e48b2ed29f8f
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@8620f918ed7aa70e8b2920bf5f255c5e4d568225
         with:
-          framework-revision: 2c688223a4d5b39235a8c9cc4754e48b2ed29f8f
+          framework-revision: 8620f918ed7aa70e8b2920bf5f255c5e4d568225
