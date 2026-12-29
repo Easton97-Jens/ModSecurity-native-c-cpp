@@ -8,6 +8,14 @@ The [README table](../../README.md#what-each-connector-can-do) compares all
 four connectors. This page describes each open task for NGINX: why it matters,
 how far it is, what has to be done, and when it is finished.
 
+## Current maintenance status (2026-12-29 UTC)
+
+The source candidate is `07c5dbe`; the Framework follow-up is tracked in [PR #337](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/337). These are candidate results, not a qualification of the final integrated master. The automatic default selection remains 66 executions / 100 expanded cases. The requested specialist checks are separate. Canonical baseline/evidence checks and capability promotion remain open where no matching receipt exists.
+
+The maintained held-response H1/H2 route and source-bound transport-cancellation checks exist. Six ten-minute profiles and two H1 performance gates passed at observed concurrency 128. The two prioritised NGINX source/compiled test modules passed their selected checks. Complete canonical H2/H3 promotion, the historical load matrix, audit/reload flags and remaining specialist modules are not thereby completed.
+
+[Candidate evidence](../../reports/audits/change-records/CR-20261228-held-policy-request-spool.md).
+
 ## Overview of open work
 
 | No. | Task | Priority |
@@ -19,6 +27,8 @@ how far it is, what has to be done, and when it is finished.
 | 5 | [Add capability flags for audit log and reload](#5-add-capability-flags-for-audit-log-and-reload) | Low |
 
 ## Done
+
+The following table describes historical checks from 2026-12-25. It is not a new qualification of the current candidate; use the current maintenance status and linked revision-bound evidence.
 
 Tested on 2026-12-25 on a running NGINX 1.31.11 and libModSecurity 3.0.18. All
 listed checks passed.
@@ -77,9 +87,7 @@ every flag set to `verified` names the run.
 **Why:** The behavior was tested with a local script only. Five protocol flags
 must stay `not_implemented`, although the connector handles these cases.
 
-**State:** The Framework has cases such as
-`h2_parallel_stream_transaction_isolation`, but no runner that executes them
-with NGINX.
+**State:** Partly migrated: maintained held H1/H2 and transport-cancellation routes are present. Full canonical H2/H3 protocol receipts and promotion of all five flags are still required.
 
 **Steps:**
 
@@ -106,8 +114,7 @@ no longer say `not_implemented`.
 **Why:** It is not known how many parallel requests the connector handles, how
 much memory it needs then, and how much time the rules add.
 
-**State:** Only a small parallel test exists: 1200 requests, 32 at a time (one
-run with two worker processes). It checks the decisions and measures no time.
+**State:** Six ten-minute profiles and two H1 performance gates passed at observed concurrency 128. Additional worker arrangements, H2, the connector-free baseline and 1000/5000-connection cells remain open.
 
 **Steps:**
 
@@ -134,9 +141,7 @@ to their starting level after the load, and the numbers are documented.
 **Why:** NGINX has the most test modules. Some expect an older source text,
 others need the protected CI environment.
 
-**State:** In the local run of 2026-12-25, 39 of 113 on-demand test modules
-with NGINX in their name failed. They failed before the latest connector
-changes too. CI does not run them.
+**State:** The prioritised upstream-security and P3 technical-source modules passed their selected source/compiled checks. This does not qualify every retained historical NGINX module.
 
 **Steps:**
 

@@ -143,6 +143,8 @@ struct haproxy_modsecurity_transaction {
     haproxy_modsecurity_body_state request_body;
     int response_headers_processed;
     haproxy_modsecurity_body_state response_body;
+    size_t response_rule_messages_before;
+    int response_rule_messages_started;
     haproxy_modsecurity_decision pending_request_intervention;
     int request_intervention_pending;
     haproxy_modsecurity_decision pending_response_intervention;
@@ -761,6 +763,15 @@ static int finish_body(
             "Common body phase is not active before EOS");
         return 1;
     }
+#if defined(HAPROXY_HAVE_MSC_GET_RULES_MESSAGES_RULE_IDS) && HAPROXY_HAVE_MSC_GET_RULES_MESSAGES_RULE_IDS
+    if (phase->phase == 4) {
+        /* Take the boundary immediately before native P4, never from host
+         * input or by treating earlier-phase matches as response matches. */
+        transaction->response_rule_messages_before =
+            msc_get_rules_messages_size(transaction->transaction);
+        transaction->response_rule_messages_started = 1;
+    }
+#endif
     if (!msconnector_native_phase_succeeded(phase->finish_body(transaction->transaction))) {
         native_error_decision(decision, phase->finish_failed_message);
         (void)msconnector_transaction_contract_fail(&transaction->contract,
@@ -1714,6 +1725,94 @@ int haproxy_modsecurity_transaction_request_body_event(
     event->flags.body_truncated = native_body_length < transaction->request_body.bytes_seen;
     event->body.bytes_seen = transaction->request_body.bytes_seen;
     event->body.bytes_inspected = native_body_length;
+    return 1;
+}
+
+static const char *response_body_rule_snapshot(
+        const haproxy_modsecurity_transaction *transaction,
+        haproxy_modsecurity_phase4_snapshot *snapshot) {
+#if defined(HAPROXY_HAVE_MSC_GET_RULES_MESSAGES_RULE_IDS) && HAPROXY_HAVE_MSC_GET_RULES_MESSAGES_RULE_IDS
+    int64_t ids[HAPROXY_MODSECURITY_PHASE4_RULE_CAPACITY];
+    const size_t count = msc_get_rules_messages_size(transaction->transaction);
+    const size_t before = transaction->response_rule_messages_before;
+    if (!transaction->response_rule_messages_started || before > count) {
+        return "native_phase4_matches_inconsistent";
+    }
+    if (count > HAPROXY_MODSECURITY_PHASE4_RULE_CAPACITY) {
+        return "native_phase4_matches_overflow";
+    }
+    if (msc_get_rules_messages_rule_ids(transaction->transaction, ids,
+            HAPROXY_MODSECURITY_PHASE4_RULE_CAPACITY) != count ||
+            msc_get_rules_messages_size(transaction->transaction) != count) {
+        return "native_phase4_matches_inconsistent";
+    }
+    for (size_t index = before; index < count; ++index) {
+        if (ids[index] <= 0) {
+            return "native_phase4_matches_inconsistent";
+        }
+    }
+    snapshot->rule_count = count - before;
+    memcpy(snapshot->rule_ids, ids + before,
+        snapshot->rule_count * sizeof(snapshot->rule_ids[0]));
+    return NULL;
+#else
+    (void)transaction;
+    (void)snapshot;
+    return "native_phase4_matches_unavailable";
+#endif
+}
+
+int haproxy_modsecurity_transaction_response_body_snapshot(
+        const haproxy_modsecurity_transaction *transaction,
+        haproxy_modsecurity_phase4_snapshot *snapshot, msconnector_error *error) {
+    msconnector_event *event;
+    uint64_t inspected;
+    const char *incomplete;
+    if (snapshot != NULL) { memset(snapshot, 0, sizeof(*snapshot)); }
+    if (transaction == NULL || snapshot == NULL || transaction->transaction == NULL ||
+            !transaction->contract_initialized || !transaction->response_body.processed ||
+            transaction->contract.profile_id != MSCONNECTOR_PROFILE_HAPROXY_HTX ||
+            transaction->contract.error_class != MSCONNECTOR_TRANSACTION_ERROR_NONE ||
+            transaction->contract.last_completed_phase != MSCONNECTOR_PHASE_RESPONSE_BODY ||
+            transaction->contract.active_phase >= 0 ||
+            transaction->contract.completed_phase_mask != MSCONNECTOR_TRANSACTION_PHASE_MASK_ALL ||
+            transaction->contract.status != MSCONNECTOR_TRANSACTION_STATUS_COMPLETED ||
+            transaction->contract.engine_decision != MSCONNECTOR_TRANSACTION_DECISION_ALLOW ||
+            transaction->contract.cleanup_started || transaction->contract.cleanup_complete) {
+        msconnector_error_set(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+            "response snapshot requires its healthy completed native P4", "haproxy");
+        return 0;
+    }
+    inspected = (uint64_t)msc_get_response_body_length(transaction->transaction);
+    if (inspected > transaction->response_body.bytes_seen ||
+            inspected > transaction->response_body.bytes_inspected) {
+        msconnector_error_set(error, MSCONNECTOR_ERROR_INTERNAL,
+            "native response body length exceeds observed input", "haproxy");
+        return 0;
+    }
+    event = &snapshot->event;
+    msconnector_event_init(event);
+    event->meta.connector = "haproxy";
+    event->meta.integration_mode = "native-htx";
+    event->meta.transaction_id = transaction->request_id;
+    event->meta.message_id = "MSCONN_EVENT_TRANSACTION_PHASE";
+    event->meta.event = "phase_complete";
+    event->decision.phase = MSCONNECTOR_PHASE_RESPONSE_BODY;
+    event->decision.status = MSCONNECTOR_STATUS_OK;
+    event->decision.action = "allow";
+    event->decision.requested_action = "allow";
+    event->decision.reason = "native_phase4_matches_complete";
+    event->http.transport_result = "not_observable";
+    event->flags.eos_seen = 1;
+    event->flags.response_committed = transaction->contract.response_committed;
+    event->flags.body_truncated = inspected < transaction->response_body.bytes_seen;
+    event->body.bytes_seen = transaction->response_body.bytes_seen;
+    event->body.bytes_inspected = inspected;
+    incomplete = response_body_rule_snapshot(transaction, snapshot);
+    if (incomplete != NULL) {
+        event->meta.event = "observation_incomplete";
+        event->decision.reason = incomplete;
+    }
     return 1;
 }
 

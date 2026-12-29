@@ -9,6 +9,14 @@ alle vier Connectoren. Diese Seite beschreibt jede offene Aufgabe für NGINX:
 warum sie wichtig ist, wie weit sie ist, was zu tun ist und wann sie fertig
 ist.
 
+## Aktueller Wartungsstand (2026-12-29 UTC)
+
+Der Quellkandidat ist `07c5dbe`; die Framework-Folgearbeit wird in [PR #337](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/337) verfolgt. Dies sind Kandidatenergebnisse, keine Abnahme des abschließend integrierten master. Die automatische Standardauswahl bleibt bei 66 Ausführungen / 100 expandierten Fällen. Die angeforderten Spezialprüfungen sind davon getrennt. Kanonische Baseline-/Nachweisprüfungen und Capability-Promotion bleiben ohne passenden Beleg offen.
+
+Die gepflegte Held-Response-Route für H1/H2 und quellgebundene Transportabbruchprüfungen sind vorhanden. Sechs Zehnminutenprofile und zwei H1-Leistungsgates bestanden bei beobachteter Parallelität 128. Die beiden priorisierten NGINX-Quell-/Kompilationstestmodule bestanden ihre ausgewählten Prüfungen. Vollständige kanonische H2/H3-Promotion, historische Lastmatrix, Audit-/Reload-Flags und übrige Spezialmodule sind damit nicht erledigt.
+
+[Kandidatennachweise](../../reports/audits/change-records/CR-20261228-held-policy-request-spool.de.md).
+
 ## Übersicht der offenen Arbeit
 
 | Nr. | Aufgabe | Priorität |
@@ -20,6 +28,8 @@ ist.
 | 5 | [Capability-Flags für Audit-Log und Reload ergänzen](#5-capability-flags-für-audit-log-und-reload-ergänzen) | Niedrig |
 
 ## Erledigt
+
+Die folgende Tabelle beschreibt historische Prüfungen vom 25.12.2026. Sie ist keine erneute Abnahme des heutigen Kandidaten; maßgeblich sind der aktuelle Wartungsstand und die verlinkten, revisionsbezogenen Nachweise.
 
 Am 25.12.2026 mit laufendem NGINX 1.31.11 und libModSecurity 3.0.18 getestet.
 Alle genannten Prüfungen sind bestanden.
@@ -82,9 +92,7 @@ und jedes Flag mit `verified` nennt den Lauf.
 Protokoll-Flags müssen auf `not_implemented` bleiben, obwohl der Connector
 diese Fälle beherrscht.
 
-**Stand:** Das Framework hat Testfälle wie
-`h2_parallel_stream_transaction_isolation`, aber keinen Runner, der sie mit
-NGINX ausführt.
+**Stand:** Teilweise übernommen: Gepflegte Held-H1/H2- und Transportabbruchrouten sind vorhanden. Vollständige kanonische H2/H3-Protokollbelege und die Promotion aller fünf Flags sind weiterhin erforderlich.
 
 **Schritte:**
 
@@ -112,9 +120,7 @@ und die fünf Flags stehen nicht mehr auf `not_implemented`.
 verarbeitet, wie viel Speicher er dabei braucht und wie viel Zeit die Regeln
 kosten.
 
-**Stand:** Es gibt nur einen kleinen Parallel-Test: 1200 Anfragen, 32
-gleichzeitig (ein Lauf mit zwei Worker-Prozessen). Er prüft die Entscheidungen
-und misst keine Zeiten.
+**Stand:** Sechs Zehnminutenprofile und zwei H1-Leistungsgates bestanden bei beobachteter Parallelität 128. Weitere Worker-Anordnungen, H2, die Baseline ohne Connector und Zellen mit 1000/5000 Verbindungen bleiben offen.
 
 **Schritte:**
 
@@ -143,9 +149,7 @@ Zahlen sind dokumentiert.
 **Warum:** NGINX hat die meisten Testmodule. Einige erwarten einen älteren
 Quelltext, andere brauchen die geschützte CI-Umgebung.
 
-**Stand:** Im lokalen Lauf vom 25.12.2026 schlugen 39 von 113
-On-Demand-Testmodulen mit NGINX im Namen fehl. Das war schon vor den letzten
-Connector-Änderungen so. Die CI führt sie nicht aus.
+**Stand:** Die priorisierten Module für Upstream-Sicherheit und technische P3-Quellen bestanden ihre ausgewählten Quell-/Kompilationsprüfungen. Dies qualifiziert nicht jedes aufbewahrte historische NGINX-Modul.
 
 **Schritte:**
 

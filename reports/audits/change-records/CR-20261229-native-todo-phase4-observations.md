@@ -1,0 +1,88 @@
+# Change Record: CR-20261229-native-todo-phase4-observations
+
+**Language:** English | [Deutsch](CR-20261229-native-todo-phase4-observations.de.md)
+
+## Identity
+
+| Field | Value |
+| --- | --- |
+| Change ID | CR-20261229-native-todo-phase4-observations |
+| Date (UTC) | 2026-12-29 |
+| Base revision | `07c5dbeebc490176530cf6f9dde325ed1bd1cf21` |
+
+## Motivation and problem statement
+
+The TODO review reproduced a missing structured healthy Phase-4 snapshot in
+the native HTX H2 campaign. Native processing and benign rule logging occurred,
+but no complete Common P4 observation was produced.
+
+## Acceptance criteria
+
+Use the real native RuleMessage list and inspected body length after a healthy
+completed Allow lifecycle. Exclude prior phases and nolog matches. Incomplete,
+unsupported or overflowing observations must never claim completion. Preserve
+sink failures, first-cause ownership, real EOS and existing policy/cleanup.
+
+## Implementation decision and rationale
+
+Capture the logged-message boundary immediately before native P4. A bounded
+snapshot copies only the subsequently added native IDs after validating stable
+counts and the complete Common FSM. The actual native getter supplies retained
+body length. Emit ordered rule_match records followed by one completion under
+the existing sink lock. Missing optional APIs or inconsistent/overflowing lists
+emit observation_incomplete. No client-visible action is inferred.
+
+## Changed files
+
+HAProxy Binding C/header and HTX filter; eight paired connector TODO documents;
+this Change Record pair. Framework fixtures and evidence remain a separate
+change. No Framework/MRTS pin, workflow or capability flag is changed.
+
+## Commands executed
+
+Run the Framework `prepare-haproxy-h2-test-build.py` source-bound build,
+`haproxy_h2_acceptance.py` focused campaign and explicit on-demand unittest
+modules for native P4 snapshots, physical events and host callers.
+
+The fresh source-matched HTX build passed. Six real-engine snapshot methods
+passed, including prior-phase/nolog separation, MIME exclusion, ProcessPartial,
+native deny, invalid state, missing API and malformed getter observations.
+Controlled writer tests passed with sanitizers, physical sink failures,
+parallel batches and omission mutations. Two focused H2 cases passed; bundle
+production correctly rejected dirty source worktrees. Final committed-pair H2
+evidence and affected HAProxy load/stability qualification remain required.
+
+## Security impact
+
+This additional private follow-up is separate from the already released v14
+packet. It remains unpublished pending maintainer review and release. A list
+of logged RuleMessages is not a claim to enumerate all silent rule matches.
+
+## Runtime evidence
+
+TODO pages distinguish historical v14 receipts from this new unqualified
+observation candidate. Current source identities, failed attempts and final
+receipts are retained separately; the original advisory remains private.
+
+## Known limitations
+
+No production readiness, 10000 observed concurrency or completed lighttpd
+qualification is claimed. The optional snapshot cap bounds logging work without
+changing native request/response inspection or delivery limits.
+
+## Remaining risks
+
+New observation writes need current HAProxy throughput and stability evidence;
+earlier v14 results do not qualify this changed product source.
+
+## Checks not run and rationale
+
+Final clean committed-pair H2 evidence follows private commits. Hosted CI and
+master adoption require publication/integration authority. lighttpd remains
+blocked by the authorized host's unavailable non-root UID mapping.
+
+## Final diff and review status
+
+The native implementation and API semantics were independently reviewed.
+Framework writer/extractor follow-up controls are checked separately before
+delivery. No merge or publication approval is implied.

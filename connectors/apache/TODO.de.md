@@ -9,6 +9,14 @@ alle vier Connectoren. Diese Seite beschreibt jede offene Aufgabe für Apache:
 warum sie wichtig ist, wie weit sie ist, was zu tun ist und wann sie fertig
 ist.
 
+## Aktueller Wartungsstand (2026-12-29 UTC)
+
+Der Quellkandidat ist `07c5dbe`; die Framework-Folgearbeit wird in [PR #337](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/337) verfolgt. Dies sind Kandidatenergebnisse, keine Abnahme des abschließend integrierten master. Die automatische Standardauswahl bleibt bei 66 Ausführungen / 100 expandierten Fällen. Die angeforderten Spezialprüfungen sind davon getrennt. Kanonische Baseline-/Nachweisprüfungen und Capability-Promotion bleiben ohne passenden Beleg offen.
+
+Der gepflegte Held-Response-Runner für H1/H2 deckt `safe`, `strict` und `off` ab. Sechs Zehnminutenprofile und zwei H1-Leistungsgates bestanden bei beobachteter Parallelität 128. Die aktuellen Apache-Adoption- und Prozesswächter-Auswahlen bestanden 27 beziehungsweise 64 Methoden. Das vollständige historische Live-Skript, die H2-Lastmatrix, Zellen mit 1000/5000 Verbindungen, weitere MPMs, Audit-/Reload-Flags und die kanonische Baseline bleiben offen.
+
+[Kandidatennachweise](../../reports/audits/change-records/CR-20261228-held-policy-request-spool.de.md).
+
 ## Übersicht der offenen Arbeit
 
 | Nr. | Aufgabe | Priorität |
@@ -20,6 +28,8 @@ ist.
 | 5 | [Capability-Flags für Audit-Log und Reload ergänzen](#5-capability-flags-für-audit-log-und-reload-ergänzen) | Niedrig |
 
 ## Erledigt
+
+Die folgende Tabelle beschreibt historische Prüfungen vom 25.12.2026. Sie ist keine erneute Abnahme des heutigen Kandidaten; maßgeblich sind der aktuelle Wartungsstand und die verlinkten, revisionsbezogenen Nachweise.
 
 Am 25.12.2026 mit laufendem Apache 2.4.72 und libModSecurity 3.0.18 getestet.
 Alle genannten Prüfungen sind bestanden.
@@ -81,8 +91,7 @@ des Anfrage-Bodys liefen mit lokalen Skripten, die nicht zum Repository
 gehören. Eine spätere Änderung kann dieses Verhalten brechen, ohne dass ein
 Test fehlschlägt.
 
-**Stand:** Nicht begonnen. Die Bereiche der Skripte stehen unter
-[Erledigt](#erledigt).
+**Stand:** Teilweise übernommen: Der gepflegte Held-Response-Runner deckt Apache, NGINX und HAProxy in allen drei Modi ab. Das vollständige historische Skript und die lighttpd-Route stehen noch aus.
 
 **Schritte:**
 
@@ -109,9 +118,7 @@ Ergebnis bleibt als Artefakt erhalten.
 verarbeitet, wie viel Speicher er dabei braucht und wie viel Zeit die Regeln
 kosten.
 
-**Stand:** Es gibt nur einen kleinen Parallel-Test: 1200 Anfragen, 32
-gleichzeitig (ein Lauf mit dem Event-MPM). Er prüft die Entscheidungen und
-misst keine Zeiten.
+**Stand:** Sechs Zehnminutenprofile und zwei H1-Leistungsgates bestanden bei beobachteter Parallelität 128. Die Matrix mit drei Aufbauten, H2, 1000/5000 Verbindungen und weiteren MPMs bleibt ungeprüft.
 
 **Schritte:**
 
@@ -139,9 +146,7 @@ Zahlen sind dokumentiert.
 **Warum:** Viele dieser Module gehören zu einem früheren Abnahmelauf (`i12`).
 Ein fehlschlagender Test, den niemand beachtet, verdeckt echte Fehler.
 
-**Stand:** Im lokalen Lauf vom 25.12.2026 schlugen 17 von 61
-On-Demand-Testmodulen mit Apache im Namen fehl. Das war schon vor den letzten
-Connector-Änderungen so. Die CI führt sie nicht aus.
+**Stand:** Die priorisierten Adoption- und Prozesswächter-Module bestehen nun 27 und 64 Methoden. Pfadverlagerung, geprüfter Prüferfingerabdruck und Deskriptor-Wiederverwendung sind korrigiert; eine Doppelclose-Mutation wird erkannt. Andere historische Module werden nicht als bestanden erklärt.
 
 **Schritte:**
 

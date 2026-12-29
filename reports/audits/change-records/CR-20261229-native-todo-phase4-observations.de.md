@@ -1,0 +1,89 @@
+# Änderungsnachweis: CR-20261229-native-todo-phase4-observations
+
+**Sprache:** [English](CR-20261229-native-todo-phase4-observations.md) | Deutsch
+
+## Identität
+
+| Feld | Wert |
+| --- | --- |
+| Change-ID | CR-20261229-native-todo-phase4-observations |
+| Datum (UTC) | 2026-12-29 |
+| Basis-Revision | `07c5dbeebc490176530cf6f9dde325ed1bd1cf21` |
+
+## Motivation und Problemstellung
+
+Die TODO-Prüfung reproduzierte einen fehlenden strukturierten gesunden
+Phase-4-Snapshot in der nativen HTX-H2-Kampagne. Native Verarbeitung und
+harmlose Regelprotokollierung liefen, aber kein vollständiger Common-P4-Beleg entstand.
+
+## Akzeptanzkriterien
+
+Die echte native RuleMessage-Liste und inspizierte Bodylänge nach gesundem
+vollständigem Allow-Lebenszyklus verwenden. Frühere Phasen und nolog-Treffer
+ausschließen. Unvollständige, nicht unterstützte oder übergroße Beobachtungen
+dürfen keinen Abschluss behaupten. Sinkfehler, Erstursache, echtes EOS und
+bisherige Policy-/Cleanupregeln behalten.
+
+## Implementierungsentscheidung und Begründung
+
+Die Grenze geloggter Meldungen unmittelbar vor nativem P4 erfassen. Ein begrenzter
+Snapshot kopiert erst nach stabilen Zählern und vollständiger Common-FSM nur
+danach hinzugefügte native IDs. Der tatsächliche native Getter liefert die
+gespeicherte Bodylänge. Geordnete rule_match-Datensätze und genau einen Abschluss
+unter dem bisherigen Sinklock ausgeben. Fehlende optionale APIs und inkonsistente
+oder übergroße Listen ergeben observation_incomplete. Keine Hostaktion ableiten.
+
+## Geänderte Dateien
+
+HAProxy-Binding-C/Header und HTX-Filter; acht gepaarte Connector-TODO-Dokumente;
+dieses Änderungsnachweispaar. Framework-Fixtures und Belege bleiben eine separate
+Änderung. Framework-/MRTS-Pins, Workflows und Capability-Flags bleiben gleich.
+
+## Ausgeführte Befehle
+
+Den quellgebundenen Framework-Build `prepare-haproxy-h2-test-build.py`, die
+gezielte Kampagne `haproxy_h2_acceptance.py` und ausdrückliche On-Demand-
+Unittestmodule für native P4-Snapshots, physische Events und Hostcaller ausführen.
+
+Der frische quellgebundene HTX-Build bestand. Sechs echte Engine-Snapshotmethoden
+bestanden, einschließlich früherer Phasen/nolog, MIME-Ausschluss, ProcessPartial,
+nativem Deny, ungültigem Zustand, fehlender API und fehlerhaften Getterbeobachtungen.
+Kontrollierte Writertests bestanden mit Sanitizern, physischen Sinkfehlern,
+parallelen Gruppen und Auslassungsmutationen. Zwei gezielte H2-Fälle bestanden;
+die Bundleerstellung wies schmutzige Quellen korrekt ab. Finale Commitpaar-H2-
+Belege und betroffene HAProxy-Last-/Stabilitätsqualifikation bleiben erforderlich.
+
+## Security-Auswirkung
+
+Dieser zusätzliche private Folgepatch ist vom bereits freigegebenen v14-Paket
+getrennt. Er bleibt bis zur Maintainerprüfung und Freigabe unveröffentlicht.
+Geloggte RuleMessages zählen nicht sämtliche stillen Regeltreffer auf.
+
+## Runtime-Evidence
+
+TODO-Seiten unterscheiden historische v14-Belege von diesem neuen unqualifizierten
+Beobachtungskandidaten. Quellidentitäten, Fehlversuche und finale Belege bleiben
+getrennt erhalten; die ursprüngliche Advisory bleibt privat.
+
+## Bekannte Einschränkungen
+
+Keine Produktionsreife, beobachtete Parallelität 10000 oder abgeschlossene
+lighttpd-Qualifikation wird behauptet. Die optionale Snapshotgrenze begrenzt
+Loggingarbeit, ohne native Inspektions- oder Lieferlimits zu verändern.
+
+## Verbleibende Risiken
+
+Neue Beobachtungsschreibvorgänge benötigen aktuelle HAProxy-Durchsatz- und
+Stabilitätsbelege; frühere v14-Ergebnisse qualifizieren diese Produktquellen nicht.
+
+## Nicht ausgeführte Prüfungen mit Begründung
+
+Finale saubere Commitpaar-H2-Belege folgen privaten Commits. Gehostete CI und
+Masterübernahme benötigen Veröffentlichungs-/Integrationsfreigabe. lighttpd
+bleibt wegen fehlender Non-root-UID-Zuordnung auf dem freigegebenen Host blockiert.
+
+## Finaler Diff- und Review-Status
+
+Native Umsetzung und API-Semantik wurden unabhängig gelesen. Weitere Framework-
+Writer-/Extraktorkontrollen werden vor Lieferung separat geprüft. Keine Merge-
+oder Veröffentlichungsfreigabe ist eingeschlossen.

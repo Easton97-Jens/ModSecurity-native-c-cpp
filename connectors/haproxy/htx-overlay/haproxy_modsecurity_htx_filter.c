@@ -578,6 +578,39 @@ static int haproxy_modsecurity_htx_prepare_request_body_event(
     return 1;
 }
 
+/* Called under the event-sink lock, once at real response EOS. A partial
+ * write never receives a successful completion record. The binding supplies
+ * native IDs/counters; this adapter supplies no inferred transport outcome. */
+static int haproxy_modsecurity_htx_write_response_body_snapshot(
+    struct haproxy_modsecurity_htx_filter_context *ctx, char *line, size_t line_size)
+{
+    struct haproxy_modsecurity_htx_filter_config *config = ctx->config;
+    haproxy_modsecurity_phase4_snapshot snapshot;
+    msconnector_event event;
+    char rule_id[32];
+    if (!haproxy_modsecurity_transaction_response_body_snapshot(ctx->transaction,
+            &snapshot, &config->events_error)) { return 0; }
+    if (snapshot.event.meta.transaction_id == NULL ||
+            strcmp(snapshot.event.meta.transaction_id, ctx->lifecycle.transaction_id) != 0) {
+        msconnector_error_set(&config->events_error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+            "native P4 event correlation mismatch", "haproxy-htx");
+        return 0;
+    }
+    for (size_t index = 0U; index < snapshot.rule_count; ++index) {
+        event = snapshot.event;
+        event.meta.event = "rule_match";
+        event.meta.message_id = "MSCONN_EVENT_RULE_MATCHED";
+        event.decision.reason = "native_phase4_rule_match";
+        (void)snprintf(rule_id, sizeof(rule_id), "%lld",
+            (long long)snapshot.rule_ids[index]);
+        event.decision.rule_id = rule_id;
+        if (!msconnector_event_write_jsonl_stream(&event, config->events_file,
+                line, line_size, &config->events_error)) { return 0; }
+    }
+    return msconnector_event_write_jsonl_stream(&snapshot.event, config->events_file,
+        line, line_size, &config->events_error);
+}
+
 static int haproxy_modsecurity_htx_write_event(
     struct haproxy_modsecurity_htx_filter_context *ctx,
     const haproxy_modsecurity_decision *decision)
@@ -595,7 +628,7 @@ static int haproxy_modsecurity_htx_write_event(
     if (decision == NULL) { return 0; }
     if (!decision->disruptive &&
             decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE &&
-            decision->phase != 2) { return 1; }
+            decision->phase != 2 && decision->phase != 4) { return 1; }
     if (pthread_mutex_lock(&config->events_lock) != 0) {
         ctx->lifecycle.fail_closed = 1;
         if (ctx->lifecycle.error.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE) {
@@ -610,6 +643,13 @@ static int haproxy_modsecurity_htx_write_event(
         (void)pthread_mutex_unlock(&config->events_lock);
         (void)haproxy_modsecurity_htx_event_sink_failed(ctx, decision ? decision->phase : 0);
         return 0;
+    }
+    if (!decision->disruptive && decision->phase == 4 &&
+            decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE) {
+        ok = haproxy_modsecurity_htx_write_response_body_snapshot(ctx, line, sizeof(line));
+        (void)pthread_mutex_unlock(&config->events_lock);
+        if (!ok) { haproxy_modsecurity_htx_record_event_failure(ctx, decision); }
+        return ok;
     }
     if (!decision->disruptive &&
             decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE) {
