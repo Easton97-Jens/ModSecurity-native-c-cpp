@@ -32,9 +32,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@9bbe58cf5c814f62836bd4cba953e48c49ec86fe
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@2c688223a4d5b39235a8c9cc4754e48b2ed29f8f
         with:
-          framework-revision: 9bbe58cf5c814f62836bd4cba953e48c49ec86fe
+          framework-revision: 2c688223a4d5b39235a8c9cc4754e48b2ed29f8f
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -70,9 +70,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@9bbe58cf5c814f62836bd4cba953e48c49ec86fe
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@2c688223a4d5b39235a8c9cc4754e48b2ed29f8f
         with:
-          framework-revision: 9bbe58cf5c814f62836bd4cba953e48c49ec86fe
+          framework-revision: 2c688223a4d5b39235a8c9cc4754e48b2ed29f8f
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -96,6 +96,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@9bbe58cf5c814f62836bd4cba953e48c49ec86fe
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@2c688223a4d5b39235a8c9cc4754e48b2ed29f8f
         with:
-          framework-revision: 9bbe58cf5c814f62836bd4cba953e48c49ec86fe
+          framework-revision: 2c688223a4d5b39235a8c9cc4754e48b2ed29f8f
