@@ -11,11 +11,11 @@ ist.
 
 ## Aktueller Wartungsstand (2026-12-29 UTC)
 
-Der Quellkandidat ist `07c5dbe`; die Framework-Folgearbeit wird in [PR #337](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/337) verfolgt. Dies sind Kandidatenergebnisse, keine Abnahme des abschließend integrierten master. Die automatische Standardauswahl bleibt bei 66 Ausführungen / 100 expandierten Fällen. Die angeforderten Spezialprüfungen sind davon getrennt. Kanonische Baseline-/Nachweisprüfungen und Capability-Promotion bleiben ohne passenden Beleg offen.
+Das erforderliche UID-Mapping ohne Host-Root ist über das eigene Isolationsprofil verfügbar; der gepflegte Namespace-Launcher prüft weiterhin leere Capabilities und NoNewPrivs. Kein Host-Root-Fallback wurde verwendet. Zusammengehöriger lighttpd 1.4.85-Core und Modul bestehen vollständigen H1-Lifecycle, sechs präventive P2-Kontrollen, physische H2-Safe-/Strict- und TLS 1.3-H1/H2-Zeugen mit Zertifikatsprüfung sowie 16 Request-Body-Allow-/Deny-Kontrollen bis 2 MiB unter explizitem nativem 8 MiB-Limit.
 
-Das gepatchte Modul baut. Neun kontrollierte kompilierte Callertests einschließlich nativer Fehler- und Mutationskontrollen bestanden nach Extraktion der aktuellen Held-Response-Helfer. Der freigegebene Host verweigert weiterhin das erforderliche UID-Mapping ohne Host-Root. Sechs Zehnminutenprofile, Leistung und echte Held-H1/H2-Abnahme bleiben blockiert. Es gibt keinen Host-Root-Fallback und keine Capability-Promotion aus diesen kontrollierten Callertests.
+Sechs 600-Sekunden-Profile Safe/Strict/Off mit und ohne CRS PL1 bestehen 363600 Anfragen bei mindestens 100 RPS ohne Fehlentscheidungen, unerwartete 5xx, OOM oder Workerersatz. Beide getrennten 30-Sekunden-Leistungsgates mit 128 Transfers bestehen. Vier native Worker für Dauerläufe, 32 für Leistung; beobachtete Dauerlaufparallelität 77, nicht 10000.
 
-[Kandidatennachweise](../../reports/audits/change-records/CR-20261228-held-policy-request-spool.de.md).
+Der [Headerreihenfolge-Änderungsnachweis](../../reports/audits/change-records/CR-20261229-lighttpd-header-order.de.md) bindet tatsächliche Kandidateneingaben und Grenzen. Produktpatch Native b960f096 bleibt durch finale Dokumentation unverändert; die separaten Framework-Änderungen sind als 8620f918 integriert. Standardauswahl weiterhin 66 Ausführungen/100 Fälle. Historische Katalog-Promotion, breitere Matrizen und weitere Lastkonfigurationen bleiben eigene Aufgaben; fehlende Belege werden nicht zu PASS erklärt.
 
 ## Übersicht der offenen Arbeit
 
@@ -141,7 +141,7 @@ Frameworks besteht.
 verarbeitet, wie viel Speicher er dabei braucht und wie viel Zeit die Regeln
 kosten.
 
-**Stand:** Kein aktuelles lighttpd-Stabilitäts- oder Leistungsprofil ist qualifiziert. Das erforderliche UID-Mapping ohne Host-Root bleibt blockiert; ein anderer Host oder ein Host-Root-Fallback ist nicht freigegeben.
+**Stand:** Sechs 600-Sekunden-Referenzprofile und beide 128-Transfer-Leistungsgates bestanden; siehe aktuellen Wartungsstand. Breitere 100/1000/5000-Verbindungsversuche und Baselines ohne Connector unten bleiben separate, unerledigte Arbeit.
 
 **Schritte:**
 

@@ -10,11 +10,11 @@ matters, how far it is, what has to be done, and when it is finished.
 
 ## Current maintenance status (2026-12-29 UTC)
 
-The source candidate is `07c5dbe`; the Framework follow-up is tracked in [PR #337](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/337). These are candidate results, not a qualification of the final integrated master. The automatic default selection remains 66 executions / 100 expanded cases. The requested specialist checks are separate. Canonical baseline/evidence checks and capability promotion remain open where no matching receipt exists.
+The required non-root UID mapping is available through the task-specific isolation profile; the maintained namespace launcher still verifies zero capabilities and NoNewPrivs. No host-root fallback was used. The matched lighttpd 1.4.85 core/module passed full H1 lifecycle, six preventive P2 controls, physical H2 Safe/Strict and certificate-verified TLS 1.3 H1/H2 witnesses, plus sixteen request-body allow/deny controls through 2 MiB under explicit native 8 MiB limits.
 
-The patched module builds. Nine controlled compiled caller tests, including native error and mutation controls, passed after extracting the current held-response helpers. The approved host still rejects the required non-root UID mapping. Six ten-minute profiles, performance and real held H1/H2 qualification remain blocked. No host-root fallback is used, and no capability is promoted from these controlled caller tests.
+Six 600-second Safe/Strict/Off profiles with and without CRS PL1 passed 363600 requests at at least 100 RPS without wrong decisions, unexpected 5xx, OOM or worker replacement. Both dedicated 30-second/128-transfer performance gates passed. Four native workers were used for stability and 32 for performance; stability peak was 77, not 10000.
 
-[Candidate evidence](../../reports/audits/change-records/CR-20261228-held-policy-request-spool.md).
+The [header-order Change Record](../../reports/audits/change-records/CR-20261229-lighttpd-header-order.md) binds the actual candidate inputs and limitations. Product patch Native b960f096 remains unchanged by the final documentation updates; the separate Framework changes are integrated as 8620f918. The default selection remains 66 executions/100 cases. Historical catalog promotion, broader matrices and additional load configurations remain separate tasks; no missing receipt is promoted to PASS.
 
 ## Overview of open work
 
@@ -132,7 +132,7 @@ Framework passes.
 **Why:** It is not known how many parallel requests the connector handles, how
 much memory it needs then, and how much time the rules add.
 
-**State:** No current lighttpd stability or performance profile is qualified. The required non-root UID mapping remains blocked; another host or a host-root fallback is not authorised.
+**State:** Six 600-second reference profiles and both 128-transfer performance gates passed; see the current maintenance section. Broader 100/1000/5000-connection exploration and connector-disabled baselines below remain separate, unfinished work.
 
 **Steps:**
 

@@ -20,17 +20,29 @@ Vor der Wiederverwendung alter Einstellungen [Migration](docs/migration.de.md) l
 
 ## Connector-Status
 
-Die vier Produktintegrationen laufen im jeweiligen Hostprozess. Die Tabellen
-beschreiben die veröffentlichte Implementierung und ihre Build-Voraussetzungen.
-Die Produktionsabnahme nach [ADR-006](docs/decisions/ADR-006-production-readiness-criteria.de.md)
-bleibt offen. Jedes zugelassene Ergebnis braucht Quellrevision, Konfiguration,
-Protokoll und Laufidentität.
+Die vier Produktintegrationen laufen im jeweiligen Hostprozess. Die ausgewählten
+Referenzkonfigurationen bestanden am 2026-12-29 die Hostabnahme: je sechs
+600-Sekunden-Profile Safe/Strict/Off mit und ohne CRS PL1 sowie getrennte
+Leistungsgates mit 128 aktiven Transfers. Die 24 ausgewählten Profile umfassen
+1454400 Anfragen ohne falsche Allow-/Deny-Entscheidungen oder unerwartete 5xx.
+[ADR-006](docs/decisions/ADR-006-production-readiness-criteria.de.md) bleibt der
+Abnahmevertrag für jedes Deployment-Tupel.
 
-Der native Framework-Handoff ist integriert. Auf der geprüften Integrationsbasis
-`86335dd` bestehen die Master-CI-Workflows und das commitgenaue
-[Sonar Quality Gate](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/actions/runs/52363698845).
-Die [Versionslockdatei](ci/tooling/project-versions.lock.json) wählt die
-Framework-Revision aus. Diese Prüfungen ersetzen keine Vier-Host-Releaseabnahme.
+Die finalen lighttpd-Laufzeiteingaben sind der Core-Patch aus Native `b960f096`
+und die über [PR #340](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/340)
+als `8620f918` integrierten Framework-Änderungen. Der
+[Änderungsnachweis](reports/audits/change-records/CR-20261229-lighttpd-header-order.de.md)
+dokumentiert vollständige H1-/H2-/TLS-, P2-, Dauer- und Leistungsbelege. Vorhandene
+Apache-/NGINX- und [HAProxy-Nachweise](reports/audits/change-records/CR-20261229-native-todo-phase4-observations.de.md)
+behalten ihre tatsächlichen Laufidentitäten; unveränderte Implementierungseingaben
+sind über Inhaltsgleichheit gebunden. Dokumentations- und Pinupdates benennen
+frühere Läufe nicht um.
+
+Die [Versionslockdatei](ci/tooling/project-versions.lock.json) wählt das Framework.
+Prüfungen der exakt ausgewählten Revision sowie Quelllock und Abnahmeanhänge des
+Releases verwenden. CI-/Buildergebnisse ersetzen keine Hostnachweise; beliebige
+weitere Filter, Konfigurationen und beobachtete 10000-Parallelität werden durch
+die aufgezeichneten Referenzprofile nicht abgedeckt.
 
 **Auf dieser Seite:** [Übersicht](#status-overview) · [Vergleich](#status-comparison) ·
 [Apache](#status-apache) · [NGINX](#status-nginx) · [HAProxy](#status-haproxy) ·
@@ -38,12 +50,12 @@ Framework-Revision aus. Diese Prüfungen ersetzen keine Vier-Host-Releaseabnahme
 
 ### Übersicht <a id="status-overview"></a>
 
-| Profil | Native Integration | Vorhandener Weg | Ausstehende Abnahme |
+| Profil | Native Integration | Vorhandener Weg | Abgenommener Umfang / Deployment-Prüfung |
 | --- | --- | --- | --- |
-| `apache` | HTTPD-Modul | Request-/Response-Phasen über die Apache-Filterkette | Vollständige Protokoll-, CRS- und Lastnachweise des Release-Tupels |
-| `nginx` | NGINX-HTTP-Modul | Request-/Response-Phasen mit passendem Host-/Modulbuild | Vollständige Protokoll-, CRS- und Lastnachweise des Release-Tupels |
-| `haproxy-htx` | In HAProxy einkompilierter Filter | Native HTX-Phasen und Precommit-/Late-Response-Behandlung | Große gehaltene Requests sowie Protokoll-/Lastabnahme des Release-Tupels |
-| `lighttpd-patched` | Modul mit gepatchtem Core | Native Stream-Hooks und gemeinsame Runtime | Vollständige Hostisolations-, Protokoll- und Stabilitätsnachweise |
+| `apache` | HTTPD-Modul | Request-/Response-Phasen über die Apache-Filterkette | Sechs Dauerprofile und beide Leistungsgates; Ziel-ABI/TLS-Konfiguration prüfen |
+| `nginx` | NGINX-HTTP-Modul | Request-/Response-Phasen mit passendem Host-/Modulbuild | Sechs Dauerprofile und beide Leistungsgates; Ziel-ABI/TLS-Konfiguration prüfen |
+| `haproxy-htx` | In HAProxy einkompilierter Filter | Native HTX-Phasen und Precommit-/Late-Response-Behandlung | Held-/Request-Spool- und H2/H3-Kontrollen, sechs Dauerprofile und Leistungsgates |
+| `lighttpd-patched` | Modul mit gepatchtem Core | Native Stream-Hooks und gemeinsame Runtime | Vollständiges H1/H2/TLS, präventives P2, sechs Dauerprofile und Leistungsgates |
 
 <a id="was-jeder-connector-kann"></a>
 
@@ -127,8 +139,8 @@ ein allgemeiner Höchstwert wird hier nicht behauptet.
 - **Hostkontrollen:** Request-Isolation bis Phase 2 benötigt
   `option http-buffer-request` und `request-body-mode buffered`. Kanalkapazität,
   Request-Body-Policy und Response-Hold sind getrennte Konfigurationsfragen.
-- **Abnahme:** Vollständige Prüfungen großer Requests sowie Protokoll-/Lasttests
-  des Release-Tupels stehen aus. HTTP/3 braucht zusätzlich QUIC-Build und Client.
+- **Abnahme:** Aufgezeichnete große Requests, H2/H3 und Lastkontrollen bestehen
+  für das ausgewählte Tupel. Andere Deployments brauchen passenden QUIC-Build/Client und eigene Prüfungen.
 
 [Guide](docs/connectors/haproxy.de.md) · [Manueller Build](docs/build/compilers/haproxy.de.md) ·
 [Beispiele](examples/haproxy/README.de.md) · [Offene Aufgaben](connectors/haproxy/TODO.de.md)
@@ -145,8 +157,8 @@ ein allgemeiner Höchstwert wird hier nicht behauptet.
   `server.stream-response-body` beeinflusst zusätzlich die Hostausgabe.
 - **Hostkontrollen:** Requestgrenzen bleiben lighttpd-Konfiguration. HTTP/2 braucht
   `mod_h2`; TLS braucht das ausgewählte TLS-Modul/-Build. Kein nativer H3-Pfad wird behauptet.
-- **Abnahme:** Freigegebene Hostisolations- und Stabilitätsprofile abschließen;
-  Konfigurationsladen und ein kurzer Smoke schließen diese Profile nicht ab.
+- **Abnahme:** Freigegebene Non-root-Isolation, vollständiges H1/H2/TLS, sechs
+  Dauerprofile und beide Leistungsgates bestehen mit passendem Core/Modul. Konfigurationsladen allein ist nicht gleichwertig.
 
 [Guide](docs/connectors/lighttpd.de.md) · [Manueller Build](docs/build/compilers/lighttpd.de.md) ·
 [Beispiele](examples/lighttpd/README.de.md) · [Offene Aufgaben](connectors/lighttpd/TODO.de.md)
@@ -157,10 +169,10 @@ ein allgemeiner Höchstwert wird hier nicht behauptet.
 | --- | --- |
 | Natives C/C++-Produkt und kompatibler Framework-Pin | Integriert; Auswahl über die Versionslockdatei |
 | Einzelne Connectoren ohne internen Builder bauen | In den vier manuellen Compiler-Guides dokumentiert |
-| Aktuelle Master-CI und commitgenaues Automatic-Analysis-Gate | Auf der oben verlinkten Integrationsbasis bestanden |
-| Vollständige Vier-Host-Funktions-/Protokoll-/CRS-Abnahme | Offen; quell-/profil-/laufbezogene Nachweise erhalten |
-| Durchsatz-, Latenz-, RAM- und zehnminütige Stabilitätsziele | Getrennte Abnahmearbeit; Ziele siehe unten |
-| Produktionsfreigabe | Offen bis alle zutreffenden Release-Kriterien bestehen |
+| Aktuelle Master-CI und commitgenaues Automatic-Analysis-Gate | Ausgewählte Revision prüfen; der Release verlangt beide Gates für seinen exakten Master |
+| Ausgewählte Vier-Host-Funktions-/Protokoll-/CRS-Abnahme | Aufgezeichnete Referenzprofile bestanden; quell-/profil-/laufbezogene Nachweise erhalten |
+| Durchsatz-, Latenz-, RAM- und zehnminütige Stabilitätsziele | Alle ausgewählten Hostprofile und getrennten Leistungsgates bestanden |
+| Produktivdeployment | Exaktes veröffentlichtes Quelltupel und abgenommene Konfiguration verwenden; geänderte Tupel brauchen eigene Abnahme |
 
 <a id="native-integration-auswählen"></a>
 
@@ -490,7 +502,7 @@ Capability-Deklarationen und historische [Berichte](reports/README.de.md).
 
 ### Offene Last- und Abnahmeziele
 
-Das sind Ziele für künftige aufgezeichnete Abnahmen, keine gemessenen PASS-Ergebnisse.
+Dies sind die Abnahmegrenzen. Die ausgewählten Referenzprofile bestehen sie gemäß den obigen Nachweisen; andere Konfigurationen brauchen eigene Messungen.
 
 | Profil | Ziel für dauerhaften Durchsatz | P95-Latenz | P99-Latenz | Gleichzeitige Requests | RAM-Budget |
 | --- | --- | --- | --- | --- | --- |

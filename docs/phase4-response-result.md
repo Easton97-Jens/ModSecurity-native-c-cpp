@@ -86,3 +86,5 @@ Build requirements are in the README of each connector:
 [NGINX](../connectors/nginx/README.md),
 [HAProxy](../connectors/haproxy/README.md),
 [lighttpd](../connectors/lighttpd/README.md).
+
+With the matched patched lighttpd core and module, response-header producers and Phase 3 finish before entity-body inspection starts. A completely held chunked upstream entity may be sent with its exact Content-Length; this changes transfer framing, not the inspected entity bytes.

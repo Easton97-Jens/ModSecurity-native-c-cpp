@@ -27,18 +27,19 @@
 -    char resp_send_chunked;
 -    char resp_decode_chunked;
 -    char resp_header_repeated;
+-
+-    char loops_per_request;  /* catch endless loops in a single request */
 +	char resp_send_chunked;
 +	char resp_decode_chunked;
 +	char resp_header_repeated;
 +	char reqbody_hook_eos_sent;
 +	/* set by a plugin that inspects this response entity; see plugins.h */
-+	char resp_body_entity_hook_wanted;
++	char resp_body_entity_hook_wanted; /* 0 disabled, 1 ready, 2 awaiting header filters */
 +	char resp_body_entity_hook_eos_sent;
 +	char resp_body_entity_hook_suppressed;
 +	off_t reqbody_hook_next_offset;
 +	off_t resp_body_entity_hook_next_offset;
- 
--    char loops_per_request;  /* catch endless loops in a single request */
++
 +	char loops_per_request;  /* catch endless loops in a single request */
      int8_t keep_alive; /* only request.c can enable it, others may disable */
  
@@ -456,7 +457,7 @@
  #endif
 --- a/src/http_chunk.c
 +++ b/src/http_chunk.c
-@@ -12,12 +12,195 @@
+@@ -12,11 +12,196 @@
  #include "http_header.h"
  #include "stat_cache.h"
  #include "log.h"
@@ -467,7 +468,7 @@
  #include "sys-unistd.h" /* <unistd.h> */
  
  #include <string.h>
- 
++
 +/*
 + * Local ModSecurity ABI bridge: inspect the current entity range before this
 + * file adds Transfer-Encoding framing or HTTP/2 frames are built.  Callbacks
@@ -561,7 +562,9 @@
 +http_chunk_msconnector_entity_ignored (const request_st * const r)
 +{
 +    /* before a status is selected, bytes stay queued and are visited later */
-+    return r->resp_body_entity_hook_eos_sent
++    /* Before header filters, retain raw entity bytes in the queue. */
++    return r->resp_body_entity_hook_wanted == 2
++        || r->resp_body_entity_hook_eos_sent
 +        || r->resp_body_entity_hook_suppressed
 +        || 0 == r->http_status;
 +}
@@ -648,11 +651,10 @@
 +    http_response_backend_error(r);
 +    return 1;
 +}
-+
+ 
  __attribute_noinline__
  static void http_chunk_len_append(chunkqueue * const cq, uintmax_t len) {
-     char buf[24]; /* 64-bit (8 bytes) is 16 hex chars (+2 \r\n, +1 \0 = 19) */
-@@ -208,6 +391,10 @@
+@@ -208,6 +393,10 @@
  
      chunkqueue * const cq = &r->write_queue;
  
@@ -663,7 +665,7 @@
      if (http_chunk_uses_tempfile(cq, len)) {
          int rc = http_chunk_append_to_tempfile(r, mem->ptr, len);
          buffer_clear(mem);
-@@ -232,6 +419,10 @@
+@@ -232,6 +421,10 @@
  
      chunkqueue * const cq = &r->write_queue;
  
@@ -674,17 +676,17 @@
      if (http_chunk_uses_tempfile(cq, len))
          return http_chunk_append_to_tempfile(r, mem, len);
  
-@@ -251,6 +442,9 @@
+@@ -250,6 +443,9 @@
+     if (0 == len) return 0;
  
      chunkqueue * const cq = &r->write_queue;
- 
++
 +    if (0 != http_chunk_msconnector_entity_cq(r, src, (off_t)len))
 +        return -1;
-+
+ 
      if (http_chunk_uses_tempfile(cq, len))
          return http_chunk_append_cq_to_tempfile(r, src, len);
- 
-@@ -344,8 +538,11 @@
+@@ -344,8 +540,11 @@
  
      if (r->resp_send_chunked) {
          /* send trailers */
@@ -697,7 +699,7 @@
          r->resp_send_chunked = 1;
          if (0 != rc) return -1;
      } /*(else discard trailers if response not chunked)*/
-@@ -363,6 +560,7 @@
+@@ -363,6 +562,7 @@
      off_t te_chunked = r->gw_dechunk->gw_chunked;
      const char *mem = mb->ptr;
      uint32_t len = buffer_clen(mb);
@@ -705,7 +707,7 @@
      while (len) {
          if (0 == te_chunked) {
              const char *p;
-@@ -455,9 +653,12 @@
+@@ -455,9 +655,12 @@
                  }
  
                  if (r->resp_send_chunked && mem - mb->ptr) {
@@ -720,7 +722,7 @@
                      r->resp_send_chunked = 1;
                      if (0 != rc)
                          return -1;
-@@ -480,8 +681,12 @@
+@@ -480,8 +683,12 @@
              uint32_t clen = te_chunked - 2 <= (off_t)len
                ? (uint32_t)(te_chunked - 2)
                : len;
@@ -735,7 +737,7 @@
                  return -1;
              mem += clen;
              len -= clen;
-@@ -510,8 +715,10 @@
+@@ -510,8 +717,10 @@
              te_chunked = 0;
          }
      }
@@ -747,7 +749,7 @@
      r->gw_dechunk->gw_chunked = te_chunked;
  
      /* no need to decode chunked to immediately re-encode chunked;
-@@ -523,16 +730,20 @@
+@@ -523,16 +732,20 @@
       * which is when Transfer-Encoding: chunked might be chosen */
      if (r->resp_send_chunked) {
          r->resp_send_chunked = 0;
@@ -803,7 +805,7 @@
 +void
 +http_response_msconnector_inspect (request_st * const r)
 +{
-+    r->resp_body_entity_hook_wanted = 1;
++    r->resp_body_entity_hook_wanted = 2;
 +    /* The minimal-buffering mode stops reading from the backend below the
 +     * hold size and would wait for a client that has not been sent anything. */
 +    r->conf.stream_response_body &= ~FDEVENT_STREAM_RESPONSE_BUFMIN;
@@ -861,17 +863,20 @@
  __attribute_noinline__
  static handler_t
  http_response_write_prepare(request_st * const r)
-@@ -739,6 +801,9 @@
-     if (r->gw_dechunk && !buffer_is_blank(&r->gw_dechunk->b))
-         http_response_merge_trailers(r);
- 
+@@ -747,6 +809,12 @@
+       default:
+         return HANDLER_ERROR; /*(unexpected; plugin mis-coded)*/
+     }
++
++    /* Header producers and P3 must precede every entity callback. */
++    if (r->resp_body_entity_hook_wanted)
++        r->resp_body_entity_hook_wanted = 1;
 +    if (!http_response_msconnector_visit(r))
 +        return HANDLER_ERROR;
-+
-     /* Allow filter plugins to change response headers */
-     switch (plugins_call_handle_response_start(r)) {
-       case HANDLER_GO_ON:
-@@ -993,7 +1058,8 @@
+ 
+     if (r->resp_body_finished == 1) {
+         /* check for Range request (current impl requires resp_body_finished) */
+@@ -993,7 +1061,8 @@
              && (!r->resp_body_started
                  || 0 == (r->conf.stream_response_body
                           & (FDEVENT_STREAM_RESPONSE
