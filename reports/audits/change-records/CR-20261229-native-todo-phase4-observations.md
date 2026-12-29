@@ -32,6 +32,13 @@ body length. Emit ordered rule_match records followed by one completion under
 the existing sink lock. Missing optional APIs or inconsistent/overflowing lists
 emit observation_incomplete. No client-visible action is inferred.
 
+For an empty native match list, stream-owned snapshot preparation and pure
+Common JSON rendering happen before the shared file mutex. Physical write and
+flush, sticky-error admission and contiguous multi-rule groups remain locked.
+The locked path checks existing sink state directly; it must not recursively
+call a helper that acquires the same mutex. A concurrent earlier IO error takes
+precedence over a later local preparation error.
+
 ## Changed files
 
 HAProxy Binding C/header and HTX filter; eight paired connector TODO documents;
@@ -80,6 +87,15 @@ earlier v14 results do not qualify this changed product source.
 Final clean committed-pair H2 evidence follows private commits. Hosted CI and
 master adoption require publication/integration authority. lighttpd remains
 blocked by the authorized host's unavailable non-root UID mapping.
+
+The first committed snapshot pair passed twelve complete H2 cases and default
+Quick Check. With the optional Common sink enabled, its initial sixteen-thread
+No-CRS performance run failed P95 (66.21 ms; limit 50 ms), despite 3448 RPS and no
+incorrect responses or OOM. Eight threads were worse (81.63/123.13 ms P95/P99).
+Both failures are retained. The subsequent local lock-time experiment initially
+deadlocked in a recursively locking check; it was stopped and corrected before
+publication. Seven corrected writer/sanitizer/mutation methods passed. Final
+source-bound H2 and measured performance of that optimization remain required.
 
 ## Final diff and review status
 

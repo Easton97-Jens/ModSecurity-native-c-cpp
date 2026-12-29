@@ -33,6 +33,13 @@ gespeicherte Bodylänge. Geordnete rule_match-Datensätze und genau einen Abschl
 unter dem bisherigen Sinklock ausgeben. Fehlende optionale APIs und inkonsistente
 oder übergroße Listen ergeben observation_incomplete. Keine Hostaktion ableiten.
 
+Bei leerer nativer Trefferliste laufen stream-eigene Snapshotvorbereitung und
+reine Common-JSON-Formatierung vor dem gemeinsamen Dateimutex. Physisches
+Schreiben und Flush, Sticky-Fehlerzulassung und zusammenhängende Mehrregelgruppen
+bleiben gesperrt. Der gesperrte Pfad prüft den Sinkzustand direkt; er darf keinen
+Helper aufrufen, der denselben Mutex erneut sperrt. Ein konkurrierender früherer
+IO-Fehler hat Vorrang vor einem späteren lokalen Vorbereitungsfehler.
+
 ## Geänderte Dateien
 
 HAProxy-Binding-C/Header und HTX-Filter; acht gepaarte Connector-TODO-Dokumente;
@@ -81,6 +88,15 @@ Stabilitätsbelege; frühere v14-Ergebnisse qualifizieren diese Produktquellen n
 Finale saubere Commitpaar-H2-Belege folgen privaten Commits. Gehostete CI und
 Masterübernahme benötigen Veröffentlichungs-/Integrationsfreigabe. lighttpd
 bleibt wegen fehlender Non-root-UID-Zuordnung auf dem freigegebenen Host blockiert.
+
+Das erste committete Snapshotpaar bestand zwölf vollständige H2-Fälle und den
+Standard-Quick-Check. Mit optionalem Common-Sink scheiterte sein erster No-CRS-
+Leistungslauf mit sechzehn Threads an P95 (66,21 ms; Limit 50 ms), trotz 3448 RPS
+ohne falsche Antworten oder OOM. Acht Threads waren schlechter (81,63/123,13 ms
+P95/P99). Beide Fehler bleiben erhalten. Das folgende lokale Sperrzeitexperiment
+blockierte zuerst an einer rekursiven Sperrprüfung; es wurde vor Veröffentlichung
+gestoppt und korrigiert. Sieben korrigierte Writer-/Sanitizer-/Mutationsmethoden
+bestanden. Finale quellgebundene H2- und Leistungsbelege der Optimierung fehlen noch.
 
 ## Finaler Diff- und Review-Status
 
