@@ -11,13 +11,14 @@ ist.
 
 ## Aktueller Wartungsstand (2026-12-29 UTC)
 
-Der Quellkandidat ist `07c5dbe`; die Framework-Folgearbeit wird in [PR #337](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/337) verfolgt. Dies sind Kandidatenergebnisse, keine Abnahme des abschließend integrierten master. Die automatische Standardauswahl bleibt bei 66 Ausführungen / 100 expandierten Fällen. Die angeforderten Spezialprüfungen sind davon getrennt. Kanonische Baseline-/Nachweisprüfungen und Capability-Promotion bleiben ohne passenden Beleg offen.
+Abgenommener Release: [v0.1.0](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/tag/v0.1.0), Native `aeff626f387fa9dc577f9f41cc4457329cdf2471`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`. Der abschließend integrierte Produktstand ist geprüft; alte Kandidatenangaben zu `07c5dbe` und offenen Framework-Folgepatches sind überholt. Die Standardauswahl bleibt 66 Ausführungen / 100 Fälle; Capability-Flags werden durch diese Dokumentationsaktualisierung nicht hochgestuft.
 
-Die gepflegten Held-H1/H2- und Request-Spool-Routen bestanden; die Spool-Route enthält 37 Kontrollen. Sechs Zehnminutenprofile und zwei H1-Leistungsgates bestanden bei beobachteter Parallelität 128. Die H2-Folgearbeit repariert aktuellen Observer, vollständige Transaktions-/Host-Stream-Zuordnung, Streaming-MIME-Fixture und native Off-Durchsetzung. Der abschließende Laufzeitbeleg für zwölf Fälle fehlt noch. Inline-Regeln, Audit-/Reload-Flags, kanonische Promotion und vollständige historische Lastmatrix bleiben offen.
+Dieser Connector besteht sechs zusätzliche volle 600-Sekunden-Profile mit jeweils 10000 fortlaufenden Client-Slots: Safe/Strict/Off ohne und mit CRS PL1, insgesamt 1496326 korrekte Anfragen innerhalb der Messfenster. Keine Anfragefehler, unerwarteten 5xx, OOM oder Workerwechsel. Offene Backend-Anfragen werden getrennt von den Slots ausgewiesen. RAM der ganzen Testgruppe einschließlich Client/Backend: geprüftes Limit 4 GiB, höchster Peak 1.972 GiB. Das ist keine Mindestanforderung des Connectors.
 
-[Kandidatennachweise](../../reports/audits/change-records/CR-20261228-held-policy-request-spool.de.md).
+[Abnahmebericht](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/QUALIFICATION-10000-600s.de.md), [Einzelwerte](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/QUALIFICATION-10000-600s.json), [vollständiger Lasttest-Beweis](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/LOADTEST-10000-600s-EVIDENCE.tar.gz) und [Prüfsummen](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/SHA256SUMS-10000-600s) sind veröffentlicht. Das Paket enthält Originalprüfer, sämtliche synthetischen Einzelprotokolle und Messreihen sowie `verify_receipts.py` zur Offlineprüfung. Die früheren Referenz-Dauerläufe und getrennten Leistungsgates mit 128 aktiven Transfers bleiben eigene Nachweise.
 
-Ein getrennter privater [P4-Beobachtungsfolgepatch](../../reports/audits/change-records/CR-20261229-native-todo-phase4-observations.de.md) ändert Binding und HTX-Eventwriter. Eingefrorene v14-Last-/Stabilitätsergebnisse qualifizieren diese geänderten Bytes nicht. Sechs echte Engine-Snapshotmethoden und kontrollierte Writer-/Sanitizerprüfungen bestanden; ein sauberer Commitpaar-H2-Beleg und betroffene HAProxy-Last-/Stabilitätsläufe bleiben erforderlich.
+Die neue Last ist H1-GET mit kleinen eindeutigen Antworten und absichtlicher Backendverzögerung von 10 Sekunden. Sie belegt keinen entsprechenden TLS-/H2-/H3-, Großbody-, Höchstdurchsatz- oder Niedriglatenz-SLA-Lauf. Inline-Regeln, Vergleiche ohne Connector, H2-Last, Zellen mit 100/1000/5000 Verbindungen und mehreren Antwortgrößen, kanonische Nachweispromotion sowie Audit-/Reload-Flags bleiben offen.
+
 
 ## Übersicht der offenen Arbeit
 
@@ -26,13 +27,21 @@ Ein getrennter privater [P4-Beobachtungsfolgepatch](../../reports/audits/change-
 | 1 | [Nachweislauf für HAProxy aufzeichnen](#1-nachweislauf-für-haproxy-aufzeichnen) | Hoch |
 | 2 | [Regeln direkt in der HAProxy-Konfiguration erlauben](#2-regeln-direkt-in-der-haproxy-konfiguration-erlauben) | Mittel |
 | 3 | [Den Live-Test in das Framework übernehmen](#3-den-live-test-in-das-framework-übernehmen) | Mittel |
-| 4 | [Den HTTP/2-Abnahmelauf auf Anforderung reparieren](#4-den-http2-abnahmelauf-auf-anforderung-reparieren) | Mittel |
 | 5 | [Lasttests durchführen](#5-lasttests-durchführen) | Mittel |
 | 6 | [Fehlschlagende HAProxy-Testmodule reparieren oder entfernen](#6-fehlschlagende-haproxy-testmodule-reparieren-oder-entfernen) | Mittel |
 | 7 | [Eine veraltete Capability-Begründung korrigieren](#7-eine-veraltete-capability-begründung-korrigieren) | Niedrig |
 | 8 | [Capability-Flags für Audit-Log und Reload ergänzen](#8-capability-flags-für-audit-log-und-reload-ergänzen) | Niedrig |
 
 ## Erledigt
+
+### Abgeschlossene Release- und Lastabnahme
+
+- [x] Integrierten Release-Produktstand `aeff626f387fa9dc577f9f41cc4457329cdf2471` abnehmen.
+- [x] Safe/Strict/Off ohne und mit CRS PL1 je 600 Sekunden mit 10000 fortlaufenden Slots prüfen.
+- [x] 1496326 Anfragen dieses Connectors im Messfenster korrekt abschließen; null Fehler, unerwartete 5xx, OOM oder Workerwechsel.
+- [x] Originalprüfer, Einzelprotokolle, Messreihen, Ergebnisse und Prüfsummen als Release-Anhänge veröffentlichen.
+- [x] Offlineprüfung des vollständigen Beweispakets bestehen.
+
 
 Die folgende Tabelle beschreibt historische Prüfungen vom 25.12.2026. Sie ist keine erneute Abnahme des heutigen Kandidaten; maßgeblich sind der aktuelle Wartungsstand und die verlinkten, revisionsbezogenen Nachweise.
 
@@ -55,6 +64,27 @@ Code und Build:
 - [x] Das versionsgeprüfte HTX-Overlay und das libModSecurity-Binding sind der
   einzige Produktpfad im Host.
 - [x] `haproxy -c` lädt die Regeldatei und meldet eine fehlerhafte Regel.
+
+### 4. Den HTTP/2-Abnahmelauf auf Anforderung reparieren
+
+**Warum:** Dieser Framework-Lauf prüft HTTP/2 Frame für Frame. Seine früheren Start- und Beobachtungsfehler sind behoben; der gepflegte Lauf ist aufgezeichnet.
+
+**Stand:** Erledigt. Die gepflegte native H2-Abnahme besteht alle zwölf Fälle samt sauberem, quellgebundenem Bundle; die integrierte P4-Folgearbeit und ihre Laufzeitnachweise stehen im [Änderungsnachweis](../../reports/audits/change-records/CR-20261229-native-todo-phase4-observations.de.md). Das ist kein 10000-Slot-H2-Lastnachweis.
+
+**Schritte:**
+
+- [x] `load_json` und `read_text` in ein gemeinsames Framework-Modul
+  verschieben.
+- [x] Das Build-Skript `prepare-haproxy-h2-test-build.py` an das heutige
+  Overlay anpassen.
+- [x] Alle Szenarien ausführen, auch Multiplexing und einen Stream-Reset.
+
+**Dateien:** Framework:
+`connector_suite/adapters/haproxy/harness/haproxy_h2_acceptance.py`,
+`ci/provisioning/prepare-haproxy-h2-test-build.py`
+
+**Erledigt, wenn:** Der Lauf endet mit dem heutigen Overlay-Build mit Exit-Code
+0.
 
 ## Offene Aufgaben im Einzelnen
 
@@ -122,7 +152,7 @@ Anfrage, und eine fehlerhafte Regel stoppt `haproxy -c`.
 nicht zum Repository gehört. Eine spätere Änderung kann dieses Verhalten
 brechen, ohne dass ein Test fehlschlägt.
 
-**Stand:** Teilweise übernommen: Gepflegte Held-H1/H2- und der native Request-Spool-Runner mit 37 Kontrollen sind vorhanden. Das vollständige historische Live-Skript und der vierte Host stehen noch aus.
+**Stand:** Teilweise übernommen: Gepflegte Held-H1/H2- und der native Request-Spool-Runner mit 37 Kontrollen sind vorhanden. Gepflegte Routen für alle vier nativen Hosts sind vorhanden; das vollständige historische Live-Skript bleibt separat zu übernehmen.
 
 **Schritte:**
 
@@ -141,35 +171,12 @@ brechen, ohne dass ein Test fehlschlägt.
 **Erledigt, wenn:** Ein Framework-Befehl wiederholt die Prüfungen, und sein
 Ergebnis bleibt als Artefakt erhalten.
 
-### 4. Den HTTP/2-Abnahmelauf auf Anforderung reparieren
-
-**Warum:** Dieser Framework-Lauf prüft HTTP/2 Frame für Frame. Er startet
-zurzeit nicht; ein Fehler in einzelnen Frames könnte daher unbemerkt bleiben.
-
-**Stand:** Die entfernte Envoy-Abhängigkeit ist bereits durch h2_evidence ersetzt. Aktueller Observer, Transaktionsidentität, Streaming-Barriere und Off-Modus-Erwartungen werden korrigiert. Zum Abschluss müssen alle zwölf nativen H2-Fälle und der versiegelte Beleg bestehen; Unit-Tests allein schließen diesen Punkt nicht.
-
-**Schritte:**
-
-- [ ] `load_json` und `read_text` in ein gemeinsames Framework-Modul
-  verschieben.
-- [ ] Das Build-Skript `prepare-haproxy-h2-test-build.py` an das heutige
-  Overlay anpassen.
-- [ ] Alle Szenarien ausführen, auch Multiplexing und einen Stream-Reset.
-
-**Dateien:** Framework:
-`connector_suite/adapters/haproxy/harness/haproxy_h2_acceptance.py`,
-`ci/provisioning/prepare-haproxy-h2-test-build.py`
-
-**Erledigt, wenn:** Der Lauf endet mit dem heutigen Overlay-Build mit Exit-Code
-0.
 
 ### 5. Lasttests durchführen
 
-**Warum:** Es ist nicht bekannt, wie viele parallele Anfragen der Connector
-verarbeitet, wie viel Speicher er dabei braucht und wie viel Zeit die Regeln
-kosten.
+**Warum:** Das dokumentierte H1-Referenzprofil mit 10000 Slots ist abgenommen. Vergleichskosten anderer Protokolle, Konfigurationen und Antwortgrößen benötigen weiterhin eigene Messungen.
 
-**Stand:** Sechs Zehnminutenprofile und zwei H1-Leistungsgates bestanden bei beobachteter Parallelität 128. Baseline ohne Connector, H2-Last und Zellen mit 1000/5000 Verbindungen bleiben offen.
+**Stand:** Die angeforderten sechs H1-Dauerprofile mit 10000 fortlaufenden Slots und die Veröffentlichung ihrer vollständigen Belege sind erledigt (1496326 korrekte Anfragen in den Messfenstern). Die früheren 128-Transfer-Leistungsgates bleiben separat. Die nachfolgenden historischen Vergleichszellen sind weiterhin offen; 10000 Slots ersetzen diese anders konfigurierten Messungen nicht.
 
 **Schritte:**
 

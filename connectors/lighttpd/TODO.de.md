@@ -11,11 +11,16 @@ ist.
 
 ## Aktueller Wartungsstand (2026-12-29 UTC)
 
+Abgenommener Release: [v0.1.0](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/tag/v0.1.0), Native `aeff626f387fa9dc577f9f41cc4457329cdf2471`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`. Der abschließend integrierte Produktstand ist geprüft; alte Kandidatenangaben zu `07c5dbe` und offenen Framework-Folgepatches sind überholt. Die Standardauswahl bleibt 66 Ausführungen / 100 Fälle; Capability-Flags werden durch diese Dokumentationsaktualisierung nicht hochgestuft.
+
 Das erforderliche UID-Mapping ohne Host-Root ist über das eigene Isolationsprofil verfügbar; der gepflegte Namespace-Launcher prüft weiterhin leere Capabilities und NoNewPrivs. Kein Host-Root-Fallback wurde verwendet. Zusammengehöriger lighttpd 1.4.85-Core und Modul bestehen vollständigen H1-Lifecycle, sechs präventive P2-Kontrollen, physische H2-Safe-/Strict- und TLS 1.3-H1/H2-Zeugen mit Zertifikatsprüfung sowie 16 Request-Body-Allow-/Deny-Kontrollen bis 2 MiB unter explizitem nativem 8 MiB-Limit.
 
-Sechs 600-Sekunden-Profile Safe/Strict/Off mit und ohne CRS PL1 bestehen 363600 Anfragen bei mindestens 100 RPS ohne Fehlentscheidungen, unerwartete 5xx, OOM oder Workerersatz. Beide getrennten 30-Sekunden-Leistungsgates mit 128 Transfers bestehen. Vier native Worker für Dauerläufe, 32 für Leistung; beobachtete Dauerlaufparallelität 77, nicht 10000.
+Dieser Connector besteht sechs zusätzliche volle 600-Sekunden-Profile mit jeweils 10000 fortlaufenden Client-Slots: Safe/Strict/Off ohne und mit CRS PL1, insgesamt 1460121 korrekte Anfragen innerhalb der Messfenster. Keine Anfragefehler, unerwarteten 5xx, OOM oder Workerwechsel. Offene Backend-Anfragen werden getrennt von den Slots ausgewiesen. RAM der ganzen Testgruppe einschließlich Client/Backend: geprüftes Limit 4 GiB, höchster Peak 1.953 GiB. Das ist keine Mindestanforderung des Connectors.
 
-Der [Headerreihenfolge-Änderungsnachweis](../../reports/audits/change-records/CR-20261229-lighttpd-header-order.de.md) bindet tatsächliche Kandidateneingaben und Grenzen. Produktpatch Native b960f096 bleibt durch finale Dokumentation unverändert; die separaten Framework-Änderungen sind als 8620f918 integriert. Standardauswahl weiterhin 66 Ausführungen/100 Fälle. Historische Katalog-Promotion, breitere Matrizen und weitere Lastkonfigurationen bleiben eigene Aufgaben; fehlende Belege werden nicht zu PASS erklärt.
+[Abnahmebericht](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/QUALIFICATION-10000-600s.de.md), [Einzelwerte](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/QUALIFICATION-10000-600s.json), [vollständiger Lasttest-Beweis](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/LOADTEST-10000-600s-EVIDENCE.tar.gz) und [Prüfsummen](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/SHA256SUMS-10000-600s) sind veröffentlicht. Das Paket enthält Originalprüfer, sämtliche synthetischen Einzelprotokolle und Messreihen sowie `verify_receipts.py` zur Offlineprüfung. Die früheren Referenz-Dauerläufe und getrennten Leistungsgates mit 128 aktiven Transfers bleiben eigene Nachweise.
+
+Die neue Last ist H1-GET mit kleinen eindeutigen Antworten und absichtlicher Backendverzögerung von 10 Sekunden. Sie belegt keinen entsprechenden TLS-/H2-/H3-, Großbody-, Höchstdurchsatz- oder Niedriglatenz-SLA-Lauf. Die vollständige historische Katalogübernahme, Vergleiche ohne Connector, Zellen mit 100/1000/5000 Verbindungen und mehreren Antwortgrößen, kanonische Promotion sowie Audit-/Reload-Flags bleiben offen.
+
 
 ## Übersicht der offenen Arbeit
 
@@ -29,6 +34,15 @@ Der [Headerreihenfolge-Änderungsnachweis](../../reports/audits/change-records/C
 | 6 | [Capability-Flags für Audit-Log und Reload ergänzen](#6-capability-flags-für-audit-log-und-reload-ergänzen) | Niedrig |
 
 ## Erledigt
+
+### Abgeschlossene Release- und Lastabnahme
+
+- [x] Integrierten Release-Produktstand `aeff626f387fa9dc577f9f41cc4457329cdf2471` abnehmen.
+- [x] Safe/Strict/Off ohne und mit CRS PL1 je 600 Sekunden mit 10000 fortlaufenden Slots prüfen.
+- [x] 1460121 Anfragen dieses Connectors im Messfenster korrekt abschließen; null Fehler, unerwartete 5xx, OOM oder Workerwechsel.
+- [x] Originalprüfer, Einzelprotokolle, Messreihen, Ergebnisse und Prüfsummen als Release-Anhänge veröffentlichen.
+- [x] Offlineprüfung des vollständigen Beweispakets bestehen.
+
 
 Die folgende Tabelle beschreibt historische Prüfungen vom 25.12.2026. Sie ist keine erneute Abnahme des heutigen Kandidaten; maßgeblich sind der aktuelle Wartungsstand und die verlinkten, revisionsbezogenen Nachweise.
 
@@ -137,11 +151,9 @@ Frameworks besteht.
 
 ### 4. Lasttests durchführen
 
-**Warum:** Es ist nicht bekannt, wie viele parallele Anfragen der Connector
-verarbeitet, wie viel Speicher er dabei braucht und wie viel Zeit die Regeln
-kosten.
+**Warum:** Das dokumentierte H1-Referenzprofil mit 10000 Slots ist abgenommen. Vergleichskosten anderer Protokolle, Konfigurationen und Antwortgrößen benötigen weiterhin eigene Messungen.
 
-**Stand:** Sechs 600-Sekunden-Referenzprofile und beide 128-Transfer-Leistungsgates bestanden; siehe aktuellen Wartungsstand. Breitere 100/1000/5000-Verbindungsversuche und Baselines ohne Connector unten bleiben separate, unerledigte Arbeit.
+**Stand:** Die angeforderten sechs H1-Dauerprofile mit 10000 fortlaufenden Slots und die Veröffentlichung ihrer vollständigen Belege sind erledigt (1460121 korrekte Anfragen in den Messfenstern). Die früheren 128-Transfer-Leistungsgates bleiben separat. Die nachfolgenden historischen Vergleichszellen sind weiterhin offen; 10000 Slots ersetzen diese anders konfigurierten Messungen nicht.
 
 **Schritte:**
 
