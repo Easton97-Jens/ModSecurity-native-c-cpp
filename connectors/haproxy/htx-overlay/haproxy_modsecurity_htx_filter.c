@@ -561,21 +561,43 @@ static void haproxy_modsecurity_htx_record_event_failure(
 
 static int haproxy_modsecurity_htx_prepare_request_body_event(
     struct haproxy_modsecurity_htx_filter_context *ctx,
-    msconnector_event *event)
+    msconnector_event *event, msconnector_error *error)
 {
-    struct haproxy_modsecurity_htx_filter_config *config = ctx->config;
-
     if (!haproxy_modsecurity_transaction_request_body_event(ctx->transaction,
-            event, &config->events_error) ||
+            event, error) ||
             event->meta.transaction_id == NULL ||
             strcmp(event->meta.transaction_id, ctx->lifecycle.transaction_id) != 0) {
-        if (config->events_error.code == MSCONNECTOR_ERROR_NONE) {
-            msconnector_error_set(&config->events_error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+        if (error->code == MSCONNECTOR_ERROR_NONE) {
+            msconnector_error_set(error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
                 "native P2 event correlation mismatch", "haproxy-htx");
         }
         return 0;
     }
     return 1;
+}
+
+/* Called under the event-sink lock for a prepared multi-record snapshot.
+ * A partial write never receives a successful completion record. */
+static int haproxy_modsecurity_htx_write_response_body_snapshot(
+    struct haproxy_modsecurity_htx_filter_context *ctx,
+    const haproxy_modsecurity_phase4_snapshot *snapshot, char *line, size_t line_size)
+{
+    struct haproxy_modsecurity_htx_filter_config *config = ctx->config;
+    msconnector_event event;
+    char rule_id[32];
+    for (size_t index = 0U; index < snapshot->rule_count; ++index) {
+        event = snapshot->event;
+        event.meta.event = "rule_match";
+        event.meta.message_id = "MSCONN_EVENT_RULE_MATCHED";
+        event.decision.reason = "native_phase4_rule_match";
+        (void)snprintf(rule_id, sizeof(rule_id), "%lld",
+            (long long)snapshot->rule_ids[index]);
+        event.decision.rule_id = rule_id;
+        if (!msconnector_event_write_jsonl_stream(&event, config->events_file,
+                line, line_size, &config->events_error)) { return 0; }
+    }
+    return msconnector_event_write_jsonl_stream(&snapshot->event, config->events_file,
+        line, line_size, &config->events_error);
 }
 
 static int haproxy_modsecurity_htx_write_event(
@@ -586,6 +608,11 @@ static int haproxy_modsecurity_htx_write_event(
     msconnector_event event;
     char line[8192];
     char rule_id[32];
+    haproxy_modsecurity_phase4_snapshot snapshot;
+    msconnector_error preparation_error = {0};
+    int event_ready = 0;
+    int healthy_phase2;
+    int healthy_phase4;
     int ok;
     if (config == NULL || config->events_path == NULL) { return 1; }
     if (haproxy_modsecurity_htx_is_optional_late_event(ctx, decision)) {
@@ -593,9 +620,46 @@ static int haproxy_modsecurity_htx_write_event(
     }
     if (haproxy_modsecurity_htx_event_sink_failed(ctx, decision ? decision->phase : 0)) { return 0; }
     if (decision == NULL) { return 0; }
+    healthy_phase4 = !decision->disruptive && decision->phase == 4 &&
+        decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE;
+    healthy_phase2 = !decision->disruptive && decision->phase == 2 &&
+        decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE;
     if (!decision->disruptive &&
             decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE &&
-            decision->phase != 2) { return 1; }
+            decision->phase != 2 && decision->phase != 4) { return 1; }
+    if (healthy_phase2) {
+        int truncated = 0;
+        event_ready = haproxy_modsecurity_htx_prepare_request_body_event(ctx,
+            &event, &preparation_error);
+        if (event_ready &&
+                !msconnector_event_write_jsonl_line(&event, line, sizeof(line), &truncated)) {
+            msconnector_error_set(&preparation_error, truncated ? MSCONNECTOR_ERROR_EVENT_TOO_LARGE :
+                MSCONNECTOR_ERROR_INTERNAL, "native P2 event serialization failed", "haproxy-htx");
+            event_ready = 0;
+        }
+    } else if (healthy_phase4) {
+        /* Native state is stream-owned. Prepare it without serializing every
+         * HAProxy worker behind the shared file lock. The common no-match
+         * case can also render its single record here; actual writes and
+         * sticky-error admission remain inside the lock below. */
+        event_ready = haproxy_modsecurity_transaction_response_body_snapshot(
+            ctx->transaction, &snapshot, &preparation_error);
+        if (event_ready && (snapshot.event.meta.transaction_id == NULL ||
+                strcmp(snapshot.event.meta.transaction_id, ctx->lifecycle.transaction_id) != 0 ||
+                snapshot.rule_count > HAPROXY_MODSECURITY_PHASE4_RULE_CAPACITY)) {
+            msconnector_error_set(&preparation_error, MSCONNECTOR_ERROR_PHASE_SEQUENCE,
+                "native P4 event correlation or count mismatch", "haproxy-htx");
+            event_ready = 0;
+        }
+        if (event_ready && snapshot.rule_count == 0U) {
+            int truncated = 0;
+            if (!msconnector_event_write_jsonl_line(&snapshot.event, line, sizeof(line), &truncated)) {
+                msconnector_error_set(&preparation_error, truncated ? MSCONNECTOR_ERROR_EVENT_TOO_LARGE :
+                    MSCONNECTOR_ERROR_INTERNAL, "native P4 event serialization failed", "haproxy-htx");
+                event_ready = 0;
+            }
+        }
+    }
     if (pthread_mutex_lock(&config->events_lock) != 0) {
         ctx->lifecycle.fail_closed = 1;
         if (ctx->lifecycle.error.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE) {
@@ -611,16 +675,34 @@ static int haproxy_modsecurity_htx_write_event(
         (void)haproxy_modsecurity_htx_event_sink_failed(ctx, decision ? decision->phase : 0);
         return 0;
     }
-    if (!decision->disruptive &&
-            decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE) {
-        if (!haproxy_modsecurity_htx_prepare_request_body_event(ctx, &event)) {
-            (void)pthread_mutex_unlock(&config->events_lock);
-            haproxy_modsecurity_htx_record_event_failure(ctx, decision);
-            return 0;
+    if (healthy_phase2 || healthy_phase4) {
+        ok = 0;
+        /* This lock is already held: the general sink-check helper acquires
+         * it itself and must not be called recursively here. A writer may
+         * have failed while this stream prepared its record. */
+        if (config->events_error.code == MSCONNECTOR_ERROR_NONE &&
+                config->events_file != NULL && ferror(config->events_file)) {
+            msconnector_error_set(&config->events_error, MSCONNECTOR_ERROR_IO,
+                "native phase event sink already failed", "haproxy-htx");
         }
-    } else {
-        haproxy_modsecurity_htx_prepare_event(ctx, decision, &event, rule_id, sizeof(rule_id));
+        if (config->events_error.code == MSCONNECTOR_ERROR_NONE && config->events_file != NULL) {
+            if (!event_ready) {
+                config->events_error = preparation_error;
+                if (config->events_error.code == MSCONNECTOR_ERROR_NONE) {
+                    msconnector_error_set(&config->events_error, MSCONNECTOR_ERROR_INTERNAL,
+                        "native phase event preparation failed", "haproxy-htx");
+                }
+            } else if (healthy_phase2 || snapshot.rule_count == 0U) {
+                ok = msconnector_event_file_write(config->events_file, line, &config->events_error);
+            } else {
+                ok = haproxy_modsecurity_htx_write_response_body_snapshot(ctx, &snapshot, line, sizeof(line));
+            }
+        }
+        (void)pthread_mutex_unlock(&config->events_lock);
+        if (!ok) { haproxy_modsecurity_htx_record_event_failure(ctx, decision); }
+        return ok;
     }
+    haproxy_modsecurity_htx_prepare_event(ctx, decision, &event, rule_id, sizeof(rule_id));
     ok = msconnector_event_write_jsonl_stream(&event, config->events_file,
         line, sizeof(line), &config->events_error);
     (void)pthread_mutex_unlock(&config->events_lock);

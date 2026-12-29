@@ -8,6 +8,14 @@ The [README table](../../README.md#what-each-connector-can-do) compares all
 four connectors. This page describes each open task for Apache: why it matters,
 how far it is, what has to be done, and when it is finished.
 
+## Current maintenance status (2026-12-29 UTC)
+
+The source candidate is `07c5dbe`; the Framework follow-up is tracked in [PR #337](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/337). These are candidate results, not a qualification of the final integrated master. The automatic default selection remains 66 executions / 100 expanded cases. The requested specialist checks are separate. Canonical baseline/evidence checks and capability promotion remain open where no matching receipt exists.
+
+The maintained held-response H1/H2 runner covers `safe`, `strict`, and `off`. Six ten-minute profiles and two H1 performance gates passed at observed concurrency 128. The current Apache adoption and process-guard selections passed 27 and 64 methods. The full historical live script, H2 load matrix, 1000/5000-connection cells, other MPMs, audit/reload flags and the canonical baseline remain open.
+
+[Candidate evidence](../../reports/audits/change-records/CR-20261228-held-policy-request-spool.md).
+
 ## Overview of open work
 
 | No. | Task | Priority |
@@ -19,6 +27,8 @@ how far it is, what has to be done, and when it is finished.
 | 5 | [Add capability flags for audit log and reload](#5-add-capability-flags-for-audit-log-and-reload) | Low |
 
 ## Done
+
+The following table describes historical checks from 2026-12-25. It is not a new qualification of the current candidate; use the current maintenance status and linked revision-bound evidence.
 
 Tested on 2026-12-25 on a running Apache 2.4.72 and libModSecurity 3.0.18. All
 listed checks passed.
@@ -74,8 +84,7 @@ every flag set to `verified` names the run.
 **Why:** The 239 checks per mode and the 126 checks of the request body hold ran
 with local scripts that are not part of the repository. A later change can break this behavior without a failing test.
 
-**State:** Not started. The areas of the scripts are listed under
-[Done](#done).
+**State:** Partly migrated: the maintained held-response runner covers Apache, NGINX and HAProxy in all three modes. The entire historical script and the lighttpd route are still outstanding.
 
 **Steps:**
 
@@ -98,8 +107,7 @@ as an artifact.
 **Why:** It is not known how many parallel requests the connector handles, how
 much memory it needs then, and how much time the rules add.
 
-**State:** Only a small parallel test exists: 1200 requests, 32 at a time (one
-run with the event MPM). It checks the decisions and measures no time.
+**State:** Six ten-minute profiles and two H1 performance gates passed at observed concurrency 128. The three-setup, H2, 1000/5000-connection and additional-MPM matrix remains unqualified.
 
 **Steps:**
 
@@ -126,9 +134,7 @@ to their starting level after the load, and the numbers are documented.
 **Why:** Many of these modules belong to an earlier acceptance run (`i12`). A
 failing test that nobody looks at hides real errors.
 
-**State:** In the local run of 2026-12-25, 17 of 61 on-demand test modules with
-Apache in their name failed. They failed before the latest connector changes
-too. CI does not run them.
+**State:** The prioritised adoption and process-guard modules now pass 27 and 64 methods. Path relocation, the reviewed checker fingerprint and descriptor reuse are repaired; a double-close mutation is rejected. Other historical modules are not declared passed.
 
 **Steps:**
 

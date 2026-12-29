@@ -8,6 +8,14 @@ The [README table](../../README.md#what-each-connector-can-do) compares all
 four connectors. This page describes each open task for lighttpd: why it
 matters, how far it is, what has to be done, and when it is finished.
 
+## Current maintenance status (2026-12-29 UTC)
+
+The source candidate is `07c5dbe`; the Framework follow-up is tracked in [PR #337](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/337). These are candidate results, not a qualification of the final integrated master. The automatic default selection remains 66 executions / 100 expanded cases. The requested specialist checks are separate. Canonical baseline/evidence checks and capability promotion remain open where no matching receipt exists.
+
+The patched module builds. Nine controlled compiled caller tests, including native error and mutation controls, passed after extracting the current held-response helpers. The approved host still rejects the required non-root UID mapping. Six ten-minute profiles, performance and real held H1/H2 qualification remain blocked. No host-root fallback is used, and no capability is promoted from these controlled caller tests.
+
+[Candidate evidence](../../reports/audits/change-records/CR-20261228-held-policy-request-spool.md).
+
 ## Overview of open work
 
 | No. | Task | Priority |
@@ -20,6 +28,8 @@ matters, how far it is, what has to be done, and when it is finished.
 | 6 | [Add capability flags for audit log and reload](#6-add-capability-flags-for-audit-log-and-reload) | Low |
 
 ## Done
+
+The following table describes historical checks from 2026-12-25. It is not a new qualification of the current candidate; use the current maintenance status and linked revision-bound evidence.
 
 Tested on 2026-12-25 on a running lighttpd 1.4.85 with the connector patches
 and libModSecurity 3.0.18. All listed checks passed, except that larger backend
@@ -76,7 +86,7 @@ every flag set to `verified` names the run.
 **Why:** The 227 checks per mode ran with a local script that is not part of
 the repository. A later change can break this behavior without a failing test.
 
-**State:** Not started. The areas of the script are listed under [Done](#done).
+**State:** The shared held runner currently supports the other three hosts. lighttpd integration and real execution still need the trusted non-root namespace prerequisite on the approved host.
 
 **Steps:**
 
@@ -122,8 +132,7 @@ Framework passes.
 **Why:** It is not known how many parallel requests the connector handles, how
 much memory it needs then, and how much time the rules add.
 
-**State:** Only a small parallel test exists: 1200 requests, 32 at a time (one
-run with one server process). It checks the decisions and measures no time.
+**State:** No current lighttpd stability or performance profile is qualified. The required non-root UID mapping remains blocked; another host or a host-root fallback is not authorised.
 
 **Steps:**
 
@@ -151,9 +160,7 @@ to their starting level after the load, and the numbers are documented.
 **Why:** Most of these modules test the separate process for an unpatched
 lighttpd, which no longer exists.
 
-**State:** In the local run of 2026-12-25, 9 of 20 on-demand test modules with
-lighttpd in their name failed. They failed before the latest connector changes
-too. CI does not run them.
+**State:** The current i10 adapter-error module covers native callers. Its current held helpers are extracted and all nine controlled methods pass, including negative mutations. This does not qualify the live host or every remaining historical module.
 
 **Steps:**
 

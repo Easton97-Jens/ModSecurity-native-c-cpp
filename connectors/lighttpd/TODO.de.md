@@ -9,6 +9,14 @@ alle vier Connectoren. Diese Seite beschreibt jede offene Aufgabe für lighttpd:
 warum sie wichtig ist, wie weit sie ist, was zu tun ist und wann sie fertig
 ist.
 
+## Aktueller Wartungsstand (2026-12-29 UTC)
+
+Der Quellkandidat ist `07c5dbe`; die Framework-Folgearbeit wird in [PR #337](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/337) verfolgt. Dies sind Kandidatenergebnisse, keine Abnahme des abschließend integrierten master. Die automatische Standardauswahl bleibt bei 66 Ausführungen / 100 expandierten Fällen. Die angeforderten Spezialprüfungen sind davon getrennt. Kanonische Baseline-/Nachweisprüfungen und Capability-Promotion bleiben ohne passenden Beleg offen.
+
+Das gepatchte Modul baut. Neun kontrollierte kompilierte Callertests einschließlich nativer Fehler- und Mutationskontrollen bestanden nach Extraktion der aktuellen Held-Response-Helfer. Der freigegebene Host verweigert weiterhin das erforderliche UID-Mapping ohne Host-Root. Sechs Zehnminutenprofile, Leistung und echte Held-H1/H2-Abnahme bleiben blockiert. Es gibt keinen Host-Root-Fallback und keine Capability-Promotion aus diesen kontrollierten Callertests.
+
+[Kandidatennachweise](../../reports/audits/change-records/CR-20261228-held-policy-request-spool.de.md).
+
 ## Übersicht der offenen Arbeit
 
 | Nr. | Aufgabe | Priorität |
@@ -21,6 +29,8 @@ ist.
 | 6 | [Capability-Flags für Audit-Log und Reload ergänzen](#6-capability-flags-für-audit-log-und-reload-ergänzen) | Niedrig |
 
 ## Erledigt
+
+Die folgende Tabelle beschreibt historische Prüfungen vom 25.12.2026. Sie ist keine erneute Abnahme des heutigen Kandidaten; maßgeblich sind der aktuelle Wartungsstand und die verlinkten, revisionsbezogenen Nachweise.
 
 Am 25.12.2026 mit laufendem lighttpd 1.4.85 samt Connector-Patches und
 libModSecurity 3.0.18 getestet. Alle genannten Prüfungen sind bestanden.
@@ -81,8 +91,7 @@ und jedes Flag mit `verified` nennt den Lauf.
 nicht zum Repository gehört. Eine spätere Änderung kann dieses Verhalten
 brechen, ohne dass ein Test fehlschlägt.
 
-**Stand:** Nicht begonnen. Die Bereiche des Skripts stehen unter
-[Erledigt](#erledigt).
+**Stand:** Der gemeinsame Held-Runner unterstützt derzeit die anderen drei Hosts. lighttpd-Integration und echte Ausführung benötigen weiterhin die vertrauenswürdige Namespace-Voraussetzung ohne Host-Root auf dem freigegebenen Host.
 
 **Schritte:**
 
@@ -132,9 +141,7 @@ Frameworks besteht.
 verarbeitet, wie viel Speicher er dabei braucht und wie viel Zeit die Regeln
 kosten.
 
-**Stand:** Es gibt nur einen kleinen Parallel-Test: 1200 Anfragen, 32
-gleichzeitig (ein Lauf mit einem Serverprozess). Er prüft die Entscheidungen
-und misst keine Zeiten.
+**Stand:** Kein aktuelles lighttpd-Stabilitäts- oder Leistungsprofil ist qualifiziert. Das erforderliche UID-Mapping ohne Host-Root bleibt blockiert; ein anderer Host oder ein Host-Root-Fallback ist nicht freigegeben.
 
 **Schritte:**
 
@@ -163,9 +170,7 @@ Zahlen sind dokumentiert.
 **Warum:** Die meisten dieser Module testen den eigenen Prozess für ein
 ungepatchtes lighttpd, den es nicht mehr gibt.
 
-**Stand:** Im lokalen Lauf vom 25.12.2026 schlugen 9 von 20
-On-Demand-Testmodulen mit lighttpd im Namen fehl. Das war schon vor den letzten
-Connector-Änderungen so. Die CI führt sie nicht aus.
+**Stand:** Das aktuelle i10-Adapterfehlermodul prüft native Caller. Seine aktuellen Held-Helfer werden extrahiert, und alle neun kontrollierten Methoden bestehen einschließlich negativer Mutationen. Das qualifiziert weder den Live-Host noch jedes übrige historische Modul.
 
 **Schritte:**
 

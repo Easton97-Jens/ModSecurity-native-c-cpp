@@ -138,6 +138,20 @@ int haproxy_modsecurity_transaction_finish_request_body(
 int haproxy_modsecurity_transaction_request_body_event(
     const haproxy_modsecurity_transaction *transaction, msconnector_event *event,
     msconnector_error *error);
+/* A bounded snapshot of native, logged RuleMessages added by P4. This does
+ * not enumerate nolog matches or assert any client-visible host outcome.
+ * An unsupported API or an incomplete snapshot is explicitly observable;
+ * neither may be advertised as a complete list. Borrowed event strings remain
+ * valid only while the live transaction is owned by the caller. */
+#define HAPROXY_MODSECURITY_PHASE4_RULE_CAPACITY 128U
+typedef struct haproxy_modsecurity_phase4_snapshot {
+    msconnector_event event;
+    int64_t rule_ids[HAPROXY_MODSECURITY_PHASE4_RULE_CAPACITY];
+    size_t rule_count;
+} haproxy_modsecurity_phase4_snapshot;
+int haproxy_modsecurity_transaction_response_body_snapshot(
+    const haproxy_modsecurity_transaction *transaction,
+    haproxy_modsecurity_phase4_snapshot *snapshot, msconnector_error *error);
 /* Borrowed transaction remains owned by the caller; do not query after finish. */
 msconnector_transaction_error_class haproxy_modsecurity_transaction_error_class(
         const haproxy_modsecurity_transaction *transaction);

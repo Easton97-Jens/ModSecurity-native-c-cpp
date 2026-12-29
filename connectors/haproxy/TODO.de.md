@@ -9,6 +9,16 @@ alle vier Connectoren. Diese Seite beschreibt jede offene Aufgabe für HAProxy:
 warum sie wichtig ist, wie weit sie ist, was zu tun ist und wann sie fertig
 ist.
 
+## Aktueller Wartungsstand (2026-12-29 UTC)
+
+Der Quellkandidat ist `07c5dbe`; die Framework-Folgearbeit wird in [PR #337](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/337) verfolgt. Dies sind Kandidatenergebnisse, keine Abnahme des abschließend integrierten master. Die automatische Standardauswahl bleibt bei 66 Ausführungen / 100 expandierten Fällen. Die angeforderten Spezialprüfungen sind davon getrennt. Kanonische Baseline-/Nachweisprüfungen und Capability-Promotion bleiben ohne passenden Beleg offen.
+
+Die gepflegten Held-H1/H2- und Request-Spool-Routen bestanden; die Spool-Route enthält 37 Kontrollen. Sechs Zehnminutenprofile und zwei H1-Leistungsgates bestanden bei beobachteter Parallelität 128. Die H2-Folgearbeit repariert aktuellen Observer, vollständige Transaktions-/Host-Stream-Zuordnung, Streaming-MIME-Fixture und native Off-Durchsetzung. Der abschließende Laufzeitbeleg für zwölf Fälle fehlt noch. Inline-Regeln, Audit-/Reload-Flags, kanonische Promotion und vollständige historische Lastmatrix bleiben offen.
+
+[Kandidatennachweise](../../reports/audits/change-records/CR-20261228-held-policy-request-spool.de.md).
+
+Ein getrennter privater [P4-Beobachtungsfolgepatch](../../reports/audits/change-records/CR-20261229-native-todo-phase4-observations.de.md) ändert Binding und HTX-Eventwriter. Eingefrorene v14-Last-/Stabilitätsergebnisse qualifizieren diese geänderten Bytes nicht. Sechs echte Engine-Snapshotmethoden und kontrollierte Writer-/Sanitizerprüfungen bestanden; ein sauberer Commitpaar-H2-Beleg und betroffene HAProxy-Last-/Stabilitätsläufe bleiben erforderlich.
+
 ## Übersicht der offenen Arbeit
 
 | Nr. | Aufgabe | Priorität |
@@ -23,6 +33,8 @@ ist.
 | 8 | [Capability-Flags für Audit-Log und Reload ergänzen](#8-capability-flags-für-audit-log-und-reload-ergänzen) | Niedrig |
 
 ## Erledigt
+
+Die folgende Tabelle beschreibt historische Prüfungen vom 25.12.2026. Sie ist keine erneute Abnahme des heutigen Kandidaten; maßgeblich sind der aktuelle Wartungsstand und die verlinkten, revisionsbezogenen Nachweise.
 
 Am 25.12.2026 mit laufendem HAProxy 3.2.28 samt HTX-Overlay und libModSecurity
 3.0.18 getestet. Alle genannten Prüfungen sind bestanden.
@@ -110,8 +122,7 @@ Anfrage, und eine fehlerhafte Regel stoppt `haproxy -c`.
 nicht zum Repository gehört. Eine spätere Änderung kann dieses Verhalten
 brechen, ohne dass ein Test fehlschlägt.
 
-**Stand:** Nicht begonnen. Die Bereiche des Skripts stehen unter
-[Erledigt](#erledigt).
+**Stand:** Teilweise übernommen: Gepflegte Held-H1/H2- und der native Request-Spool-Runner mit 37 Kontrollen sind vorhanden. Das vollständige historische Live-Skript und der vierte Host stehen noch aus.
 
 **Schritte:**
 
@@ -135,8 +146,7 @@ Ergebnis bleibt als Artefakt erhalten.
 **Warum:** Dieser Framework-Lauf prüft HTTP/2 Frame für Frame. Er startet
 zurzeit nicht; ein Fehler in einzelnen Frames könnte daher unbemerkt bleiben.
 
-**Stand:** Defekt. `haproxy_h2_acceptance.py` importiert zwei Hilfsfunktionen
-aus dem Envoy-Adapter, der entfernt wurde.
+**Stand:** Die entfernte Envoy-Abhängigkeit ist bereits durch h2_evidence ersetzt. Aktueller Observer, Transaktionsidentität, Streaming-Barriere und Off-Modus-Erwartungen werden korrigiert. Zum Abschluss müssen alle zwölf nativen H2-Fälle und der versiegelte Beleg bestehen; Unit-Tests allein schließen diesen Punkt nicht.
 
 **Schritte:**
 
@@ -159,9 +169,7 @@ aus dem Envoy-Adapter, der entfernt wurde.
 verarbeitet, wie viel Speicher er dabei braucht und wie viel Zeit die Regeln
 kosten.
 
-**Stand:** Es gibt nur einen kleinen Parallel-Test: 1200 Anfragen, 32
-gleichzeitig (ein Lauf mit den Standardwerten für Threads). Er prüft die
-Entscheidungen und misst keine Zeiten.
+**Stand:** Sechs Zehnminutenprofile und zwei H1-Leistungsgates bestanden bei beobachteter Parallelität 128. Baseline ohne Connector, H2-Last und Zellen mit 1000/5000 Verbindungen bleiben offen.
 
 **Schritte:**
 
@@ -189,9 +197,7 @@ Zahlen sind dokumentiert.
 **Warum:** Viele dieser Module testen den externen SPOP-Agenten, den es nicht
 mehr gibt. Sie verdecken die Fehlschläge, auf die es ankommt.
 
-**Stand:** Im lokalen Lauf vom 25.12.2026 schlugen 29 von 50
-On-Demand-Testmodulen mit HAProxy im Namen fehl. Das war schon vor den letzten
-Connector-Änderungen so. Die CI führt sie nicht aus.
+**Stand:** Native H2-Observer-/Reader-Verträge sind korrigiert; das P4-Modul behält alle elf nativen Methoden und entfernt die ausgemusterten SPOP-/Companion-Zweige. Für andere historische Module fehlt noch eine ausdrückliche Zuordnung.
 
 **Schritte:**
 
