@@ -10,11 +10,14 @@ how far it is, what has to be done, and when it is finished.
 
 ## Current maintenance status (2026-12-29 UTC)
 
-The source candidate is `07c5dbe`; the Framework follow-up is tracked in [PR #337](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/337). These are candidate results, not a qualification of the final integrated master. The automatic default selection remains 66 executions / 100 expanded cases. The requested specialist checks are separate. Canonical baseline/evidence checks and capability promotion remain open where no matching receipt exists.
+Qualified release: [v0.1.0](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/tag/v0.1.0), Native `aeff626f387fa9dc577f9f41cc4457329cdf2471`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`. The final integrated product revision is qualified; old `07c5dbe` candidate and pending Framework follow-up descriptions are superseded. The default selection remains 66 executions / 100 cases; this documentation update does not promote capability flags.
 
-The maintained held-response H1/H2 runner covers `safe`, `strict`, and `off`. Six ten-minute profiles and two H1 performance gates passed at observed concurrency 128. The current Apache adoption and process-guard selections passed 27 and 64 methods. The full historical live script, H2 load matrix, 1000/5000-connection cells, other MPMs, audit/reload flags and the canonical baseline remain open.
+This connector passed six additional full 600-second profiles with 10000 continuously active client slots each: Safe/Strict/Off without CRS and with CRS PL1, totaling 1193513 correct requests inside the measurement windows. No request errors, unexpected 5xx, OOM or worker replacement. Actual open backend requests are reported separately from client slots. Whole-test-group RAM including client/backend: tested cap 6 GiB, maximum peak 3.989 GiB. This is not a connector minimum requirement.
 
-[Candidate evidence](../../reports/audits/change-records/CR-20261228-held-policy-request-spool.md).
+The [qualification report](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/QUALIFICATION-10000-600s.md), [individual measurements](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/QUALIFICATION-10000-600s.json), [complete load-test proof](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/LOADTEST-10000-600s-EVIDENCE.tar.gz) and [checksums](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/SHA256SUMS-10000-600s) are published. The package includes original drivers, all synthetic per-request records and observation series, plus `verify_receipts.py` for offline verification. Earlier reference stability runs and separate performance gates at 128 active transfers retain their own scope.
+
+The new workload is H1 GET with small unique responses and an intentional 10-second backend delay. It does not establish a corresponding TLS/H2/H3, large-body, maximum-throughput or ordinary low-latency SLA run. The connector-free comparison, H2 load matrix, 100/1000/5000-connection cells with multiple response sizes, other MPMs, canonical baseline/evidence promotion and audit/reload flags remain open.
+
 
 ## Overview of open work
 
@@ -27,6 +30,15 @@ The maintained held-response H1/H2 runner covers `safe`, `strict`, and `off`. Si
 | 5 | [Add capability flags for audit log and reload](#5-add-capability-flags-for-audit-log-and-reload) | Low |
 
 ## Done
+
+### Completed release and load qualification
+
+- [x] Qualify integrated release product revision `aeff626f387fa9dc577f9f41cc4457329cdf2471`.
+- [x] Run Safe/Strict/Off without CRS and with CRS PL1 for 600 seconds each with 10000 continuously renewed slots.
+- [x] Complete 1193513 requests for this connector inside its windows; zero errors, unexpected 5xx, OOM or worker replacement.
+- [x] Publish original drivers, receipts, observation series, results and checksums as release assets.
+- [x] Pass offline verification of the complete evidence package.
+
 
 The following table describes historical checks from 2026-12-25. It is not a new qualification of the current candidate; use the current maintenance status and linked revision-bound evidence.
 
@@ -104,10 +116,9 @@ as an artifact.
 
 ### 3. Run load tests
 
-**Why:** It is not known how many parallel requests the connector handles, how
-much memory it needs then, and how much time the rules add.
+**Why:** The documented 10000-slot H1 reference profile is qualified. Comparative costs for other protocols, configurations and response sizes still need their own measurements.
 
-**State:** Six ten-minute profiles and two H1 performance gates passed at observed concurrency 128. The three-setup, H2, 1000/5000-connection and additional-MPM matrix remains unqualified.
+**State:** The requested six H1 duration profiles with 10000 continuously renewed slots and publication of their complete proof are done (1193513 correct requests inside the windows). Earlier 128-transfer performance gates remain separate. The historical comparison cells below remain open; 10000 slots do not substitute for those differently configured measurements.
 
 **Steps:**
 

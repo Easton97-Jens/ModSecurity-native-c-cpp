@@ -10,11 +10,16 @@ matters, how far it is, what has to be done, and when it is finished.
 
 ## Current maintenance status (2026-12-29 UTC)
 
+Qualified release: [v0.1.0](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/tag/v0.1.0), Native `aeff626f387fa9dc577f9f41cc4457329cdf2471`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`. The final integrated product revision is qualified; old `07c5dbe` candidate and pending Framework follow-up descriptions are superseded. The default selection remains 66 executions / 100 cases; this documentation update does not promote capability flags.
+
 The required non-root UID mapping is available through the task-specific isolation profile; the maintained namespace launcher still verifies zero capabilities and NoNewPrivs. No host-root fallback was used. The matched lighttpd 1.4.85 core/module passed full H1 lifecycle, six preventive P2 controls, physical H2 Safe/Strict and certificate-verified TLS 1.3 H1/H2 witnesses, plus sixteen request-body allow/deny controls through 2 MiB under explicit native 8 MiB limits.
 
-Six 600-second Safe/Strict/Off profiles with and without CRS PL1 passed 363600 requests at at least 100 RPS without wrong decisions, unexpected 5xx, OOM or worker replacement. Both dedicated 30-second/128-transfer performance gates passed. Four native workers were used for stability and 32 for performance; stability peak was 77, not 10000.
+This connector passed six additional full 600-second profiles with 10000 continuously active client slots each: Safe/Strict/Off without CRS and with CRS PL1, totaling 1460121 correct requests inside the measurement windows. No request errors, unexpected 5xx, OOM or worker replacement. Actual open backend requests are reported separately from client slots. Whole-test-group RAM including client/backend: tested cap 4 GiB, maximum peak 1.953 GiB. This is not a connector minimum requirement.
 
-The [header-order Change Record](../../reports/audits/change-records/CR-20261229-lighttpd-header-order.md) binds the actual candidate inputs and limitations. Product patch Native b960f096 remains unchanged by the final documentation updates; the separate Framework changes are integrated as 8620f918. The default selection remains 66 executions/100 cases. Historical catalog promotion, broader matrices and additional load configurations remain separate tasks; no missing receipt is promoted to PASS.
+The [qualification report](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/QUALIFICATION-10000-600s.md), [individual measurements](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/QUALIFICATION-10000-600s.json), [complete load-test proof](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/LOADTEST-10000-600s-EVIDENCE.tar.gz) and [checksums](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/SHA256SUMS-10000-600s) are published. The package includes original drivers, all synthetic per-request records and observation series, plus `verify_receipts.py` for offline verification. Earlier reference stability runs and separate performance gates at 128 active transfers retain their own scope.
+
+The new workload is H1 GET with small unique responses and an intentional 10-second backend delay. It does not establish a corresponding TLS/H2/H3, large-body, maximum-throughput or ordinary low-latency SLA run. The full historical catalog migration, connector-free comparisons, 100/1000/5000-connection cells with multiple response sizes, canonical promotion and audit/reload flags remain open.
+
 
 ## Overview of open work
 
@@ -28,6 +33,15 @@ The [header-order Change Record](../../reports/audits/change-records/CR-20261229
 | 6 | [Add capability flags for audit log and reload](#6-add-capability-flags-for-audit-log-and-reload) | Low |
 
 ## Done
+
+### Completed release and load qualification
+
+- [x] Qualify integrated release product revision `aeff626f387fa9dc577f9f41cc4457329cdf2471`.
+- [x] Run Safe/Strict/Off without CRS and with CRS PL1 for 600 seconds each with 10000 continuously renewed slots.
+- [x] Complete 1460121 requests for this connector inside its windows; zero errors, unexpected 5xx, OOM or worker replacement.
+- [x] Publish original drivers, receipts, observation series, results and checksums as release assets.
+- [x] Pass offline verification of the complete evidence package.
+
 
 The following table describes historical checks from 2026-12-25. It is not a new qualification of the current candidate; use the current maintenance status and linked revision-bound evidence.
 
@@ -129,10 +143,9 @@ Framework passes.
 
 ### 4. Run load tests
 
-**Why:** It is not known how many parallel requests the connector handles, how
-much memory it needs then, and how much time the rules add.
+**Why:** The documented 10000-slot H1 reference profile is qualified. Comparative costs for other protocols, configurations and response sizes still need their own measurements.
 
-**State:** Six 600-second reference profiles and both 128-transfer performance gates passed; see the current maintenance section. Broader 100/1000/5000-connection exploration and connector-disabled baselines below remain separate, unfinished work.
+**State:** The requested six H1 duration profiles with 10000 continuously renewed slots and publication of their complete proof are done (1460121 correct requests inside the windows). Earlier 128-transfer performance gates remain separate. The historical comparison cells below remain open; 10000 slots do not substitute for those differently configured measurements.
 
 **Steps:**
 
