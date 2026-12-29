@@ -40,6 +40,13 @@ bleiben gesperrt. Der gesperrte Pfad prüft den Sinkzustand direkt; er darf kein
 Helper aufrufen, der denselben Mutex erneut sperrt. Ein konkurrierender früherer
 IO-Fehler hat Vorrang vor einem späteren lokalen Vorbereitungsfehler.
 
+Gesunde P2-Einträge verwenden denselben Vorbereitungspfad mit lokalem Fehler.
+Native Getter und reine Formatierung laufen außerhalb des gemeinsamen Mutex;
+Zuordnung, Serialisierung, physisches Schreiben/Flush und Sticky-Zulassung
+bleiben verpflichtend. Ein konkurrierender Sinkfehler hat Vorrang vor einem
+späteren lokalen Vorbereitungsfehler. Disruptive und technische Events behalten
+ihren bisherigen gesperrten Formatierungspfad.
+
 ## Geänderte Dateien
 
 HAProxy-Binding-C/Header und HTX-Filter; acht gepaarte Connector-TODO-Dokumente;
@@ -96,7 +103,14 @@ ohne falsche Antworten oder OOM. Acht Threads waren schlechter (81,63/123,13 ms
 P95/P99). Beide Fehler bleiben erhalten. Das folgende lokale Sperrzeitexperiment
 blockierte zuerst an einer rekursiven Sperrprüfung; es wurde vor Veröffentlichung
 gestoppt und korrigiert. Sieben korrigierte Writer-/Sanitizer-/Mutationsmethoden
-bestanden. Finale quellgebundene H2- und Leistungsbelege der Optimierung fehlen noch.
+bestanden. Danach liefen quellgebundene Prüfungen auf d9d0fb0 / f938ae3:
+Zwölf H2-Fälle und sauberes Bundle, acht gepflegte Held-Response-Fälle,
+37 Request-Spool-Fälle und sechs H3-Kontrollen bestanden. CRS-Leistung bestand.
+No-CRS blieb an P95 rot (61,828 ms; Limit 50), trotz 3763 RPS, 112976 korrekten
+Transfers und vollständigen P4-Beobachtungen ohne Verlust. Acht Writer-/Sanitizer-/
+Mutationsmethoden bestanden nach zusätzlicher Verlagerung der gesunden
+P2-Vorbereitung vor den Lock. Frische Builds sowie Last-/Stabilitätsqualifikation
+dieser Folgequellen fehlen noch; kein Fehlversuch wird ausgeblendet.
 
 ## Finaler Diff- und Review-Status
 

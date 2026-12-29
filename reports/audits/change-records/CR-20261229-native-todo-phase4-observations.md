@@ -39,6 +39,12 @@ The locked path checks existing sink state directly; it must not recursively
 call a helper that acquires the same mutex. A concurrent earlier IO error takes
 precedence over a later local preparation error.
 
+Healthy P2 records use the same local-error preparation path. Native getters
+and pure rendering run outside the shared mutex; correlation, serialization,
+physical write/flush and sticky admission remain mandatory. A concurrent sink
+failure keeps priority over a later local preparation failure. Disruptive and
+technical events retain their existing locked rendering path.
+
 ## Changed files
 
 HAProxy Binding C/header and HTX filter; eight paired connector TODO documents;
@@ -95,7 +101,14 @@ incorrect responses or OOM. Eight threads were worse (81.63/123.13 ms P95/P99).
 Both failures are retained. The subsequent local lock-time experiment initially
 deadlocked in a recursively locking check; it was stopped and corrected before
 publication. Seven corrected writer/sanitizer/mutation methods passed. Final
-source-bound H2 and measured performance of that optimization remain required.
+source-bound H2 and measured performance were then run on d9d0fb0 / f938ae3:
+twelve H2 cases and the clean bundle, eight maintained held-response cases,
+thirty-seven request-spool cases and six H3 controls passed. CRS performance
+passed. No-CRS retained a P95 failure (61.828 ms; limit 50), despite 3763 RPS,
+112976 correct transfers and complete P4 observations without loss. Eight
+writer/sanitizer/mutation methods passed after additionally moving healthy P2
+preparation outside the lock. Fresh builds and load/stability qualification
+of this subsequent source remain required; none of these attempts is hidden.
 
 ## Final diff and review status
 
