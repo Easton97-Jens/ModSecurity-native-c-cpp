@@ -22,6 +22,6 @@ jobs:
     timeout-minutes: 90
     steps:
       - name: Run the pinned Framework NGINX exact-head test adapter
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-nginx-exact-head/nginx-exact-head@2c688223a4d5b39235a8c9cc4754e48b2ed29f8f
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-nginx-exact-head/nginx-exact-head@8620f918ed7aa70e8b2920bf5f255c5e4d568225
         with:
-          framework-revision: 2c688223a4d5b39235a8c9cc4754e48b2ed29f8f
+          framework-revision: 8620f918ed7aa70e8b2920bf5f255c5e4d568225
