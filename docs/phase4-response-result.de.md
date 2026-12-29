@@ -90,3 +90,5 @@ Die Build-Voraussetzungen stehen in der README des jeweiligen Connectors:
 [NGINX](../connectors/nginx/README.de.md),
 [HAProxy](../connectors/haproxy/README.de.md),
 [lighttpd](../connectors/lighttpd/README.de.md).
+
+Bei zusammengehörigem gepatchtem lighttpd-Core und Modul sind Antwortheader-Erzeuger und Phase 3 vor Beginn der Nutzbyteprüfung abgeschlossen. Eine vollständig gehaltene Chunked-Upstream-Antwort kann mit ihrer exakten Content-Length gesendet werden; das ändert die Transportrahmung, nicht die geprüften Nutzbytes.
