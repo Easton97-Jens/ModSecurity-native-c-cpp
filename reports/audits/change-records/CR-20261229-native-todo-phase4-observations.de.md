@@ -109,11 +109,26 @@ Zwölf H2-Fälle und sauberes Bundle, acht gepflegte Held-Response-Fälle,
 No-CRS blieb an P95 rot (61,828 ms; Limit 50), trotz 3763 RPS, 112976 korrekten
 Transfers und vollständigen P4-Beobachtungen ohne Verlust. Acht Writer-/Sanitizer-/
 Mutationsmethoden bestanden nach zusätzlicher Verlagerung der gesunden
-P2-Vorbereitung vor den Lock. Frische Builds sowie Last-/Stabilitätsqualifikation
-dieser Folgequellen fehlen noch; kein Fehlversuch wird ausgeblendet.
+P2-Vorbereitung vor den Lock. Das anschließende saubere Laufzeitpaar bf7ceca /
+25cb3b6 bestand frische H2- und produktive QUIC-Builds, alle zwölf H2-Fälle samt
+sauberem Bundle, acht Held-Response-, 37 Request-Spool- und sechs H3-Kontrollen.
+Mit tatsächlichem Common-Sink bestanden No-CRS mit acht und CRS PL1 mit sechzehn
+Threads beide Dreißigsekunden-Leistungsgates bei 128 aktiven Transfers.
+Die Gegenkonfigurationen No-CRS16 und CRS8 bleiben als Fehlversuche erhalten.
+
+Alle sechs anschließenden zehnminütigen HAProxy-Profile bestanden bei mindestens
+100 RPS: 363600 Anfragen ohne unerwartete Antwort-/Übertragungsfehler, OOM oder
+Worker-Verlust. Tatsächlich maximal 41 gleichzeitige Anfragen im Dauerlauf;
+10000 bleibt eine erlaubte Obergrenze, kein Messwert. Ein separater Standard-
+Quick-Check bestand 66 Ausführungen / 100 Fälle mit zusätzlicher uncommitteter
+Framework-Fixture-/Checkerwartung. Er ist kein sauberer25cb3b6-Quick-Check-Beleg.
+Laufzeitbelege bleiben an die exakten drei Implementierungsblobs bei bf7ceca
+gebunden; spätere Dokumentationsänderungen benennen alte Läufe nicht um.
 
 ## Finaler Diff- und Review-Status
 
-Native Umsetzung und API-Semantik wurden unabhängig gelesen. Weitere Framework-
-Writer-/Extraktorkontrollen werden vor Lieferung separat geprüft. Keine Merge-
-oder Veröffentlichungsfreigabe ist eingeschlossen.
+Die frühere native Umsetzung und API-Semantik wurden unabhängig gelesen. Der
+spätere P2-Vorbereitungsdelta hat gezielte Writer-, Sanitizer-, Mutations- und
+quellgebundene Laufzeitbelege; eine unabhängige Prüfung dieses späteren Deltas
+wird nicht behauptet. Weitere Framework-Writer-/Extraktorkontrollen werden vor
+Lieferung separat geprüft. Keine Merge- oder Veröffentlichungsfreigabe ist eingeschlossen.

@@ -107,11 +107,27 @@ thirty-seven request-spool cases and six H3 controls passed. CRS performance
 passed. No-CRS retained a P95 failure (61.828 ms; limit 50), despite 3763 RPS,
 112976 correct transfers and complete P4 observations without loss. Eight
 writer/sanitizer/mutation methods passed after additionally moving healthy P2
-preparation outside the lock. Fresh builds and load/stability qualification
-of this subsequent source remain required; none of these attempts is hidden.
+preparation outside the lock. The subsequent clean runtime pair bf7ceca /
+25cb3b6 passed fresh H2 and production QUIC builds, all twelve H2 cases and
+the clean bundle, eight held-response, thirty-seven request-spool and six H3
+controls. With the actual Common sink enabled, No-CRS with eight threads and
+CRS PL1 with sixteen threads passed both thirty-second performance gates at
+128 active transfers. The sixteen-thread No-CRS and eight-thread CRS failures
+remain retained comparison configurations.
+
+All six subsequent ten-minute HAProxy profiles passed at at least 100 RPS:
+363600 requests without unexpected response/transport errors, OOM or worker
+loss. Peak observed stability concurrency was 41; 10000 remains a permitted
+ceiling, not measured concurrency. A separate default Quick Check passed all
+66 executions / 100 cases with additional uncommitted Framework fixture/checker
+maintenance. It is not a clean 25cb3b6 Quick Check receipt. Runtime evidence
+remains bound to the exact three implementation blobs at bf7ceca; these later
+documentation updates do not relabel old runs as tests of another revision.
 
 ## Final diff and review status
 
-The native implementation and API semantics were independently reviewed.
-Framework writer/extractor follow-up controls are checked separately before
-delivery. No merge or publication approval is implied.
+The earlier native implementation and API semantics were independently
+reviewed. The subsequent healthy-P2 preparation delta has targeted writer,
+sanitizer, mutation and source-bound runtime coverage; no independent review
+of that later delta is implied. Framework writer/extractor follow-up controls
+are checked separately before delivery. No merge or publication approval is implied.
