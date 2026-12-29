@@ -132,3 +132,11 @@ spätere P2-Vorbereitungsdelta hat gezielte Writer-, Sanitizer-, Mutations- und
 quellgebundene Laufzeitbelege; eine unabhängige Prüfung dieses späteren Deltas
 wird nicht behauptet. Weitere Framework-Writer-/Extraktorkontrollen werden vor
 Lieferung separat geprüft. Keine Merge- oder Veröffentlichungsfreigabe ist eingeschlossen.
+
+## Veröffentlichungsentscheidung
+
+Nach vertraulicher Prüfung des konkreten 13-Dateien-Native- und 25-Dateien-
+Framework-Pakets gab der Maintainer am2026-12-29 die Veröffentlichung als
+getrennte PRs ausdrücklich frei. Die Advisory bleibt privat. Aktuelle offizielle
+Pins werden über den bereits integrierten Updater-PR übernommen; keine manuelle
+Pinänderung. Diese Lieferfreigabe erlaubt weder Folgepatch-Merge noch Produktionsrelease.

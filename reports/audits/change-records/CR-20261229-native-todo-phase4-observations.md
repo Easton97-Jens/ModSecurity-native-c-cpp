@@ -131,3 +131,11 @@ reviewed. The subsequent healthy-P2 preparation delta has targeted writer,
 sanitizer, mutation and source-bound runtime coverage; no independent review
 of that later delta is implied. Framework writer/extractor follow-up controls
 are checked separately before delivery. No merge or publication approval is implied.
+
+## Publication decision
+
+After confidential review of the exact 13-file Native and 25-file Framework
+packets, the maintainer explicitly approved publication as separate PRs on
+2026-12-29. The advisory remains private. The current official pins are adopted
+through the already integrated updater PR; no manual pin edit is included.
+This delivery approval does not authorize either follow-up merge or production release.
