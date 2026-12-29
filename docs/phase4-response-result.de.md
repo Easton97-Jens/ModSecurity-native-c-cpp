@@ -11,14 +11,18 @@ Antwort bis 64 KiB (65536 Bytes) wartet, bis Phase 4 entschieden ist.**
 
 | Antwort | `safe` | `strict` | `off` (Voreinstellung) |
 | --- | --- | --- | --- |
-| Bis 64 KiB | Status oder Weiterleitung der Regel | Status oder Weiterleitung der Regel | Status oder Weiterleitung der Regel |
+| Gewöhnlicher vollständiger Body bis 64 KiB | Gesunden Regeltreffer protokollieren; Originalstatus, Header und Body ausliefern | Originalantwort zurückhalten und gesamte Verbindung schließen | Status oder Weiterleitung der Regel |
 | Größer, ein Teil wurde schon weitergeleitet | Vollständige Antwort mit ursprünglichem Status; der Treffer wird protokolliert | Die Antwort wird abgebrochen | Die Antwort wird abgebrochen |
 
 - Gezählt werden die Bytes des Bodys, egal ob das Backend eine
   `Content-Length`, Chunks oder am Ende einen Verbindungsschluss sendet.
-- „Abgebrochen“ heißt: HTTP/1 schließt die Verbindung, HTTP/2 und HTTP/3
-  setzen nur den betroffenen Stream zurück. Bereits gesendete Bytes lassen sich
-  nicht zurückholen.
+- Held Strict schließt die physische Verbindung einschließlich benachbarter
+  HTTP/2- oder HTTP/3-Streams. Nur den betroffenen Stream zurückzusetzen genügt
+  nicht. Ohne gesendete Antwort enthält das Hostaktionsereignis
+  `visible_http_status=0`.
+- Bei einer bereits weitergeleiteten größeren Antwort verwendet der Abbruch die
+  unterstützte Verbindungs-/Streamaktion des Hosts. Bereits gesendete Bytes
+  lassen sich nicht zurückholen.
 - Ohne `Content-Length` kann der Client schon alle Bytes des Bodys haben, wenn
   die Entscheidung fällt, denn das Ende der Antwort steht vorher nicht fest. Er
   erkennt trotzdem, dass die Antwort ungültig ist: Der letzte Chunk fehlt, der
@@ -48,6 +52,13 @@ Für einen späten Treffer gilt die zweite Zeile der Tabelle.
 - lighttpd: eine Backend-Antwort, die schrittweise Auslieferung verlangt
 
 ## Fehler, während eine Antwort zurückgehalten wird
+
+Die Safe-Ausnahme gilt nur für eine gesunde, zugeordnete Regelentscheidung nach
+allen vier Phasen und echtem Engine-EOS. Natives Body-Limit-Reject, Engine- und
+Transportfehler sowie frühere verpflichtende Ereignisfehler bleiben Fehler.
+Optionale Safe-Ereignisfehler erzeugen eine Warnung; natives Audit und Cleanup
+laufen weiterhin genau einmal. Ein fehlendes Ereignis belegt keinen
+erfolgreichen Schreibvorgang.
 
 | Ereignis | Status für den Client |
 | --- | --- |

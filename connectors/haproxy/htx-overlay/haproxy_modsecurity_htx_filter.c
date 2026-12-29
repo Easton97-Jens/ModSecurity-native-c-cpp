@@ -6,17 +6,16 @@
  * build-overlay.sh next to it copies it into a version-pinned worktree
  * and links it with the repository-owned ModSecurity binding.
  *
- * No mode owns a separate buffer. http_payload walks only the current HTX
- * DATA slices and passes borrowed pointers directly to the matching binding
- * call; no bytes, chains, or HTX blocks are retained in this module.
+ * Streamed request/response inspection walks borrowed current HTX DATA slices.
  *
  * Request bodies are forward-first and Phase 2 is finalized at http_end.
- * Opt-in buffered request mode checks host-buffered EOM and evaluates P2
- * at the request-header boundary before that boundary is released.
+ * Opt-in buffered requests keep headers away from the backend until P2.
+ * Bodies larger than the channel are retained in an immediately unlinked
+ * private file, then replayed in bounded chunks only after native Allow.
  *
  * A response of up to MSCONNECTOR_RESPONSE_HOLD_LIMIT body bytes waits in
  * HAProxy's channel buffer at the response-header boundary until it is
- * complete, so Phase 4 can still change its status. A larger or deliberately
+ * complete, so its Phase-4 mode can select the rule action. A larger or deliberately
  * streamed response is forwarded while it is inspected, and its Phase 4 is
  * finalized at http_end.
  *
@@ -26,12 +25,18 @@
  * to the transport cannot be recalled. Wire behavior requires host validation.
  */
 
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/socket.h>
 
 #include <haproxy/api.h>
 #include <haproxy/channel-t.h>
@@ -52,7 +57,13 @@
 #include <haproxy/sc_strm.h>
 #include <haproxy/stconn.h>
 #include <haproxy/stream.h>
+#include <haproxy/task.h>
 #include <haproxy/tools.h>
+#ifdef USE_QUIC
+#include <haproxy/h3.h>
+#include <haproxy/quic_conn.h>
+#include <haproxy/quic_frame.h>
+#endif
 
 #include "haproxy_modsecurity_binding.h"
 #include "msconnector/block_statuses.h"
@@ -120,6 +131,9 @@ struct haproxy_modsecurity_htx_filter_context {
         char http_version[4];
         int headers_seen;
         int finished;
+        int collecting;
+        FILE *spool;
+        uint64_t spool_remaining;
         uint64_t payload_bytes_seen;
     } request;
     struct {
@@ -129,6 +143,7 @@ struct haproxy_modsecurity_htx_filter_context {
         int headers_committed;
         int body_started;
         int finished;
+        int connection_aborted;
         uint64_t payload_bytes_seen;
     } response;
 };
@@ -138,6 +153,30 @@ typedef int (*haproxy_modsecurity_htx_append_body_chunk)(
     const unsigned char *body,
     unsigned int body_len,
     haproxy_modsecurity_decision *decision);
+
+/* The patched host asks only whether a healthy, fully received and natively
+ * allowed request still has retained replay data. This never hides an
+ * incomplete input message or a transport error. */
+int haproxy_modsecurity_htx_request_body_retained(struct stream *s)
+{
+    struct filter *filter;
+
+    if (s == NULL) {
+        return 0;
+    }
+    list_for_each_entry(filter, &strm_flt(s)->filters, list) {
+        if (FLT_ID(filter) == haproxy_modsecurity_htx_filter_id) {
+            const struct haproxy_modsecurity_htx_filter_context *ctx = filter->ctx;
+
+            return ctx != NULL && !ctx->lifecycle.fail_closed &&
+                !ctx->lifecycle.disabled && ctx->transaction != NULL &&
+                ctx->config->require_complete_request && ctx->request.finished &&
+                !ctx->request.collecting && ctx->request.spool != NULL &&
+                ctx->request.spool_remaining != 0U;
+        }
+    }
+    return 0;
+}
 
 static char *haproxy_modsecurity_htx_dup_ist(const struct ist value, size_t limit)
 {
@@ -328,6 +367,20 @@ static const char *haproxy_modsecurity_htx_phase4_mode_name(
     }
 }
 
+static int haproxy_modsecurity_htx_held_rule(
+    const struct haproxy_modsecurity_htx_filter_context *ctx,
+    const haproxy_modsecurity_decision *decision)
+{
+    return decision != NULL && decision->phase == 4 && decision->disruptive &&
+        !decision->body_limit && decision->rule_id > 0 &&
+        decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE &&
+        ctx->response.finished && !ctx->response.headers_committed &&
+        !ctx->response.body_started &&
+        ctx->response.payload_bytes_seen <= MSCONNECTOR_RESPONSE_HOLD_LIMIT &&
+        !ctx->lifecycle.fail_closed &&
+        ctx->lifecycle.error.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE;
+}
+
 static void haproxy_modsecurity_htx_prepare_event(
     const struct haproxy_modsecurity_htx_filter_context *ctx,
     const haproxy_modsecurity_decision *decision, msconnector_event *event,
@@ -378,6 +431,23 @@ static void haproxy_modsecurity_htx_prepare_event(
     event->flags.late_intervention = decision->phase == 4 && ctx->response.headers_committed;
     event->flags.late_intervention_mode = haproxy_modsecurity_htx_phase4_mode_name(
         config->common_config.phase4_mode);
+    if (haproxy_modsecurity_htx_held_rule(ctx, decision)) {
+        const msconnector_late_intervention_action action =
+            msconnector_response_hold_rule_action(config->common_config.phase4_mode);
+
+        if (action == MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY ||
+            ctx->response.connection_aborted) {
+            event->meta.message_id = MSCONN_EVENT_PHASE4_INTERVENTION;
+            event->decision.actual_action = ctx->response.connection_aborted
+                ? "abort_connection" : "log_only";
+            event->decision.action = event->decision.actual_action;
+            event->http.visible_http_status = ctx->response.connection_aborted
+                ? 0 : ctx->response.original_status;
+            event->http.transport_result = ctx->response.connection_aborted
+                ? "connection_aborted" : "log_only";
+            event->flags.connection_aborted = ctx->response.connection_aborted;
+        }
+    }
 }
 
 /* Sink failure is sticky for every later request, including ordinary Allow
@@ -464,7 +534,8 @@ static int haproxy_modsecurity_htx_is_optional_late_event(
         !decision->body_limit &&
         decision->error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE &&
         config->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_SAFE &&
-        (ctx->response.headers_committed || ctx->response.body_started) &&
+        (ctx->response.headers_committed || ctx->response.body_started ||
+         haproxy_modsecurity_htx_held_rule(ctx, decision)) &&
         !ctx->lifecycle.fail_closed &&
         ctx->lifecycle.error.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE;
 }
@@ -624,6 +695,12 @@ static void haproxy_modsecurity_htx_abort_context(
     if (!ctx) {
         return;
     }
+    if (ctx->request.spool != NULL) {
+        (void)fclose(ctx->request.spool);
+        ctx->request.spool = NULL;
+    }
+    ctx->request.collecting = 0;
+    ctx->request.spool_remaining = 0;
     if (ctx->transaction) {
         haproxy_modsecurity_transaction_abort(ctx->transaction);
         ctx->transaction = NULL;
@@ -803,6 +880,10 @@ static int haproxy_modsecurity_htx_fail_closed_precommit(
                 MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT &&
             ctx->lifecycle.error.phase == 2 && ctx->lifecycle.error.status == 413) {
             status = 413;
+        } else if (ctx->lifecycle.error.error_class ==
+                MSCONNECTOR_TRANSACTION_ERROR_CLIENT_CANCEL &&
+            ctx->lifecycle.error.phase == 2 && ctx->lifecycle.error.status == 408) {
+            status = 408;
         }
     }
     haproxy_modsecurity_htx_report_error(ctx);
@@ -856,6 +937,43 @@ static void haproxy_modsecurity_htx_abort_response_stream(struct stream *s)
         sc_shutdown(s->scf);
     }
     stream_shutdown(s, SF_ERR_KILLED);
+}
+
+/* Unlike a postcommit stream reset, held Strict closes the entire client
+ * connection. QUIC uses its deferred CONNECTION_CLOSE; never shutdown its
+ * shared UDP listener. No host-owned object is freed in this callback. */
+static int haproxy_modsecurity_htx_abort_held_connection(struct stream *s)
+{
+    struct connection *connection = s->scf != NULL && s->scf->sedesc != NULL
+        ? sc_conn(s->scf) : NULL;
+
+    if (connection == NULL) {
+        return -1;
+    }
+    if (connection->flags & CO_FL_FDLESS) {
+#ifdef USE_QUIC
+        struct quic_conn *qc = connection->handle.qc;
+
+        if (qc == NULL || qc->wait_event.tasklet == NULL) {
+            return -1;
+        }
+        quic_set_connection_close(qc, quic_err_app(H3_ERR_REQUEST_CANCELLED));
+        tasklet_wakeup(qc->wait_event.tasklet);
+#else
+        return -1;
+#endif
+    } else {
+        const int fd = conn_fd(connection);
+
+        if (fd < 0 || (shutdown(fd, SHUT_RDWR) != 0 && errno != ENOTCONN)) {
+            return -1;
+        }
+        if (conn_xprt_ready(connection)) {
+            conn_xprt_shutw_hard(connection);
+        }
+    }
+    haproxy_modsecurity_htx_abort_response_stream(s);
+    return 0;
 }
 
 static void haproxy_modsecurity_htx_fail_closed_postcommit(
@@ -1094,7 +1212,8 @@ static int haproxy_modsecurity_htx_begin_request(
 static int haproxy_modsecurity_htx_append_data(
     struct haproxy_modsecurity_htx_filter_context *ctx, struct ist value,
     haproxy_modsecurity_htx_append_body_chunk append_body_chunk,
-    uint64_t *body_bytes_seen)
+    uint64_t *body_bytes_seen,
+    haproxy_modsecurity_decision *observed_decision)
 {
     haproxy_modsecurity_decision decision;
 
@@ -1121,6 +1240,9 @@ static int haproxy_modsecurity_htx_append_data(
             ctx->response.headers_committed && decision.body_limit) {
         ctx->lifecycle.error = decision;
         return -1;
+    }
+    if (observed_decision != NULL) {
+        *observed_decision = decision;
     }
     return 0;
 }
@@ -1175,7 +1297,7 @@ static int haproxy_modsecurity_htx_append_payload(
                 value = isttrim(value, remaining);
             }
             if (haproxy_modsecurity_htx_append_data(ctx, value,
-                    append_body_chunk, body_bytes_seen) != 0) {
+                    append_body_chunk, body_bytes_seen, NULL) != 0) {
                 return -1;
             }
             remaining -= (unsigned int)value.len;
@@ -1402,19 +1524,47 @@ static void haproxy_modsecurity_htx_filter_detach(struct stream *s, struct filte
     filter->ctx = NULL;
 }
 
-/* Nothing of a held response has left HAProxy, so every P4 decision still
- * selects the status that the client receives. */
+/* Nothing of a held response has left HAProxy. Safe logs the healthy rule,
+ * Strict closes the connection, and Off retains native status enforcement. */
 static void haproxy_modsecurity_htx_apply_held_decision(
     struct stream *s, struct haproxy_modsecurity_htx_filter_context *ctx,
     const haproxy_modsecurity_decision *decision)
 {
+    const int held_rule = haproxy_modsecurity_htx_held_rule(ctx, decision);
+    const msconnector_late_intervention_action action =
+        msconnector_response_hold_rule_action(ctx->config->common_config.phase4_mode);
+
+    if (held_rule && action == MSCONNECTOR_LATE_INTERVENTION_ABORT_CONNECTION) {
+        if (haproxy_modsecurity_htx_finish_context(ctx) != 0 ||
+            haproxy_modsecurity_htx_abort_held_connection(s) != 0) {
+            (void)haproxy_modsecurity_htx_fail_closed_precommit(s, ctx,
+                "held strict completion or connection shutdown");
+            return;
+        }
+        ctx->response.connection_aborted = 1;
+        haproxy_modsecurity_htx_report_decision("response-body", ctx, decision);
+        haproxy_modsecurity_htx_abort_context(ctx);
+        ctx->lifecycle.fail_closed = 1;
+        return;
+    }
     haproxy_modsecurity_htx_report_decision("response-body", ctx, decision);
     if (ctx->lifecycle.fail_closed) {
         (void)haproxy_modsecurity_htx_fail_closed_precommit(s, ctx,
             "response event sink");
-    } else if (decision->disruptive) {
+    } else if (decision->disruptive &&
+            !(held_rule && action == MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY)) {
         (void)haproxy_modsecurity_htx_apply_precommit_decision_or_fail_closed(
             s, ctx, decision, "response-body disruptive decision");
+    } else if (held_rule && action == MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY) {
+        /* The native Block contract is terminal. Do not invent a committed
+         * native response or mutate it merely because Safe releases the host
+         * response after audit/cleanup. Its event above remains precommit. */
+        if (haproxy_modsecurity_htx_finish_context(ctx) != 0) {
+            (void)haproxy_modsecurity_htx_fail_closed_precommit(s, ctx,
+                "held safe completion");
+        } else {
+            ctx->response.headers_committed = 1;
+        }
     } else if (haproxy_modsecurity_transaction_set_response_commit_state(
                 ctx->transaction, 1, 0) != 0 ||
             haproxy_modsecurity_htx_finish_context(ctx) != 0) {
@@ -1709,6 +1859,9 @@ static int haproxy_modsecurity_htx_finish_request(
     struct haproxy_modsecurity_htx_filter_context *ctx)
 {
     haproxy_modsecurity_decision decision;
+    const int native_reject = ctx->lifecycle.error.disruptive &&
+        ctx->lifecycle.error.body_limit &&
+        ctx->lifecycle.error.error_class == MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT;
 
     unregister_data_filter(s, msg->chn, filter);
     if (ctx->request.finished) {
@@ -1734,19 +1887,27 @@ static int haproxy_modsecurity_htx_finish_request(
             "request body eos");
         return 1;
     }
+    if (native_reject && (!decision.disruptive || !decision.body_limit ||
+            decision.error_class != MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT)) {
+        haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
+            "native request body rejection lost at completion");
+        return 1;
+    }
     if (ctx->config->require_complete_request && !decision.disruptive) {
         msconnector_event event;
         msconnector_error error = {0};
 
         if (!haproxy_modsecurity_transaction_request_body_event(
                 ctx->transaction, &event, &error) ||
-            event.flags.body_truncated ||
-            event.body.bytes_inspected != ctx->request.payload_bytes_seen ||
             event.body.bytes_seen != ctx->request.payload_bytes_seen) {
             haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
-                "buffered request was not fully retained by the engine");
+                "buffered request input accounting is inconsistent");
             return 1;
         }
+        /* The binding admits this event only after healthy native P2 Allow.
+         * Its native_request_body_partial observation belongs to the Engine's
+         * configured ProcessPartial action, not a connector truncation policy.
+         * The complete host body is retained for byte-exact backend replay. */
     }
     haproxy_modsecurity_htx_report_decision("request-body", ctx, &decision);
     if (ctx->lifecycle.fail_closed) {
@@ -1772,37 +1933,207 @@ static int haproxy_modsecurity_htx_finish_request(
     return 1;
 }
 
-static void haproxy_modsecurity_htx_evaluate_buffered_request(
+/* A private, immediately unlinked file owns bytes removed from HTX while the
+ * header analyser still prevents any backend connection. TMPDIR is a trusted
+ * process/deployment input, not a request value. No body-size policy lives here. */
+static FILE *haproxy_modsecurity_htx_request_spool_open(void)
+{
+    const char *directory = getenv("TMPDIR");
+    const char suffix[] = "/msconnector-request.XXXXXX";
+    char *path;
+    size_t length;
+    FILE *file;
+    int fd;
+
+    if (directory == NULL || directory[0] == '\0') {
+        directory = "/tmp";
+    }
+    length = strlen(directory);
+    if (directory[0] != '/' || length > (size_t)PATH_MAX - sizeof(suffix)) {
+        return NULL;
+    }
+    path = malloc(length + sizeof(suffix));
+    if (path == NULL) {
+        return NULL;
+    }
+    memcpy(path, directory, length);
+    memcpy(path + length, suffix, sizeof(suffix));
+    fd = mkostemp(path, O_CLOEXEC);
+    if (fd < 0) {
+        free(path);
+        return NULL;
+    }
+    if (unlink(path) != 0) {
+        (void)close(fd);
+        free(path);
+        return NULL;
+    }
+    free(path);
+    file = fdopen(fd, "w+b");
+    if (file == NULL) {
+        (void)close(fd);
+    }
+    return file;
+}
+
+static int haproxy_modsecurity_htx_collect_request(
+    struct stream *s, struct filter *filter, struct http_msg *msg)
+{
+    struct haproxy_modsecurity_htx_filter_context *ctx = filter->ctx;
+    struct htx *htx = htxbuf(&msg->chn->buf);
+    struct htx_blk *blk;
+    int removed = 0;
+
+    if (htx->flags & (HTX_FL_PARSING_ERROR | HTX_FL_PROCESSING_ERROR)) {
+        goto failed;
+    }
+    if (ctx->request.spool == NULL) {
+        ctx->request.spool = haproxy_modsecurity_htx_request_spool_open();
+        if (ctx->request.spool == NULL) {
+            goto failed;
+        }
+    }
+    for (blk = htx_get_first_blk(htx); blk != NULL;) {
+        if (htx_get_blk_type(blk) == HTX_BLK_DATA) {
+            const struct ist value = htx_get_blk_value(htx, blk);
+            haproxy_modsecurity_decision decision;
+
+            if (value.len > UINT64_MAX - ctx->request.spool_remaining ||
+                haproxy_modsecurity_htx_append_data(ctx, value,
+                    haproxy_modsecurity_transaction_append_request_body_chunk,
+                    &ctx->request.payload_bytes_seen, &decision) != 0) {
+                goto failed;
+            }
+            if (decision.disruptive) {
+                if (!decision.body_limit || decision.error_class !=
+                        MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT) {
+                    ctx->lifecycle.error = decision;
+                    goto failed;
+                }
+                /* Native Reject is already a P2 decision. Stop reading and
+                 * retaining data immediately; do not wait for client EOM. */
+                ctx->lifecycle.error = decision;
+                return haproxy_modsecurity_htx_finish_request(s, filter, msg, ctx);
+            }
+            if (fwrite(value.ptr, 1, value.len, ctx->request.spool) != value.len) {
+                goto failed;
+            }
+            ctx->request.spool_remaining += value.len;
+            blk = htx_remove_blk(htx, blk);
+            removed = 1;
+        } else {
+            blk = htx_get_next_blk(htx, blk);
+        }
+    }
+    htx_to_buf(htx, &msg->chn->buf);
+    if (removed) {
+        sc_have_room(chn_prod(msg->chn));
+    }
+    if (htx_expect_more(htx)) {
+        if (msg->chn->flags & CF_READ_TIMEOUT) {
+            ctx->lifecycle.error.error_class = MSCONNECTOR_TRANSACTION_ERROR_CLIENT_CANCEL;
+            ctx->lifecycle.error.phase = 2;
+            ctx->lifecycle.error.status = 408;
+            goto failed;
+        }
+        if ((s->scf->flags & (SC_FL_ERROR | SC_FL_ABRT_DONE | SC_FL_EOS)) ||
+            (!removed && channel_htx_full(msg->chn, htx, global.tune.maxrewrite))) {
+            goto failed;
+        }
+        ctx->request.collecting = 1;
+        return 0;
+    }
+    ctx->request.collecting = 0;
+    if (fflush(ctx->request.spool) != 0 ||
+        fseeko(ctx->request.spool, 0, SEEK_SET) != 0) {
+        goto failed;
+    }
+    (void)haproxy_modsecurity_htx_finish_request(s, filter, msg, ctx);
+    if (ctx->lifecycle.fail_closed || ctx->lifecycle.disabled) {
+        return 1;
+    }
+    /* EOM becomes visible again only after every retained byte is replayed.
+     * Trailers remain in HTX; add_last_data inserts before their blocks. */
+    htx->flags &= ~HTX_FL_EOM;
+    htx_to_buf(htx, &msg->chn->buf);
+    register_data_filter(s, msg->chn, filter);
+    return 1;
+
+failed:
+    htx_to_buf(htx, &msg->chn->buf);
+    haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
+        "buffered request collection");
+    return 1;
+}
+
+static int haproxy_modsecurity_htx_replay_request(
+    struct stream *s, struct filter *filter, const struct http_msg *msg,
+    unsigned int len)
+{
+    struct haproxy_modsecurity_htx_filter_context *ctx = filter->ctx;
+    struct htx *htx = htxbuf(&msg->chn->buf);
+    unsigned char chunk[16384];
+    size_t amount = htx_free_data_space(htx);
+
+    if (amount > sizeof(chunk)) {
+        amount = sizeof(chunk);
+    }
+    if ((uint64_t)amount > ctx->request.spool_remaining) {
+        amount = (size_t)ctx->request.spool_remaining;
+    }
+    if (amount != 0U) {
+        if (fread(chunk, 1, amount, ctx->request.spool) != amount ||
+            htx_add_last_data(htx, ist2((char *)chunk, amount)) == NULL) {
+            haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
+                "buffered request replay");
+            return -1;
+        }
+        ctx->request.spool_remaining -= amount;
+        flt_update_offsets(filter, msg->chn, (int)amount);
+    }
+    if (ctx->request.spool_remaining == 0U) {
+        if (fclose(ctx->request.spool) != 0) {
+            ctx->request.spool = NULL;
+            haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
+                "buffered request spool close");
+            return -1;
+        }
+        ctx->request.spool = NULL;
+        htx_set_eom(htx);
+        htx_to_buf(htx, &msg->chn->buf);
+        return (int)(len + amount);
+    }
+    htx_to_buf(htx, &msg->chn->buf);
+    /* The client has already supplied EOM. Further body input now comes
+     * from this file, so keep producing while space exists and request a
+     * callback when backend writes make room. */
+    msg->chn->flags |= CF_WAKE_WRITE;
+    if (amount != 0U) {
+        task_wakeup(s->task, TASK_WOKEN_MSG);
+    }
+    return (int)amount;
+}
+
+static int haproxy_modsecurity_htx_evaluate_buffered_request(
     struct stream *s, struct filter *filter, struct http_msg *msg)
 {
     struct haproxy_modsecurity_htx_filter_context *ctx = filter->ctx;
     const struct htx *htx = htxbuf(&msg->chn->buf);
 
-    /* A full channel may release HAProxy's wait analyser before EOS.
-     * EOM, not the wait analyser's result, is the admission condition. */
+    /* A full channel starts collection; it is not a request-body limit. */
     if (htx_expect_more(htx) ||
         (htx->flags & (HTX_FL_PARSING_ERROR | HTX_FL_PROCESSING_ERROR))) {
-        if (!(htx->flags & (HTX_FL_PARSING_ERROR | HTX_FL_PROCESSING_ERROR)) &&
-                (channel_htx_full(msg->chn, htx, global.tune.maxrewrite) ||
-                    sc_waiting_room(chn_prod(msg->chn)))) {
-            /* The body is larger than the buffer that has to hold it. */
-            ctx->lifecycle.error.error_class =
-                MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT;
-            ctx->lifecycle.error.phase = 2;
-            ctx->lifecycle.error.status = 413;
-        }
-        haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
-            "buffered request did not reach EOM");
-        return;
+        return haproxy_modsecurity_htx_collect_request(s, filter, msg);
     }
     if (htx->data != 0U &&
         haproxy_modsecurity_htx_append_request_payload(filter, msg, 0U,
             htx->data) != 0) {
         haproxy_modsecurity_htx_fail_closed_request_phase(s, ctx,
             "buffered request body");
-        return;
+        return 1;
     }
     (void)haproxy_modsecurity_htx_finish_request(s, filter, msg, ctx);
+    return 1;
 }
 
 static int haproxy_modsecurity_htx_handle_request_headers(
@@ -1811,6 +2142,9 @@ static int haproxy_modsecurity_htx_handle_request_headers(
     struct haproxy_modsecurity_htx_filter_context *ctx = filter->ctx;
 
     if (ctx->request.headers_seen) {
+        if (ctx->request.collecting && !ctx->request.finished) {
+            return haproxy_modsecurity_htx_collect_request(s, filter, msg);
+        }
         /* P1 is a single logical phase even when HAProxy reuses the stream or
          * retries a message.  Do not overwrite a live header snapshot or
          * create a second direct transaction for the same filter context. */
@@ -1826,7 +2160,7 @@ static int haproxy_modsecurity_htx_handle_request_headers(
             "request headers");
     } else if (!ctx->lifecycle.disabled) {
         if (ctx->config->require_complete_request) {
-            haproxy_modsecurity_htx_evaluate_buffered_request(s, filter, msg);
+            return haproxy_modsecurity_htx_evaluate_buffered_request(s, filter, msg);
         } else {
             register_data_filter(s, msg->chn, filter);
         }
@@ -1862,6 +2196,10 @@ static int haproxy_modsecurity_htx_filter_request_payload(
     }
     if (ctx->lifecycle.disabled) {
         return (int)len;
+    }
+    if (ctx->config->require_complete_request && ctx->request.finished &&
+        ctx->request.spool != NULL) {
+        return haproxy_modsecurity_htx_replay_request(s, filter, msg, len);
     }
     if (!ctx->transaction ||
         haproxy_modsecurity_htx_append_request_payload(filter, msg, offset, len) != 0) {

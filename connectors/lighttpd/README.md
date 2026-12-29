@@ -22,11 +22,13 @@ The module is repository-owned. Host provenance is in
 
 ## Phase-4 result by response type
 
-A response of up to 64 KiB waits until Phase 4 is decided. The client then
-receives the status or the redirect of the rule, in every mode. A larger
-response is forwarded while it is inspected; a late match gets the result of
-the selected mode. All four connectors follow this rule. The table, the
-exceptions, and the error statuses are in
+An ordinary response of up to 64 KiB waits for a successful Phase-4 EOS
+decision. For a healthy rule match, Safe logs the match and delivers the original
+response; Strict withholds the original and closes the entire client connection,
+including neighbouring HTTP/2 streams on this host. Off applies the native status
+or redirect. Native Reject and processing failures remain mandatory failures in
+every mode. Larger or exempt streaming responses retain their documented late
+handling. The table, exceptions, and error statuses are in
 [What the client sees when a Phase-4 rule matches](../../docs/phase4-response-result.md).
 
 On lighttpd:
@@ -44,6 +46,8 @@ On lighttpd:
 ## Redirect rules
 
 A rule with `redirect:` answers with the redirect status and the `Location`
-header in all four phases, as long as no part of the response was forwarded. A
+header before commitment in Phases 1–3 and in Off. A healthy complete small
+held Phase-4 rule follows Safe/Strict as described above; Safe preserves the
+original headers and Strict closes the connection. A
 target that contains a line break is rejected, and the client receives `400`
 without a `Location` header.

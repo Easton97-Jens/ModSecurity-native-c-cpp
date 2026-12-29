@@ -26,3 +26,24 @@
  ifneq ($(TRACE),)
    OBJS += src/calltrace.o
  endif
+--- a/include/haproxy/filters.h
++++ b/include/haproxy/filters.h
+@@ -106,2 +106,3 @@
+-int  flt_http_payload(struct stream *s, struct http_msg *msg, unsigned int len);
+-int  flt_http_end(struct stream *s, struct http_msg *msg);
++int  flt_http_payload(struct stream *s, struct http_msg *msg, unsigned int len);
++int  haproxy_modsecurity_htx_request_body_retained(struct stream *s);
++int  flt_http_end(struct stream *s, struct http_msg *msg);
+--- a/src/http_ana.c
++++ b/src/http_ana.c
+@@ -1062,3 +1062,7 @@
+- missing_data_or_waiting:
+-	/* stop waiting for data if the input is closed before the end */
+-	if (msg->msg_state < HTTP_MSG_ENDING && (s->scf->flags & (SC_FL_ABRT_DONE|SC_FL_EOS)))
++ missing_data_or_waiting:
++	/* A clean client EOF may follow a complete request retained by the
++	 * native filter. Explicit aborts and genuinely incomplete input keep
++	 * the original failure path. */
++	if (msg->msg_state < HTTP_MSG_ENDING &&
++	    ((s->scf->flags & SC_FL_ABRT_DONE) ||
++	     ((s->scf->flags & SC_FL_EOS) && !haproxy_modsecurity_htx_request_body_retained(s))))

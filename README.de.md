@@ -59,7 +59,9 @@ und native Engine-Fehler haben eigene Behandlungspfade.
 | Request-Header, Phase 1 | Nativer Block/Redirect | Nativer Block/Redirect | Nativer Block/Redirect | Nativer Block/Redirect |
 | Request-Body, Phase 2 | Nativer Block/Redirect | Nativer Block/Redirect | Nativer Block/Redirect | Nativer Block/Redirect |
 | Response-Header, Phase 3 | Nativer Block/Redirect | Nativer Block/Redirect | Nativer Block/Redirect | Nativer Block/Redirect |
-| Gehaltene Antwort, Phase 4 vor Commit | Nativer Status/Redirect | Nativer Status/Redirect | Nativer Status/Redirect | Nativer Status/Redirect |
+| Gewöhnliche gehaltene Antwort, gesunde P4 in Safe | Loggen; Originalantwort | Loggen; Originalantwort | Loggen; Originalantwort | Loggen; Originalantwort |
+| Gewöhnliche gehaltene Antwort, gesunde P4 in Strict | Gesamte Verbindung schließen | Gesamte Verbindung schließen | Gesamte Verbindung schließen | Gesamte Verbindung schließen |
+| Gehaltene Antwort, gesunde P4 in Off | Nativer Status/Redirect | Nativer Status/Redirect | Nativer Status/Redirect | Nativer Status/Redirect |
 | Bereits begonnene Antwort, gesunde späte Regel in Safe | Loggen; Original läuft weiter | Loggen; Original läuft weiter | Loggen; Original läuft weiter | Loggen; Original läuft weiter |
 | Bereits begonnene Antwort, späte Regel in Strict | Host-/Stream-Abbruch | Host-/Stream-Abbruch | Host-/Stream-Abbruch | Host-/Stream-Abbruch |
 | HTTP/1.1 | Nativer Pfad | Nativer Pfad | Nativer Pfad | Nativer Pfad |
@@ -67,8 +69,9 @@ und native Engine-Fehler haben eigene Behandlungspfade.
 | HTTP/3 | Kein nativer Hostpfad | `--with-http_v3_module` und QUIC-TLS | QUIC-fähiger Hostbuild | Kein nativer Hostpfad |
 | Separater WAF-Dienst | Nicht erforderlich | Nicht erforderlich | Nicht erforderlich | Nicht erforderlich |
 
-Das veröffentlichte Verhalten kleiner Antworten setzt vor dem Commit in Safe,
-Strict und Off den nativen Status/Redirect um. Ein später Abbruch kann bereits
+Bei einer gesunden vollständigen kleinen gehaltenen Antwort erhält Safe das
+Original; Strict schließt die gesamte Clientverbindung einschließlich
+benachbarter multiplexter Streams. Off setzt nativen Status/Redirect um. Ein später Abbruch kann bereits
 gesendete Bytes nicht zurückholen; seine Verbindungs-/Streamwirkung hängt von
 Host und Protokoll ab. Native Reject-Ergebnisse und echte Verarbeitungsfehler
 werden getrennt vom Loggen gesunder Safe-Regeltreffer durchgesetzt. Requestgröße
@@ -352,8 +355,8 @@ Streaming-Responses und hostspezifische Ausnahmen brauchen ihre dokumentierte Ro
 
 | Modus | Zulässige Entscheidung vor Commitment | Zulässige späte Regelentscheidung nach Commitment |
 | --- | --- | --- |
-| `safe` | Nativen Status/Redirect anwenden | Bereits begonnene Response erhalten und späten Treffer protokollieren |
-| `strict` | Nativen Status/Redirect anwenden | Unterstützte Abbruchaktion des ausgewählten Hosts verwenden |
+| `safe` | Gesunde vollständige gehaltene Originalantwort erhalten; Regel protokollieren | Bereits begonnene Response erhalten und späten Treffer protokollieren |
+| `strict` | Gesunde vollständige gehaltene Originalantwort zurückhalten und gesamte Verbindung schließen | Unterstützte Abbruchaktion des ausgewählten Hosts verwenden |
 | `off` | Native Interventionsbehandlung anwenden | Nativen Interventions-/Fehlerpfad einschließlich seines Abbruchverhaltens erhalten |
 
 `off` schaltet weder Regeln noch Response-Inspection ab.

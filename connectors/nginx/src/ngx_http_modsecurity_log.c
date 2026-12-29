@@ -211,6 +211,43 @@ ngx_http_modsecurity_log_request_body_transport(ngx_http_modsecurity_ctx_t *ctx)
         "modsecurity request transport log write failed");
 }
 
+/* Host-reported connection cancellation may stop a neighbouring response
+ * before P3/P4. Preserve that terminal cause without inventing phase EOS.
+ * A bare missing phase, upstream error, or earlier native failure is not
+ * evidence of cancellation and must keep the ordinary strict finish path. */
+static void
+ngx_http_modsecurity_log_response_transport(ngx_http_modsecurity_ctx_t *ctx)
+{
+    ngx_http_request_t *r = ctx->r;
+    ngx_uint_t host_status;
+    int cancelled;
+
+    if (!ctx->contract_initialized || !ctx->request_body_processed ||
+        ctx->contract.error_class != MSCONNECTOR_TRANSACTION_ERROR_NONE ||
+        msconnector_transaction_contract_can_finish(&ctx->contract)) {
+        return;
+    }
+    host_status = r->err_status ? r->err_status : r->headers_out.status;
+    if (r->connection->read == NULL) {
+        return;
+    }
+    cancelled = host_status == NGX_HTTP_CLIENT_CLOSED_REQUEST &&
+        (r->connection->error || r->connection->read->eof ||
+         r->connection->read->error);
+#if (NGX_HTTP_V3)
+    /* QUIC teardown can log a pending neighbour before an HTTP status is
+     * assigned. Require the host's close and both stream-error observations;
+     * a missing phase or an isolated failed read is insufficient. */
+    cancelled = cancelled || (host_status == 0U &&
+        r->connection->quic != NULL && r->connection->close &&
+        r->connection->read->error && r->connection->write != NULL &&
+        r->connection->write->error);
+#endif
+    if (cancelled) {
+        (void)msconnector_transaction_contract_cancel(&ctx->contract, 0, 0U);
+    }
+}
+
 /* An interrupted response has no host EOS: run native P4 on the bytes
  * already supplied before audit, without applying an intervention to the
  * committed response or claiming a completed canonical body inspection. */
@@ -314,6 +351,7 @@ ngx_http_modsecurity_log_context(ngx_http_modsecurity_ctx_t *ctx)
             "ModSecurity: native logging transaction is unavailable");
     }
     ngx_http_modsecurity_log_request_body_transport(ctx);
+    ngx_http_modsecurity_log_response_transport(ctx);
     if (ngx_http_modsecurity_audit_incomplete_response(ctx) != NGX_OK) {
         contract_valid = 0;
         (void)ngx_http_modsecurity_logging_failure(r, ctx,

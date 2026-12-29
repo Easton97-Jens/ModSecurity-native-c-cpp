@@ -64,12 +64,15 @@ Signal. `ProcessPartial`, eine Regelintervention bei EOS und ein Enginefehler
 bleiben getrennt. Nach vorherigem FLUSH-/Body-Commit versiegelt Apache die
 Ausgabe und bricht in jedem Modus einschließlich Safe ab; nativer Status und
 erste Ursache bleiben erhalten, ohne eine zweite HTTP-Antwort zu behaupten.
-Nur eine gesunde, abgeschlossene und bereits committete P4-Regelintervention
+Nur eine gesunde abgeschlossene P4-Regelintervention mit bereits committeter
+oder gewöhnlicher vollständig gehaltener kleiner Antwort
 qualifiziert sich für die Ausnahme optionaler Ereignisse im
 [gemeinsamen Transaktionsvertrag](../common/docs/transaction-phase-contract.de.md#optionale-späte-safe-regelereignisse).
 
 Builds und Komponentencontracts belegen keine vollständige gehostete
 HTTP/1–HTTP/3-, Buffer-Ownership- oder Late-Abort-Abnahme. Die
 [Matrix der nativen Profile](body-inspection-review-matrix.de.md) beschreibt die
-Routengrenzen; aktuelle Ergebnisse stehen im
-[aktuellen Abschluss von PR #382](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.de.md).
+Routengrenzen; der historische
+[Abschluss von PR #382](https://github.com/Easton97-Jens/ModSecurity-conector/blob/48c4672dc07458411288570515bb8357f1e9e581/docs/pr-382-merge-readiness.de.md)
+beschreibt seine damalige Revision. Die quellgebundenen Kandidatennachweise
+dieser Änderung stehen in ihrem [Change Record](../reports/audits/change-records/CR-20261228-held-policy-request-spool.de.md).

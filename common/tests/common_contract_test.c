@@ -24,6 +24,7 @@
 #include "msconnector/memory.h"
 #include "msconnector/request_helpers.h"
 #include "msconnector/resource_limits.h"
+#include "msconnector/response_hold.h"
 #include "msconnector/rule_id.h"
 
 #define HEADER(name, value) {name, sizeof(name) - 1U, value, sizeof(value) - 1U}
@@ -317,7 +318,25 @@ static void chain_hashes_flags_as_booleans(void) {
     assert(msconnector_integrity_event_hash(&event, 0U) != expected);
 }
 
+static void held_response_rule_policy(void) {
+    assert(msconnector_response_hold_rule_action(MSCONNECTOR_PHASE4_MODE_SAFE) ==
+        MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY);
+    assert(msconnector_response_hold_rule_action(MSCONNECTOR_PHASE4_MODE_STRICT) ==
+        MSCONNECTOR_LATE_INTERVENTION_ABORT_CONNECTION);
+    assert(msconnector_response_hold_rule_action(MSCONNECTOR_PHASE4_MODE_OFF) ==
+        MSCONNECTOR_LATE_INTERVENTION_DENY_IF_POSSIBLE);
+    assert(msconnector_response_hold_rule_action(MSCONNECTOR_PHASE4_MODE_UNSET) ==
+        MSCONNECTOR_LATE_INTERVENTION_DENY_IF_POSSIBLE);
+    assert(msconnector_response_hold_rule_action((enum msconnector_phase4_mode)99) ==
+        MSCONNECTOR_LATE_INTERVENTION_DENY_IF_POSSIBLE);
+    assert(msconnector_response_hold_exempt_type("Text/Event-Stream; charset=utf-8", 32U));
+    assert(msconnector_response_hold_exempt_type("application/grpc+proto", 22U));
+    assert(!msconnector_response_hold_exempt_type("text/plain", 10U));
+    assert(!msconnector_response_hold_exempt_type(NULL, 0U));
+}
+
 int main(void) {
+    held_response_rule_policy();
     decisions_match_their_status();
     mappers_fail_closed();
     limits_and_guards();

@@ -24,11 +24,14 @@ stehen in [ORIGIN](ORIGIN.de.md) und
 
 ## Phase-4-Ergebnis je Antworttyp
 
-Eine Antwort bis 64 KiB wartet, bis Phase 4 entschieden ist. Der Client erhält
-dann in jedem Modus den Status oder die Weiterleitung der Regel. Eine größere
-Antwort wird weitergeleitet, während sie geprüft wird; für einen späten Treffer
-gilt der gewählte Modus. Alle vier Connectoren folgen dieser Regel. Tabelle,
-Ausnahmen und Fehlerstatus stehen in
+Eine gewöhnliche Antwort bis 64 KiB wartet auf die erfolgreiche Phase-4-
+Entscheidung am echten Bodyende. Bei einem gesunden Regeltreffer protokolliert
+Safe und liefert die Originalantwort. Strict hält das Original zurück und
+schließt die gesamte Clientverbindung einschließlich benachbarter HTTP/2- oder
+HTTP/3-Streams. Off setzt nativen Status oder Redirect um. Natives Reject und
+Verarbeitungsfehler bleiben in jedem Modus verbindliche Fehler. Größere und
+ausgenommene Streaming-Antworten behalten die dokumentierte späte Behandlung.
+Tabelle, Ausnahmen und Fehlerstatus stehen in
 [Was der Client sieht, wenn eine Phase-4-Regel anschlägt](../../docs/phase4-response-result.de.md).
 
 Bei HAProxy gilt:
@@ -38,10 +41,19 @@ Bei HAProxy gilt:
   HAProxy beim Start und gibt jede Antwort frei, die nicht hineinpasst.
 - Damit das Backend eine Anfrage erst nach der Entscheidung von Phase 2
   erhält, `option http-buffer-request` im Proxy und `request-body-mode
-  buffered` am Filter setzen. Die Beispielkonfigurationen tun das. Ein Body,
-  der nicht in den Puffer passt, erhält dann `413`. Ohne diese Einstellungen
-  wird der Body weitergeleitet, während er geprüft wird. Ein P2-Treffer kann
-  dann kommen, nachdem das Backend die Anfrage erhalten hat.
+  buffered` am Filter setzen. Die Beispielkonfigurationen tun das. Vollständige
+  Requests, die in HTX passen, behalten den Speicherpfad. Daten, die für neue
+  Bytes aus HTX entnommen werden müssen, werden schrittweise geprüft und in
+  einer privaten, sofort entlinkten temporären Datei gehalten. Header und Body erreichen das Backend
+  erst nach P2-Allow; erlaubte Bytes werden geordnet durch den begrenzten
+  HTX-Puffer wiedergegeben. `tune.bufsize` begrenzt nicht die Request-Bodygröße:
+  Sein Überschreiten allein erzeugt weder `503` noch ein ersatzweises `413`.
+  Native `SecRequestBodyLimit`, `SecRequestBodyNoFilesLimit` und
+  Reject/ProcessPartial bestimmen weiterhin die WAF-Policy. Im echten
+  Dienstbetrieb sind ein beschreibbares vertrauenswürdiges `TMPDIR`
+  (standardmäßig `/tmp`), Speicherplatz und Dateideskriptoren bereitzustellen.
+  Speicher-, I/O- und Timeoutfehler bleiben harte Fehler. Im Modus streamed
+  kann die Weiterleitung vor der P2-Entscheidung beginnen.
 - `filter modsecurity-htx` im Frontend und vor `filter compression`
   deklarieren. Die Filter laufen in dieser Reihenfolge, und hinter dem
   Kompressionsfilter sähen die Regeln nur komprimierte Bytes. HAProxy startet

@@ -11,13 +11,16 @@ response of up to 64 KiB (65536 bytes) waits until Phase 4 is decided.**
 
 | Response | `safe` | `strict` | `off` (default) |
 | --- | --- | --- | --- |
-| Up to 64 KiB | Status or redirect of the rule | Status or redirect of the rule | Status or redirect of the rule |
+| Ordinary, complete body up to 64 KiB | Log the healthy rule match; deliver original status, headers and body | Withhold the original response and close the entire connection | Status or redirect of the rule |
 | Larger, a part was already forwarded | Complete response with its original status; the match is logged | The response is cut off | The response is cut off |
 
 - The size counts body bytes, whether the backend sends a `Content-Length`,
   chunks, or closes the connection at the end.
-- "Cut off" means: HTTP/1 closes the connection, HTTP/2 and HTTP/3 reset the
-  one affected stream. Bytes that were already sent cannot be recalled.
+- Held Strict means a physical connection close, including neighbouring
+  HTTP/2 or HTTP/3 streams; a reset of only the matching stream is insufficient.
+  The host-action event has `visible_http_status=0` when no response was sent.
+- For a larger response already forwarded, "cut off" uses the supported host
+  connection/stream termination. Bytes already sent cannot be recalled.
 - Without a `Content-Length`, the client may already have every body byte when
   the decision falls, because the end of the response is not known earlier. It
   can still tell that the response is invalid: the final chunk is missing, the
@@ -47,6 +50,12 @@ late match gets the result of the second table row.
 - lighttpd: a backend response that asks for incremental delivery
 
 ## Errors while a response is held
+
+The Safe exception applies only to a healthy, correlated rule decision after
+all four phases and real engine EOS complete. Native body-limit Reject, engine
+errors, transport failures and earlier mandatory event failures remain errors.
+Optional Safe event-write failures produce a warning; native audit and cleanup
+still execute exactly once. A missing event does not prove a successful write.
 
 | Event | Status for the client |
 | --- | --- |

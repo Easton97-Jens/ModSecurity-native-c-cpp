@@ -3,11 +3,27 @@
 #define MSCONNECTOR_RESPONSE_HOLD_H
 
 #include <stddef.h>
+#include "msconnector/options.h"
+#include "msconnector/late_intervention.h"
 
 /* Every connector keeps a response of up to this many body bytes back until
- * Phase 4 is decided, so that a rule can still change the status. A larger
+ * Phase 4 is decided, so that its mode can select the rule action. A larger
  * response is released and gets the late intervention of its phase4 mode. */
 #define MSCONNECTOR_RESPONSE_HOLD_LIMIT 65536U
+
+/* Only for a healthy ordinary P4 rule on a complete, held response. Native
+ * errors and body-limit rejection retain their own enforcement paths. */
+static inline msconnector_late_intervention_action
+msconnector_response_hold_rule_action(enum msconnector_phase4_mode mode)
+{
+    if (mode == MSCONNECTOR_PHASE4_MODE_SAFE) {
+        return MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY;
+    }
+    if (mode == MSCONNECTOR_PHASE4_MODE_STRICT) {
+        return MSCONNECTOR_LATE_INTERVENTION_ABORT_CONNECTION;
+    }
+    return MSCONNECTOR_LATE_INTERVENTION_DENY_IF_POSSIBLE;
+}
 
 /* Whether a media type is delivered piece by piece by intent. Such a response
  * can stay open without ever reaching the limit and must not be held. */

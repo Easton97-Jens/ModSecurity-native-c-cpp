@@ -47,3 +47,14 @@ Binary, Regeln, Status-/Aktionsbeobachtungen und Laufkennung belegen. Siehe
 [Tests](../testing-and-evidence.de.md),
 [Body-Inspection](../body-inspection-review-matrix.de.md) und
 [Capabilities](../../connectors/haproxy/capabilities.json).
+
+## Speicher für gehaltene Requests
+
+Vollständige in HTX passende Requests behalten den Speicherpfad. Größere
+schrittweise Holds verwenden privaten temporären Speicher und begrenzte
+HTX-Wiedergabe. `tune.bufsize` ist damit keine Gesamtgrenze für Request-Bodys.
+Für Backend-Isolation vor P2 bleiben `option http-buffer-request` und
+`request-body-mode buffered` erforderlich. Die nativen Engine-Body-Limits
+bleiben maßgeblich. Temporärverzeichnis, Speicherplatz und Deskriptoren für den
+Dienst sind wie in der [Connector-README](../../connectors/haproxy/README.de.md)
+bereitzustellen.
