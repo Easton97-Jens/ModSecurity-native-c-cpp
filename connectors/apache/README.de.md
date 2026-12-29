@@ -295,17 +295,21 @@ bezeichnet weder H1 noch H2 als bestanden.
 
 ## Phase-4-Ergebnis je Antworttyp
 
-Eine Antwort bis 64 KiB wartet, bis Phase 4 entschieden ist. Der Client erhält
-dann in jedem Modus den Status oder die Weiterleitung der Regel. Eine größere
-Antwort wird weitergeleitet, während sie geprüft wird; für einen späten Treffer
-gilt der gewählte Modus. Alle vier Connectoren folgen dieser Regel. Tabelle,
-Ausnahmen und Fehlerstatus stehen in
+Eine gewöhnliche Antwort bis 64 KiB wartet auf die erfolgreiche Phase-4-
+Entscheidung am echten Bodyende. Bei einem gesunden Regeltreffer protokolliert
+Safe und liefert die Originalantwort. Strict hält das Original zurück und
+schließt die gesamte Clientverbindung einschließlich benachbarter HTTP/2-Streams
+dieses Hosts. Off setzt nativen Status oder Redirect um. Natives Reject und
+Verarbeitungsfehler bleiben in jedem Modus verbindliche Fehler. Größere und
+ausgenommene Streaming-Antworten behalten die dokumentierte späte Behandlung.
+Tabelle, Ausnahmen und Fehlerstatus stehen in
 [Was der Client sieht, wenn eine Phase-4-Regel anschlägt](../../docs/phase4-response-result.de.md).
 
 Bei Apache gilt:
 
-- Auch eine große statische Datei erhält den Status der Regel, weil die ganze
-  Datei den Filter erreicht, bevor ihr erstes Byte weitergeleitet wird.
+- Eine statische Datei über 64 KiB kann den nativen Regelstatus erhalten, wenn
+  Apache die ganze Antwort vor dem ersten Commit präsentiert. Gesunde kleine
+  gehaltene Antworten folgen der oben beschriebenen Safe-/Strict-Policy.
 - `strict` und `off` halten auch bei einer größeren Backend-Antwort mit
   `Content-Length` die letzten Bytes zurück. Der Client hat deshalb nie die
   vollständige Antwort.

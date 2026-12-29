@@ -638,17 +638,21 @@ ngx_http_modsecurity_collect_native_intervention(Transaction *transaction,
     return native_result;
 }
 
-/* Safe/Strict Phase 4 owns late dispatch. A successfully collected rule must
- * not be converted to a technical error by trying to replace committed HTTP
- * headers first. Off retains the legacy native host-dispatch path. */
+/* Safe/Strict Phase 4 owns committed and complete held rule dispatch. Do not
+ * mutate pending response headers or native status before that policy runs.
+ * Off retains the native host-dispatch path. */
 static int
 ngx_http_modsecurity_defer_late_phase4_intervention(const ngx_http_request_t *r,
     const ngx_http_modsecurity_ctx_t *ctx, const ngx_http_modsecurity_conf_t *mcf)
 {
-    return r->header_sent && ctx->contract.last_completed_phase ==
-        MSCONNECTOR_PHASE_RESPONSE_BODY &&
+    return ctx->contract.last_completed_phase == MSCONNECTOR_PHASE_RESPONSE_BODY &&
         (mcf->phase4_mode == MSCONNECTOR_PHASE4_MODE_SAFE ||
-         mcf->phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT);
+         mcf->phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT) &&
+        (r->header_sent || (ctx->phase4_precommit_active &&
+            ctx->response_headers_pending && ctx->native_response_body_eos &&
+            ctx->response_body_bytes_seen <= MSCONNECTOR_RESPONSE_HOLD_LIMIT &&
+            ctx->contract.active_phase == -1 &&
+            ctx->contract.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE));
 }
 
 static void

@@ -168,7 +168,7 @@ struct msconnector_runtime_transaction {
         int finish_attempted;
         msconnector_error_code finish_error;
         int finished;
-        /* Set only by a validated late Safe P4 rule event. A failed optional
+        /* Set only by a validated Safe P4 rule event. A failed optional
          * event is diagnosed once and never becomes a sticky processing error. */
         int optional_safe_rule;
         msconnector_error_code optional_event_error;

@@ -727,11 +727,13 @@ budget; engine policy and accounting/file-read safety checks continue to apply.
 
 ## Phase-4 result by response type
 
-A response of up to 64 KiB waits until Phase 4 is decided. The client then
-receives the status or the redirect of the rule, in every mode. A larger
-response is forwarded while it is inspected; a late match gets the result of
-the selected mode. All four connectors follow this rule. The table, the
-exceptions, and the error statuses are in
+An ordinary response of up to 64 KiB waits for a successful Phase-4 EOS
+decision. For a healthy rule match, Safe logs the match and delivers the original
+response; Strict withholds the original and closes the entire client connection,
+including neighbouring HTTP/2 or HTTP/3 streams. Off applies the native status
+or redirect. Native Reject and processing failures remain mandatory failures in
+every mode. Larger or exempt streaming responses retain their documented late
+handling. The table, exceptions, and error statuses are in
 [What the client sees when a Phase-4 rule matches](../../docs/phase4-response-result.md).
 
 On NGINX:

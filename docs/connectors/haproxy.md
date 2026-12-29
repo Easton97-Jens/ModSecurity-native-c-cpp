@@ -46,3 +46,13 @@ rules, status/action observations, and run identity. See
 [testing](../testing-and-evidence.md),
 [body inspection](../body-inspection-review-matrix.md), and
 [capabilities](../../connectors/haproxy/capabilities.json).
+
+## Buffered request storage
+
+Complete requests that fit in HTX keep the in-memory path. Larger incremental
+holds use private temporary storage and bounded HTX replay, rather than making
+`tune.bufsize` a total request-body limit. Keep
+`option http-buffer-request` and `request-body-mode buffered` for pre-P2 backend
+isolation. Engine body-limit directives remain authoritative. Configure the
+service temporary directory, storage and descriptor resources as described in
+the [connector README](../../connectors/haproxy/README.md).

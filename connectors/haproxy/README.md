@@ -24,11 +24,13 @@ in [ORIGIN](ORIGIN.md) and
 
 ## Phase-4 result by response type
 
-A response of up to 64 KiB waits until Phase 4 is decided. The client then
-receives the status or the redirect of the rule, in every mode. A larger
-response is forwarded while it is inspected; a late match gets the result of
-the selected mode. All four connectors follow this rule. The table, the
-exceptions, and the error statuses are in
+An ordinary response of up to 64 KiB waits for a successful Phase-4 EOS
+decision. For a healthy rule match, Safe logs the match and delivers the original
+response; Strict withholds the original and closes the entire client connection,
+including neighbouring HTTP/2 or HTTP/3 streams. Off applies the native status
+or redirect. Native Reject and processing failures remain mandatory failures in
+every mode. Larger or exempt streaming responses retain their documented late
+handling. The table, exceptions, and error statuses are in
 [What the client sees when a Phase-4 rule matches](../../docs/phase4-response-result.md).
 
 On HAProxy:
@@ -38,10 +40,17 @@ On HAProxy:
   the value is smaller, and then releases every response that does not fit.
 - To keep a request away from the backend until Phase 2 is decided, set
   `option http-buffer-request` in the proxy and `request-body-mode buffered` on
-  the filter. The example configurations do this. A body that does not fit into
-  the buffer then gets `413`. Without these settings the body is forwarded
-  while it is inspected, and a P2 match can arrive after the backend has
-  received the request.
+  the filter. The example configurations do this. Complete requests that fit
+  in HTX retain the in-memory path. Data that must leave HTX to make room is
+  inspected incrementally and retained in a private, immediately unlinked
+  temporary file. Headers and body stay away from the backend until P2 allows
+  them; allowed bytes are replayed in order through the bounded HTX buffer.
+  `tune.bufsize` is not a request-body size limit: exceeding it alone does not
+  produce `503` or a replacement `413`. Native `SecRequestBodyLimit`,
+  `SecRequestBodyNoFilesLimit` and Reject/ProcessPartial still own WAF policy.
+  Provision a writable trusted `TMPDIR` (default `/tmp`), disk space and file
+  descriptors in the actual service environment. Storage, I/O and timeout
+  failures remain hard failures. Streamed mode can forward before P2 decides.
 - Declare `filter modsecurity-htx` in the frontend and before
   `filter compression`. Filters run in this order, and behind the compression
   filter the rules would only see compressed bytes. HAProxy refuses to start

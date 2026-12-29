@@ -813,6 +813,9 @@ const char *msconnector_event_default_message(const char *message_id) {
     if (strcmp(message_id, MSCONN_EVENT_BODY_LIMIT) == 0) {
         return "Body inspection limit exceeded.";
     }
+    if (strcmp(message_id, MSCONN_EVENT_PHASE4_INTERVENTION) == 0) {
+        return "Phase 4 rule requested a response intervention.";
+    }
     if (strcmp(message_id, MSCONN_EVENT_PHASE4_LATE_INTERVENTION) == 0) {
         return "Phase 4 intervention occurred after response output started.";
     }
@@ -876,6 +879,7 @@ const char *msconnector_event_default_level(const char *message_id) {
     if (strcmp(message_id, MSCONN_EVENT_REQUEST_BLOCKED) == 0 ||
         strcmp(message_id, MSCONN_EVENT_RESPONSE_BLOCKED) == 0 ||
         strcmp(message_id, MSCONN_EVENT_BODY_LIMIT) == 0 ||
+        strcmp(message_id, MSCONN_EVENT_PHASE4_INTERVENTION) == 0 ||
         strcmp(message_id, MSCONN_EVENT_PHASE4_LATE_INTERVENTION) == 0 ||
         strcmp(message_id, MSCONN_EVENT_UNSUPPORTED_CAPABILITY) == 0) {
         return "warn";

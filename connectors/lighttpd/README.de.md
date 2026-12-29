@@ -23,11 +23,14 @@ Das Modul ist repository-eigen. Die Hostherkunft steht in
 
 ## Phase-4-Ergebnis je Antworttyp
 
-Eine Antwort bis 64 KiB wartet, bis Phase 4 entschieden ist. Der Client erhält
-dann in jedem Modus den Status oder die Weiterleitung der Regel. Eine größere
-Antwort wird weitergeleitet, während sie geprüft wird; für einen späten Treffer
-gilt der gewählte Modus. Alle vier Connectoren folgen dieser Regel. Tabelle,
-Ausnahmen und Fehlerstatus stehen in
+Eine gewöhnliche Antwort bis 64 KiB wartet auf die erfolgreiche Phase-4-
+Entscheidung am echten Bodyende. Bei einem gesunden Regeltreffer protokolliert
+Safe und liefert die Originalantwort. Strict hält das Original zurück und
+schließt die gesamte Clientverbindung einschließlich benachbarter HTTP/2-Streams
+dieses Hosts. Off setzt nativen Status oder Redirect um. Natives Reject und
+Verarbeitungsfehler bleiben in jedem Modus verbindliche Fehler. Größere und
+ausgenommene Streaming-Antworten behalten die dokumentierte späte Behandlung.
+Tabelle, Ausnahmen und Fehlerstatus stehen in
 [Was der Client sieht, wenn eine Phase-4-Regel anschlägt](../../docs/phase4-response-result.de.md).
 
 Bei lighttpd gilt:
@@ -42,7 +45,9 @@ Bei lighttpd gilt:
 
 ## Redirect-Regeln
 
-Eine Regel mit `redirect:` antwortet in allen vier Phasen mit dem Status der
-Weiterleitung und dem `Location`-Header, solange noch kein Teil der Antwort
-weitergeleitet wurde. Ein Ziel mit einem Zeilenumbruch wird abgelehnt; der
+Eine Regel mit `redirect:` antwortet vor dem Commit in Phasen 1–3 und in Off
+mit Redirectstatus und `Location`-Header. Eine gesunde vollständige kleine
+gehaltene P4-Antwort folgt der oben beschriebenen Safe-/Strict-Policy: Safe
+erhält Originalheader, Strict schließt die Verbindung. Ein Ziel mit einem
+Zeilenumbruch wird abgelehnt; der
 Client erhält dann `400` ohne `Location`-Header.

@@ -2,6 +2,7 @@
 /* Common runtime module: event metadata and the JSONL decision, terminal and cleanup events. */
 #include "msconnector_runtime_internal.h"
 #include "msconnector/json_escape.h"
+#include "msconnector/response_hold.h"
 
 static int utc_calendar_time(time_t now, struct tm *utc) {
     if (utc == NULL) {
@@ -164,14 +165,25 @@ static void populate_event_host_action(
     }
     event->decision.actual_action = msconnector_decision_action_name(
         host_action->actual_action);
-    if (host_action->visible_http_status != 0) {
-        event->http.visible_http_status = host_action->visible_http_status;
-    }
+    /* A validated transport-only outcome explicitly has no HTTP status.
+     * Keep zero rather than the original response's provisional status. */
+    event->http.visible_http_status = host_action->visible_http_status;
     event->http.transport_result = host_action->transport_result;
     event->flags.connection_aborted = host_action->connection_aborted != 0;
     event->protocol.stream_reset = host_action->actual_action ==
         MSCONNECTOR_DECISION_ACTION_STREAM_RESET;
 }
+static int complete_held_response(
+    const msconnector_runtime_transaction *transaction) {
+    return !transaction->response_headers_sent && !transaction->response_body_started &&
+        !transaction->contract.response_committed && transaction->response_body.finished &&
+        transaction->response_body.bytes_seen <= MSCONNECTOR_RESPONSE_HOLD_LIMIT &&
+        transaction->response_original_status >= 200 &&
+        strcmp(transaction->metadata.request_method, "CONNECT") != 0 &&
+        !msconnector_response_hold_exempt_type(transaction->metadata.response_content_type,
+            strlen(transaction->metadata.response_content_type));
+}
+
 /* A positive mode flag alone never makes an event optional. Keep the
  * completed native P4 and matching canonical rule decision as the authority,
  * including during later audit/cleanup bookkeeping. */
@@ -184,8 +196,9 @@ static int optional_safe_rule_context(
     return transaction->runtime->config.phase4_mode == MSCONNECTOR_PHASE4_MODE_SAFE &&
         contract->mode == MSCONNECTOR_TRANSACTION_MODE_SAFE &&
         transaction->event_write_failed == MSCONNECTOR_ERROR_NONE &&
-        (transaction->response_headers_sent || transaction->response_body_started) &&
-        contract->response_committed && transaction->response_body.finished &&
+        (((transaction->response_headers_sent || transaction->response_body_started) &&
+          contract->response_committed) || complete_held_response(transaction)) &&
+        transaction->response_body.finished &&
         transaction->response_headers_processed && transaction->native_body_limit_status == 0 &&
         contract->active_phase == -1 &&
         contract->last_completed_phase == MSCONNECTOR_PHASE_RESPONSE_BODY &&
@@ -291,7 +304,7 @@ static int write_transaction_event_jsonl(
     if (optional && (write_error.code == MSCONNECTOR_ERROR_IO ||
             write_error.code == MSCONNECTOR_ERROR_EVENT_TOO_LARGE)) {
         transaction->completion.optional_event_error = write_error.code;
-        (void)fprintf(stderr, "msconnector warning: optional late Safe event log failed: %s\n",
+        (void)fprintf(stderr, "msconnector warning: optional Safe rule event log failed: %s\n",
             msconnector_error_default_message(write_error.code));
         if (error != NULL) msconnector_error_init(error);
         return RUNTIME_EVENT_DROPPED;
@@ -390,8 +403,20 @@ int emit_decision_event(
     event.request.client_ip = transaction->metadata.request_client_ip;
     populate_event_body(&event, transaction, decision);
     populate_event_response_state(&event, transaction);
-    if (decision->late_intervention || optional) {
+    if (decision->phase == MSCONNECTOR_PHASE_RESPONSE_BODY &&
+        decision->status == MSCONNECTOR_STATUS_BLOCKED && !decision->body_limit &&
+        transaction->contract.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE &&
+        complete_held_response(transaction) &&
+        runtime->config.phase4_mode != MSCONNECTOR_PHASE4_MODE_OFF) {
+        event.meta.message_id = MSCONN_EVENT_PHASE4_INTERVENTION;
+        event.meta.message = msconnector_event_default_message(event.meta.message_id);
+        event.meta.event = "phase4_intervention";
+    }
+    if (decision->late_intervention || (optional &&
+            (transaction->response_headers_sent || transaction->response_body_started))) {
         event.flags.late_intervention = 1;
+    }
+    if (decision->phase == MSCONNECTOR_PHASE_RESPONSE_BODY) {
         event.flags.late_intervention_mode = phase4_mode_name(
             runtime->config.phase4_mode);
     }

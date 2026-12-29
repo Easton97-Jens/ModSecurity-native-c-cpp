@@ -281,17 +281,20 @@ either H1 or H2 as passed.
 
 ## Phase-4 result by response type
 
-A response of up to 64 KiB waits until Phase 4 is decided. The client then
-receives the status or the redirect of the rule, in every mode. A larger
-response is forwarded while it is inspected; a late match gets the result of
-the selected mode. All four connectors follow this rule. The table, the
-exceptions, and the error statuses are in
+An ordinary response of up to 64 KiB waits for a successful Phase-4 EOS
+decision. For a healthy rule match, Safe logs the match and delivers the original
+response; Strict withholds the original and closes the entire client connection,
+including neighbouring HTTP/2 streams on this host. Off applies the native status
+or redirect. Native Reject and processing failures remain mandatory failures in
+every mode. Larger or exempt streaming responses retain their documented late
+handling. The table, exceptions, and error statuses are in
 [What the client sees when a Phase-4 rule matches](../../docs/phase4-response-result.md).
 
 On Apache:
 
-- A static file of any size still gets the status of the rule, because the
-  whole file reaches the filter before its first byte is forwarded.
+- A static file larger than 64 KiB may still receive the native rule status if
+  Apache presents the whole response before any byte is committed. Healthy
+  small held responses follow the Safe/Strict policy above.
 - `strict` and `off` also withhold the last bytes of a larger backend response
   with a `Content-Length`, so the client never has the complete response.
 - Apache httpd offers HTTP/1.1 and, with `mod_http2`, HTTP/2. It has no HTTP/3.

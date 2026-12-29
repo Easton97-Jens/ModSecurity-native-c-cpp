@@ -58,7 +58,9 @@ native engine failures have their own handling.
 | Request headers, Phase 1 | Native block/redirect | Native block/redirect | Native block/redirect | Native block/redirect |
 | Request body, Phase 2 | Native block/redirect | Native block/redirect | Native block/redirect | Native block/redirect |
 | Response headers, Phase 3 | Native block/redirect | Native block/redirect | Native block/redirect | Native block/redirect |
-| Held response, Phase 4 before commitment | Native status/redirect | Native status/redirect | Native status/redirect | Native status/redirect |
+| Held ordinary response, healthy P4 in Safe | Log; original response | Log; original response | Log; original response | Log; original response |
+| Held ordinary response, healthy P4 in Strict | Entire connection closes | Entire connection closes | Entire connection closes | Entire connection closes |
+| Held response, healthy P4 in Off | Native status/redirect | Native status/redirect | Native status/redirect | Native status/redirect |
 | Committed response, healthy late rule in Safe | Log; original continues | Log; original continues | Log; original continues | Log; original continues |
 | Committed response, late rule in Strict | Host/stream abort | Host/stream abort | Host/stream abort | Host/stream abort |
 | HTTP/1.1 | Native path | Native path | Native path | Native path |
@@ -66,8 +68,9 @@ native engine failures have their own handling.
 | HTTP/3 | No native host route | `--with-http_v3_module` and QUIC TLS | QUIC-enabled host build | No native host route |
 | Separate WAF service | Not required | Not required | Not required | Not required |
 
-The published small-response behavior applies the native status/redirect in
-Safe, Strict and Off before commitment. A late abort cannot recall bytes already
+For a healthy, complete small held response, Safe preserves the original and
+Strict closes the entire client connection, including neighbouring multiplexed
+streams. Off applies the native status/redirect. A late abort cannot recall bytes already
 sent; its connection/stream effect depends on the host and protocol.
 Native Reject and genuine processing failures are enforced separately from
 healthy Safe rule logging. Request-size and concurrency values belong to the
@@ -348,8 +351,8 @@ Streaming responses and host-specific exceptions need their documented route.
 
 | Mode | Eligible decision before commitment | Eligible late rule decision after commitment |
 | --- | --- | --- |
-| `safe` | Apply the native status/redirect | Preserve the committed response and record the late match |
-| `strict` | Apply the native status/redirect | Use the selected host's supported abort/cut-off action |
+| `safe` | Preserve a healthy complete held original; log the rule | Preserve the committed response and record the late match |
+| `strict` | Withhold a healthy complete held original and close the entire connection | Use the selected host's supported abort/cut-off action |
 | `off` | Apply native intervention handling | Retain the native intervention/error path, including its cut-off behavior |
 
 `off` does not disable rules or response inspection.

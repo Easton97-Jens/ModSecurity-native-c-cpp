@@ -43,6 +43,14 @@
 #include "ngx_http_modsecurity_phase4_error.h"
 #include "ngx_http_modsecurity_phase4_observation.h"
 
+#if (NGX_HTTP_V2)
+#include <ngx_http_v2.h>
+#endif
+#if (NGX_HTTP_V3)
+#include <ngx_event_quic.h>
+#include <ngx_http_v3.h>
+#endif
+
 static ngx_http_output_body_filter_pt ngx_http_next_body_filter;
 
 /* File-only nginx buffers need bounded materialization before the native
@@ -736,6 +744,14 @@ ngx_http_modsecurity_process_final_response_body(ngx_http_request_t *r,
         return host_result;
     }
 
+    /* A complete held Safe response still owns its pending headers. Let
+     * the outer chain release those headers and the original body once,
+     * exactly as for an allowed held response. */
+    if (mcf != NULL && mcf->phase4_mode == MSCONNECTOR_PHASE4_MODE_SAFE &&
+        ctx->phase4_precommit_active && ctx->response_headers_pending &&
+        !r->header_sent) {
+        return NGX_OK;
+    }
     *forwarded = 1;
     return ngx_http_next_body_filter(r, in);
 }
@@ -1262,6 +1278,42 @@ ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
     return status;
 }
 
+/* Preserve host ownership: QUIC posts its native connection-close event;
+ * TCP shutdown wakes the existing poll/mux cleanup, including H2 neighbours. */
+static ngx_int_t
+ngx_http_modsecurity_abort_held_connection(ngx_http_request_t *r)
+{
+    ngx_connection_t *connection = r->connection;
+
+#if (NGX_HTTP_V3)
+    if (connection->quic != NULL) {
+        if (connection->quic->parent == NULL) {
+            return NGX_ERROR;
+        }
+        ngx_quic_finalize_connection(connection->quic->parent,
+            NGX_HTTP_V3_ERR_REQUEST_CANCELLED, "modsecurity strict held response");
+        return NGX_OK;
+    }
+#endif
+#if (NGX_HTTP_V2)
+    if (r->stream != NULL) {
+        connection = r->stream->connection->connection;
+    }
+#endif
+    if (connection == NULL || connection->fd == (ngx_socket_t)-1) {
+        return NGX_ERROR;
+    }
+#if (NGX_WIN32)
+    if (ngx_shutdown_socket(connection->fd, SD_BOTH) != 0) {
+#else
+    if (ngx_shutdown_socket(connection->fd, SHUT_RDWR) != 0) {
+#endif
+        return NGX_ERROR;
+    }
+    connection->error = 1;
+    return NGX_OK;
+}
+
 static ngx_int_t
 ngx_http_modsecurity_phase4_handle_intervention(ngx_http_request_t *r, const ngx_http_modsecurity_conf_t *mcf)
 {
@@ -1271,6 +1323,7 @@ ngx_http_modsecurity_phase4_handle_intervention(ngx_http_request_t *r, const ngx
     ngx_int_t log_result;
     const char *actual;
     const char *wanted = "deny";
+    int held_rule;
 
     if (mcf == NULL) {
         return NGX_ERROR;
@@ -1297,6 +1350,11 @@ ngx_http_modsecurity_phase4_handle_intervention(ngx_http_request_t *r, const ngx
         r->header_sent ? 1 : 0,
         ngx_http_modsecurity_phase4_response_started(r, ctx),
         mcf->phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT);
+    held_rule = ctx != NULL && ctx->phase4_precommit_active && !r->header_sent;
+    if (held_rule) {
+        action = msconnector_response_hold_rule_action(
+            (enum msconnector_phase4_mode)mcf->phase4_mode);
+    }
     actual = ngx_http_modsecurity_phase4_actual_action(action, wanted);
 
     if (action == MSCONNECTOR_LATE_INTERVENTION_DENY_IF_POSSIBLE) {
@@ -1309,21 +1367,27 @@ ngx_http_modsecurity_phase4_handle_intervention(ngx_http_request_t *r, const ngx
             ? ctx->last_intervention_status : NGX_HTTP_FORBIDDEN;
     }
     if (action == MSCONNECTOR_LATE_INTERVENTION_ABORT_CONNECTION) {
+        if (held_rule && ngx_http_modsecurity_abort_held_connection(r) != NGX_OK) {
+            return ngx_http_modsecurity_phase4_fail_control(r, mcf, ctx,
+                MSCONNECTOR_TRANSACTION_ERROR_CONNECTOR);
+        }
         if (ctx) {
             ctx->phase4_strict_abort = 1;
         }
         r->connection->error = 1;
         ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
-            "modsecurity phase4 intervention after response commit, action=abort_connection, uri=\"%V\"", &r->uri);
+            held_rule
+                ? "modsecurity phase4 intervention on held response, action=abort_connection, uri=\"%V\""
+                : "modsecurity phase4 intervention after response commit, action=abort_connection, uri=\"%V\"", &r->uri);
         log_result = ngx_http_modsecurity_phase4_log_event(r, mcf, wanted, actual,
-            "response_committed_strict");
+            held_rule ? "response_held_strict" : "response_committed_strict");
         if (log_result != NGX_OK) {
             return log_result;
         }
         return NGX_ERROR;
     }
     return ngx_http_modsecurity_phase4_log_event(r, mcf, wanted, actual,
-        "response_committed_safe");
+        held_rule ? "response_held_safe" : "response_committed_safe");
 }
 
 static const char *
@@ -1487,6 +1551,11 @@ ngx_http_modsecurity_phase4_log_event(ngx_http_request_t *r, const ngx_http_mods
 
     msconnector_event_init(&event);
     event.meta.message_id = ngx_http_modsecurity_phase4_message_id(actual);
+    if (ctx != NULL && ctx->phase4_precommit_active && !r->header_sent &&
+        (ngx_strcmp(actual, "log_only") == 0 ||
+         ngx_strcmp(actual, "abort_connection") == 0)) {
+        event.meta.message_id = MSCONN_EVENT_PHASE4_INTERVENTION;
+    }
     event.meta.level = msconnector_event_default_level(event.meta.message_id);
     event.meta.message = msconnector_event_default_message(event.meta.message_id);
     event.meta.event = "phase4_intervention";
@@ -1506,6 +1575,9 @@ ngx_http_modsecurity_phase4_log_event(ngx_http_request_t *r, const ngx_http_mods
     event.http.original_http_status = original_status;
     event.http.visible_http_status = ngx_http_modsecurity_phase4_visible_status(
         actual, event.http.http_status, original_status);
+    if (!r->header_sent && ngx_strcmp(actual, "abort_connection") == 0) {
+        event.http.visible_http_status = 0;
+    }
     event.http.transport_result =
         ngx_http_modsecurity_phase4_transport_result(actual);
     /* The serializer owns query redaction and its matching integrity view.
@@ -1513,7 +1585,7 @@ ngx_http_modsecurity_phase4_log_event(ngx_http_request_t *r, const ngx_http_mods
     event.request.method = request_metadata.method;
     event.request.uri = request_metadata.uri;
     event.flags.late_intervention = ctx != NULL && ctx->response_committed;
-    if (event.flags.late_intervention) {
+    if (event.decision.phase == MSCONNECTOR_PHASE_RESPONSE_BODY) {
         event.flags.late_intervention_mode =
             ngx_http_modsecurity_phase4_mode_name(mcf->phase4_mode);
     }
@@ -1525,7 +1597,8 @@ ngx_http_modsecurity_phase4_log_event(ngx_http_request_t *r, const ngx_http_mods
         ngx_http_modsecurity_phase4_response_started(r, ctx);
     event.flags.response_committed = ctx != NULL && ctx->response_committed;
     event.flags.headers_sent = r->header_sent ? 1 : 0;
-    event.flags.body_started = ctx != NULL && ctx->response_body_seen;
+    event.flags.body_started = ctx != NULL && !ctx->phase4_precommit_active &&
+        ctx->response_body_seen;
     /* The Phase-4 event is emitted from the last_buf/last_in_chain finish
      * path, so this marks engine EOS delivery only. */
     event.flags.eos_seen = ctx != NULL && ctx->native_response_body_eos;
@@ -1538,7 +1611,7 @@ ngx_http_modsecurity_phase4_log_event(ngx_http_request_t *r, const ngx_http_mods
      * Safe rule intervention. A failed sink/serializer must not turn that
      * decision into a processing error or abort a committed response. */
     if (mcf->phase4_mode == MSCONNECTOR_PHASE4_MODE_SAFE &&
-        r->header_sent && ctx != NULL &&
+        ctx != NULL && (r->header_sent || ctx->phase4_precommit_active) &&
         ctx->contract.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE &&
         ngx_strcmp(actual, "log_only") == 0) {
         return NGX_OK;

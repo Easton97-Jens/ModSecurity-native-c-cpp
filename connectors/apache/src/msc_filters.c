@@ -16,6 +16,7 @@
 #include "msc_config.h"
 #include "msc_utils.h"
 #include "http_protocol.h"
+#include "http_core.h"
 #include "msconnector/event.h"
 #include "msconnector/event_jsonl.h"
 #include "msconnector/late_intervention.h"
@@ -30,6 +31,9 @@
 #include <apr_portable.h>
 #include <errno.h>
 #include <string.h>
+
+static int apache_phase4_holds_response(const msc_t *msr,
+    const request_rec *r);
 
 #if !defined(_WIN32)
 #include <fcntl.h>
@@ -618,7 +622,8 @@ static void apache_intervention_set_http(msconnector_event *event,
     }
     else if (strcmp(input->actual, "abort_connection") == 0)
     {
-        event->http.visible_http_status = input->original_status;
+        event->http.visible_http_status = input->response_already_committed
+            ? input->original_status : 0;
         event->http.transport_result = "connection_aborted";
     }
     else
@@ -750,7 +755,7 @@ static msconnector_error_code apache_log_intervention_event(msc_t *msr, request_
     }
 
     mandatory = input->phase == MSCONNECTOR_PHASE_RESPONSE_BODY &&
-        input->response_already_committed &&
+        (input->response_already_committed || apache_phase4_holds_response(msr, r)) &&
         strcmp(input->actual, "log_only") == 0 &&
         msc_config_effective_phase4_mode(&conf->common_config) ==
         MSCONNECTOR_PHASE4_MODE_SAFE &&
@@ -779,6 +784,14 @@ static msconnector_error_code apache_log_intervention_event(msc_t *msr, request_
 
     msconnector_event_init(&event);
     event.meta.message_id = apache_intervention_message_id(input);
+    if (input->phase == MSCONNECTOR_PHASE_RESPONSE_BODY &&
+        !input->response_already_committed &&
+        msr->contract.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE &&
+        !msr->last_intervention_body_limit &&
+        (strcmp(input->actual, "log_only") == 0 ||
+         strcmp(input->actual, "abort_connection") == 0)) {
+        event.meta.message_id = MSCONN_EVENT_PHASE4_INTERVENTION;
+    }
     event.meta.level = msconnector_event_default_level(event.meta.message_id);
     event.meta.message = msconnector_event_default_message(event.meta.message_id);
     event.meta.event = input->event_name;
@@ -819,7 +832,7 @@ static msconnector_error_code apache_log_intervention_event(msc_t *msr, request_
     event.body.limit_outcome = strcmp(input->event_name, "body_limit") == 0
         ? "reject" : NULL;
     event.flags.late_intervention = input->response_already_committed;
-    if (input->response_already_committed)
+    if (input->phase == MSCONNECTOR_PHASE_RESPONSE_BODY)
     {
         event.flags.late_intervention_mode = apache_phase4_mode_name(
             msc_config_effective_phase4_mode(&conf->common_config));
@@ -1486,6 +1499,8 @@ static apr_status_t apache_phase4_release_response_brigade(msc_t *msr,
 {
     apr_status_t rc;
     int starts_response;
+    int held_safe_rule;
+    const msc_conf_t *conf;
     request_rec *r;
 
     if (msr == NULL || f == NULL || f->next == NULL || brigade == NULL)
@@ -1495,6 +1510,15 @@ static apr_status_t apache_phase4_release_response_brigade(msc_t *msr,
     }
     r = f->r;
     starts_response = apache_phase4_brigade_starts_response(brigade);
+    conf = r != NULL ? (const msc_conf_t *)ap_get_module_config(
+        r->per_dir_config, &security3_module) : NULL;
+    held_safe_rule = conf != NULL && msr->phase4_intervention &&
+        msr->response_body_processed &&
+        msr->contract.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE &&
+        !msr->last_intervention_body_limit &&
+        msc_config_effective_phase4_mode(&conf->common_config) ==
+            MSCONNECTOR_PHASE4_MODE_SAFE &&
+        apache_phase4_holds_response(msr, r);
     if ((starts_response || terminal) && !msr->response.committed &&
         !apache_phase3_restore_response_state(msr, f->r))
     {
@@ -1507,7 +1531,10 @@ static apr_status_t apache_phase4_release_response_brigade(msc_t *msr,
      * as committed is the conservative, non-rewriteable outcome. */
     if ((starts_response || terminal) && !msr->response.committed)
     {
-        if (!msc_apache_contract_mark_response_committed(msr))
+        /* A complete held Safe rule has already terminated the native
+         * decision. Keep that immutable result; only the host's output
+         * boundary becomes committed when its original brigade is passed. */
+        if (!held_safe_rule && !msc_apache_contract_mark_response_committed(msr))
         {
             return apache_phase4_fail_closed(msr, f, brigade,
                 "canonical response commitment is invalid");
@@ -1641,6 +1668,27 @@ static apr_status_t apache_phase4_abort_response_connection(ap_filter_t *f)
     return APR_ECONNABORTED;
 }
 
+
+/* A secondary H2 conn_rec owns a stream, not the TCP socket. Shutdown the
+ * physical connection without freeing any pool/filter context in this call. */
+static apr_status_t apache_phase4_abort_held_connection(ap_filter_t *f)
+{
+    conn_rec *connection = f->r->connection;
+    conn_rec *physical = connection->master != NULL ? connection->master : connection;
+    apr_socket_t *client_socket = ap_get_conn_socket(physical);
+    apr_status_t rc;
+
+    if (client_socket == NULL) {
+        return APR_EGENERAL;
+    }
+    rc = apr_socket_shutdown(client_socket, APR_SHUTDOWN_READWRITE);
+    if (rc != APR_SUCCESS) {
+        return rc;
+    }
+    physical->keepalive = AP_CONN_CLOSE;
+    physical->aborted = 1;
+    return apache_phase4_abort_response_connection(f);
+}
 
 static apr_status_t apache_send_precommit_terminal_error(msc_t *msr,
     ap_filter_t *f, apr_bucket_brigade *bb_in, int status)
@@ -2320,6 +2368,7 @@ static apr_status_t apache_phase4_handle_intervention(msc_t *msr,
     msconnector_late_intervention_action action;
     const char *wanted;
     const char *actual;
+    int held_rule;
 
     if (msr == NULL || conf == NULL || f == NULL || f->r == NULL ||
         bb_in == NULL)
@@ -2380,6 +2429,12 @@ static apr_status_t apache_phase4_handle_intervention(msc_t *msr,
     action = msconnector_late_intervention_resolve(&policy,
         msr->response.committed, msr->response.committed,
         conf->common_config.phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT);
+    held_rule = msr->contract.error_class == MSCONNECTOR_TRANSACTION_ERROR_NONE &&
+        !msr->last_intervention_body_limit && apache_phase4_holds_response(msr, r);
+    if (held_rule) {
+        action = msconnector_response_hold_rule_action(
+            msc_config_effective_phase4_mode(&conf->common_config));
+    }
     actual = apache_phase4_actual_action(action, wanted);
     if (action == MSCONNECTOR_LATE_INTERVENTION_LOG_ONLY)
     {
@@ -2391,16 +2446,31 @@ static apr_status_t apache_phase4_handle_intervention(msc_t *msr,
         /* The writer diagnoses optional sink errors without changing the
          * decision, contract, connection or native logging state. */
         (void)apache_phase4_log_event(msr, r, wanted, actual,
-            "response_committed_safe");
+            held_rule ? "response_held_safe" : "response_committed_safe");
         return APR_SUCCESS;
     }
     if (action == MSCONNECTOR_LATE_INTERVENTION_ABORT_CONNECTION)
     {
+        apr_status_t rc;
+
         msr->phase4_strict_abort = 1;
-        msr->response.committed = 1;
         msr->response_phase4_gate_failed = 1;
         msr->response_phase4_terminal_output =
             MSC_PHASE4_TERMINAL_OUTPUT_SEALED;
+        if (held_rule) {
+            apr_brigade_cleanup(bb_in);
+            msc_discard_response_brigade(msr);
+            rc = apache_phase4_abort_held_connection(f);
+            if (rc != APR_ECONNABORTED) {
+                return apache_phase4_fail_closed(msr, f, bb_in,
+                    "held response connection shutdown failed");
+            }
+            if (apache_phase4_log_event(msr, r, wanted, actual,
+                    "response_held_strict") != MSCONNECTOR_ERROR_NONE) {
+                return apache_phase4_fail_closed(msr, f, bb_in, "event sink failure");
+            }
+            return rc;
+        }
         if (apache_phase4_log_event(msr, r, wanted, actual,
                 "response_committed_strict") != MSCONNECTOR_ERROR_NONE)
         {
