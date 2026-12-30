@@ -88,6 +88,17 @@ response may deliver no HTTP status. An incomplete upstream can leave status
 200 plus a partial body instead of a connector-generated 502. These are native
 scheduling effects, not a Safe exception. See the [NGINX migration](../connectors/nginx/README.md#phase-4-result-by-response-type).
 
+The current candidate has 26 passing H1/H2 controls and nine certificate-verified
+H3 controls. Six new H1 load profiles also pass: Safe/Strict/Off without and
+with CRS PL1, each 600 seconds with 10000 renewed client slots; 2095707 correct
+window responses and zero request errors. [Full proof, EN/DE reports and
+offline verifier](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/pull/23#issuecomment-8227577076)
+retain actual runtime bases and bind the candidate sources to the published
+PR heads. Small unique GET bodies and a deliberate ten-second backend delay
+define this load scope; it is not H2/H3 load qualification, a latency SLA,
+canonical promotion or a clean-master run. The older v0.1.0 receipts do not
+qualify this changed scheduling path. See the [current NGINX TODO](../connectors/nginx/TODO.md#3-run-load-tests).
+
 ## Protocols
 
 | Client protocol | Apache | NGINX | HAProxy | lighttpd |

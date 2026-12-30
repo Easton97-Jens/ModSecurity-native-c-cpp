@@ -11,7 +11,7 @@ ist.
 
 ## Aktueller Wartungsstand (2026-12-30 UTC)
 
-**Unveröffentlichte NGINX-Reihenfolgeänderung:** Der aktuelle Kandidat entfernt die zusätzliche 64-KiB-Rückhaltung und verwendet in jedem Modus die native Reihenfolge. Safe protokolliert gesunde späte Regeln; Off/Strict beenden HTTP/1 oder nur den betroffenen H2/H3-Stream. Gezielte aktuelle H1/H2/H3-Kontrollen bestehen. Die folgenden historischen Release-/Lastbelege qualifizieren diesen geänderten Produktpfad nicht. Aktuelle CI, kanonischer Folgelauf und betroffene Lastabnahme bleiben offen. Siehe [Migration](README.de.md#phase-4-ergebnis-je-antworttyp).
+**Noch nicht releaste NGINX-Reihenfolgeänderung:** [Native-PR #23](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/pull/23) entfernt die zusätzliche 64-KiB-Rückhaltung und verwendet in jedem Modus die native Reihenfolge. Safe protokolliert gesunde späte Regeln; Off/Strict beenden HTTP/1 oder nur den betroffenen H2/H3-Stream. Der Kandidat besteht 26 H1/H2-Kontrollen, neun H3-Kontrollen mit Zertifikatsprüfung und sechs neue zehnminütige H1-Profile mit 10000 Slots. [Vollständiger neuer Lastbeweis](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/pull/23#issuecomment-8227577076): 2095707 korrekte Messfenster-Antworten, keine Anfragefehler. Offizielle Framework-Übernahme, finale aktuelle Head-CI und kanonischer Folgelauf bleiben offen. Die älteren Release-/Lastbelege unten behalten ihren ursprünglichen Umfang. Siehe [Migration](README.de.md#phase-4-ergebnis-je-antworttyp).
 
 
 Abgenommener Release: [v0.1.0](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/tag/v0.1.0), Native `aeff626f387fa9dc577f9f41cc4457329cdf2471`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`. Der abschließend integrierte Produktstand ist geprüft; alte Kandidatenangaben zu `07c5dbe` und offenen Framework-Folgepatches sind überholt. Die Standardauswahl bleibt 66 Ausführungen / 100 Fälle; Capability-Flags werden durch diese Dokumentationsaktualisierung nicht hochgestuft.
@@ -123,6 +123,24 @@ diese Fälle beherrscht.
 und die fünf Flags stehen nicht mehr auf `not_implemented`.
 
 ### 3. Lasttests durchführen
+
+**Aktueller Streamingkandidat — sechs neue Profile abgeschlossen:** Safe/Strict/Off ohne und mit CRS 4.30.0 PL1 bestehen jeweils 600 Sekunden mit 10000 fortlaufend erneuerten Client-Slots. Unabhängig nachgezählt: 2095707 korrekte Antworten in den Messfenstern, 2247925 einschließlich Anlauf/Ablauf; keine Anfragefehler, unerwarteten 5xx, OOM oder Workerwechsel. Allow-/P1-/P4-/CRS-Vor-/Nachkontrollen bestehen, eigene Cgroups sind entfernt.
+
+| Profil | Modus | Korrekte Messfenster-Antworten | Erledigte RPS |
+| --- | --- | ---: | ---: |
+| no-crs | safe | 337384 | 562.307 |
+| no-crs | strict | 360143 | 600.238 |
+| no-crs | off | 352347 | 587.245 |
+| crs-pl1 | safe | 335653 | 559.422 |
+| crs-pl1 | strict | 367407 | 612.345 |
+| crs-pl1 | off | 342773 | 571.288 |
+
+NGINX 1.31.11 / ModSecurity 3.0.18 / OpenSSL 3.5.5; H1-GET, kleine eindeutige Bodys, absichtliche zehnsekündige Backendverzögerung, acht Worker ohne und sechzehn mit CRS. Die gesamte Proxy-/Client-/Backendgruppe bleibt unter 4 GiB; höchster Peak 4014780416 Bytes (3.739 GiB), kein Swap. Eine anfängliche Backendbarriere beobachtet unabhängig 10000 Anfragen. Tatsächlich gesendete offene bzw. Backend-Anfragen schwanken während der Erneuerung und werden getrennt erfasst. P95/P99 enthalten die absichtliche Verzögerung; keine Latenz-SLA oder TLS-/H2-/H3-Lastabnahme.
+
+[Alle drei Beweisarchive, EN/DE-Berichte und SHA-256-Prüfsummen](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/pull/23#issuecomment-8227577076) sind öffentlich. Gemeinsam in ein leeres Verzeichnis entpacken und `python verify_receipts.py .` ausführen. Die tatsächliche Native-Laufbasis `d852267554df9f16052d4ecfc582180665fbe090` und Frameworkbasis `447c30be2f1371f5efd098aa299985142881ab1e` behalten ihre Kandidatenänderungen; die Quellenbindung entspricht über 154 Native- und 1742 Framework-Dateien den öffentlichen Heads `61362a4f4a2ad17c9aeb489979cc136664a59bbc` und `cfd3ba982dabe02cd67b6a6a11b76538c1ebcccf`. Kein sauberer Masterlauf und keine kanonische Promotion. Die historischen Vergleichs-/Erholungsbedingungen unten bleiben offen.
+
+- [x] Alle sechs neuen Profile des Streamingkandidaten abschließen und unabhängig nachzählen.
+- [x] Vollständige synthetische Einzelbelege, Messungen, Kontrollen, Prüfer und Quellenidentitäten samt Prüfsummen veröffentlichen.
 
 **Warum:** Die veröffentlichten sechs H1-Dauerprofile mit 10000 fortlaufenden Slots bleiben ein eigener Nachweis. Die jetzt ausgeführte Vergleichsmatrix misst andere Protokolle, Antwortgrößen und Hostanordnungen.
 

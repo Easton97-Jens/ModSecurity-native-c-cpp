@@ -94,6 +94,18 @@ und ein Teilbody sichtbar bleiben, statt einer vom Connector erzeugten 502.
 Das folgt aus der nativen Reihenfolge, nicht aus einer Safe-Ausnahme.
 Siehe [NGINX-Migration](../connectors/nginx/README.de.md#phase-4-ergebnis-je-antworttyp).
 
+Der aktuelle Kandidat besteht 26 H1/H2-Kontrollen und neun H3-Kontrollen mit
+Zertifikatsprüfung. Auch sechs neue H1-Lastprofile bestehen: Safe/Strict/Off
+ohne und mit CRS PL1, jeweils 600 Sekunden mit 10000 erneuerten Client-Slots;
+2095707 korrekte Messfenster-Antworten und keine Anfragefehler. [Vollständiger
+Beweis, EN/DE-Berichte und Offlineprüfer](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/pull/23#issuecomment-8227577076)
+erhalten die tatsächlichen Laufbasen und binden die Kandidatenquellen an die
+öffentlichen PR-Heads. Kleine eindeutige GET-Bodys und absichtliche zehnsekündige
+Backendverzögerung bestimmen den Lastumfang; keine H2/H3-Lastabnahme,
+Latenz-SLA, kanonische Promotion oder sauberer Masterlauf. Die älteren
+v0.1.0-Belege qualifizieren diesen geänderten Pfad nicht. Siehe das [aktuelle
+NGINX-TODO](../connectors/nginx/TODO.de.md#3-lasttests-durchführen).
+
 ## Protokolle
 
 | Protokoll zum Client | Apache | NGINX | HAProxy | lighttpd |

@@ -38,6 +38,10 @@ Vorhandene quellgebundene NGINX-configure/make-Einstiege, tatsächliche C-unitte
 
 ## Runtime-Evidence
 
+Reiner Ergebnisnachtrag: Alle sechs neuen H1-Profile mit jeweils 600 Sekunden und 10000 erneuerten Slots bestehen, Safe/Strict/Off ohne und mit CRS 4.30.0 PL1. Unabhängig nachgezählt: 2095707 korrekte Messfenster-Antworten, 2247925 mit Anlauf/Ablauf; keine Anfragefehler, unerwarteten 5xx, OOM oder Workerwechsel. Allow-/P1-/P4-/CRS-Vor-/Nachkontrollen bestehen, eigene Testgruppen sind entfernt. Höchster Peak für Proxy, Client und Backend zusammen: 4014780416 Bytes unter der 4-GiB-Grenze. Acht Worker ohne, sechzehn mit CRS; kleine eindeutige Bodys und absichtliche zehnsekündige Backendverzögerung, keine Latenz-SLA oder TLS-/H2-/H3-Lastabnahme. [Öffentlicher vollständiger Beweis, EN/DE-Berichte, Prüfer und SHA-256-Prüfsummen](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/pull/23#issuecomment-8227577076).
+
+Tatsächliche Laufbasen bleiben Native `d852267554df9f16052d4ecfc582180665fbe090` und Framework `447c30be2f1371f5efd098aa299985142881ab1e` mit geprüften Kandidatenänderungen. Die Quellenbindung umfasst 154 Native-Common-/NGINX- und 1742 Framework-Dateien einschließlich tatsächlicher Git-Linkziele auf die öffentlichen Heads `61362a4f4a2ad17c9aeb489979cc136664a59bbc` und `cfd3ba982dabe02cd67b6a6a11b76538c1ebcccf`. Der Lauf wird nicht als sauberer öffentlicher Commit umetikettiert. Vollständige Bytevergleiche stammen vom gebundenen Lastprüfer; der Offlineprüfer zählt erhaltene Ergebnisse nach, keine unabhängig aufgezeichneten Pakete. Drei absichtlich im Speicher verfälschte Gegenkontrollen wurden abgelehnt. Frühere Fehlversuche und Abbrüche behalten ihren tatsächlichen Status.
+
 Passender statischer Build mit NGINX 1.31.11 / libModSecurity 3.0.18 / OpenSSL 3.5.5 bestanden. 26 begrenzte H1/H2-Kontrollen und neun H3-Kontrollen mit Zertifikatsprüfung bestehen auf den tatsächlichen vier geänderten Produktdateien. Geprüft sind kleine statische/Proxy- sowie 300000-Byte-Antworten, Ausgabe vor EOS, aktiver Nachbar und Folgeanfrage derselben Verbindung ohne Retry, konfigurierte P1/P3-Fehlerseiten, natives Reject/ProcessPartial, MIME-Ausnahme und unvollständiger Upstream. Vier Framework-Regressionsmodule bestehen mit 62 Methoden; drei gezielte Quellverträge und der strenge Adoption-Prüfer bestehen. Konfigurationsgenerator und Prüfer bestehen; geändert werden nur NGINX-EN/DE-Referenzen und das vorhandene Inventar.
 
 ## Security-Auswirkung
@@ -46,11 +50,11 @@ Bewusste Kompatibilitätsänderung. Beide on/off-Formen der veralteten streaming
 
 ## Bekannte Einschränkungen
 
-Keine Behauptung über NGINX-1.31.12-Äquivalenz, vollständige Upstream-Modulgleichheit, kanonische Promotion des aktuellen Heads, neue Zehnminuten-Lastabnahme, öffentliche CI, Merge oder neuen Release. Historische Release-/Lastbelege behalten ihre Identitäten. Unvollständige Upstream-Bodys erzeugen keine erfundene normale P4-Completion; Commons vorhandener strenger Abschluss kann fehlendes Phasen-EOS diagnostizieren. Die neue native Reihenfolge verändert Apache, HAProxy und lighttpd nicht.
+Keine Behauptung über NGINX-1.31.12-Äquivalenz, vollständige Upstream-Modulgleichheit, kanonische Promotion des aktuellen Heads, finale grüne Native-CI, Native-Merge oder neuen Release. Die sechs neuen Kandidaten-Lastprofile gelten nur im oben genannten Umfang als bestanden. Historische Release-/Lastbelege behalten ihre Identitäten. Unvollständige Upstream-Bodys erzeugen keine erfundene normale P4-Completion; Commons vorhandener strenger Abschluss kann fehlendes Phasen-EOS diagnostizieren. Die neue native Reihenfolge verändert Apache, HAProxy und lighttpd nicht.
 
 ## Verbleibende Risiken
 
-Öffentliche CI und Review für den exakten Head fehlen noch. Historische grüne Checks qualifizieren dieses private Paket nicht. Die verbindlichen Auslieferungsgates bleiben bestehen.
+Native-PR #23 ist öffentlich; die erste CI verwendet noch den alten Framework-Pin und muss nach offizieller Übernahme erneut laufen. Framework-PR #3 wurde getrennt freigegeben und per Squash als `6bd0af99f06f2b133ed86ecbc6ad03f65bf2691e` mit demselben Baum wie der geprüfte Framework-Head integriert. Native-Pins, finale aktuelle Head-CI und kanonischer Folgelauf bleiben eigene Gates. Historische grüne Checks ersetzen sie nicht.
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
@@ -58,7 +62,7 @@ Kein zusätzlicher tiefer Sicherheitsaudit, keine Erweiterung der historischen M
 
 ## Finaler Diff- und Review-Status
 
-Lokaler privater Kandidat, beim Anlegen dieses Records noch nicht committed oder gepusht. Abschließende Diff-Prüfung, genaue Dateimanifeste und Quellenbelege bleiben separat erhalten. Kein öffentlicher PR oder Merge wird behauptet.
+Das geprüfte Native-Paket mit 21 Dateien ist als Entwurfs-PR #23 am Head `61362a4f4a2ad17c9aeb489979cc136664a59bbc` veröffentlicht. Dieser Nachtrag ändert nur sechs Dokumentationsdateien; die vier geprüften C-/Headerdateien bleiben unverändert. Abschließende Diff-Prüfung, genaue Manifeste und ursprüngliche Laufbelege bleiben verfügbar. Kein Native-Merge wird behauptet.
 
 ## Veröffentlichungsentscheidung
 
