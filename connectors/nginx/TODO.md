@@ -8,7 +8,7 @@ The [README table](../../README.md#what-each-connector-can-do) compares all
 four connectors. This page describes each open task for NGINX: why it matters,
 how far it is, what has to be done, and when it is finished.
 
-## Current maintenance status (2026-12-29 UTC)
+## Current maintenance status (2026-12-30 UTC)
 
 Qualified release: [v0.1.0](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/tag/v0.1.0), Native `aeff626f387fa9dc577f9f41cc4457329cdf2471`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`. The final integrated product revision is qualified; old `07c5dbe` candidate and pending Framework follow-up descriptions are superseded. The default selection remains 66 executions / 100 cases; this documentation update does not promote capability flags.
 
@@ -16,7 +16,7 @@ This connector passed six additional full 600-second profiles with 10000 continu
 
 The [qualification report](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/QUALIFICATION-10000-600s.md), [individual measurements](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/QUALIFICATION-10000-600s.json), [complete load-test proof](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/LOADTEST-10000-600s-EVIDENCE.tar.gz) and [checksums](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/SHA256SUMS-10000-600s) are published. The package includes original drivers, all synthetic per-request records and observation series, plus `verify_receipts.py` for offline verification. Earlier reference stability runs and separate performance gates at 128 active transfers retain their own scope.
 
-The new workload is H1 GET with small unique responses and an intentional 10-second backend delay. It does not establish a corresponding TLS/H2/H3, large-body, maximum-throughput or ordinary low-latency SLA run. The connector-free comparison, H2/H3 load/canonical protocol promotion, 100/1000/5000-connection cells with multiple response sizes, other worker arrangements and audit/reload flags remain open.
+The published 10000-slot run uses H1 GET with small unique responses and a deliberate ten-second backend delay. The additional H1/H2c comparison matrix has now executed; its actual scope, remaining unqualified cells, resource recovery and publication are recorded in the load-test section below. Canonical promotion and remaining functional tasks stay separate.
 
 
 ## Overview of open work
@@ -70,29 +70,24 @@ Code and build:
 
 ### 1. Record the evidence run for NGINX
 
-**Why:** The local live tests passed, but nobody else can check them from the
-repository. Only a recorded run may raise a flag to `verified`.
+**Why:** Canonical runtime evidence must identify the actual native host profile, selected cases, source revisions and run. A valid failure report is not a passed host qualification.
 
-**State:** `make no-crs-baseline-nginx` and `make evidence-check-nginx` are
-**NOT EXECUTED** for the current revision. `capabilities.json` therefore says
-`implemented_not_asserted`.
+**State:** The replacement native H1 attempt `native-master038-h1-v1` completed its managed build and five existing fault fixtures, then exited 2 before canonical artifact finalization. Its original observations remain retained; the profile is not qualified. The bounded comparison of retained observations and test contracts is pending. No new runtime promotion is claimed. Native source `038077dc24774dbd3a331b83dddde1b851c18609`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`.
+
+**Compatibility history and claim boundary:** `make no-crs-baseline-nginx` was executed with `NO_CRS_RUN_ID=canonical-master038-v1`; this generic compatibility attempt is not the selected native host qualification. `NOT_EXECUTED` (NOT EXECUTED) means an obligation was not executed in the recorded selection. The source state `implemented_not_asserted` means implementation without a matching runtime assertion. Neither status counts as PASS; only the recorded verified cases may support a runtime claim.
 
 **Steps:**
 
-- [ ] Build the host and libModSecurity 3.0.18 from the pinned sources, in a
-  clean checkout of the revision under test.
-- [ ] Run `make no-crs-baseline-nginx`. Exit code 77 means that a prerequisite
-  is missing; it does not count as a pass.
-- [ ] Run `make evidence-check-nginx` on the same run ID.
-- [ ] Keep the artifacts below `EVIDENCE_ROOT` and name the run ID in the
-  change record.
-- [ ] Set only those flags to `verified` whose case passed in this run.
+- [x] Retain the actual generic attempt and its failure/blocker instead of labeling it not executed or passed.
+- [x] Complete the pinned native build and profile prerequisites in clean sources and explicitly selected external test storage (`TEST_STORAGE_ROOT`, build/cache/runtime/evidence roots).
+- [x] Run `ON_DEMAND_TESTS=1 NO_CRS_RUN_ID=native-master038-h1-v1 make full-lifecycle-nginx`. Missing prerequisites and exit code 77 do not count as a pass. Observed failure retained; a fresh passing run remains required.
+- [ ] Run `NO_CRS_RUN_ID=native-master038-h1-v1 make evidence-check-nginx` and retain the complete artifacts under `EVIDENCE_ROOT`. Validator success alone does not turn failed/blocked cases into PASS.
+- [ ] Complete the scoped test-contract follow-up and pass a fresh native run with matching full artifact validation.
+- [ ] After all four matching runs validate, generate `make capabilities-all-connectors-evidence` with explicit `CAPABILITY_REPORT_RUN_ID` and `CAPABILITY_REPORT_EVIDENCE_ROOT`. Promote only the run's actual `capabilities_verified` in this disposable report view.
 
-**Files:** [`capabilities.json`](capabilities.json); Framework:
-`connector_suite/connector.mk`, `ci/checks/catalog/no_crs_baseline.py`
+**Files:** [`capabilities.json`](capabilities.json); Framework: `connector_suite/connector.mk`, `ci/checks/catalog/no_crs_baseline.py`, `connector_suite/modsecurity_connector_ci/evidence/collectors/connector_capabilities.py`.
 
-**Done when:** Both commands end with exit code 0 for the same revision, and
-every flag set to `verified` names the run.
+**Done when:** The selected native H1 obligations pass for the recorded revision, the same-run full artifact validation passes, and every promoted report flag names that run. The checked-in capability catalog remains source-contract-only; broader protocols, audit and reload require their own evidence.
 
 ### 2. Bring the HTTP/2, HTTP/3, and live tests into the Framework
 
@@ -123,29 +118,30 @@ no longer say `not_implemented`.
 
 ### 3. Run load tests
 
-**Why:** The documented 10000-slot H1 reference profile is qualified. Comparative costs for other protocols, configurations and response sizes still need their own measurements.
+**Why:** The six published H1 duration profiles with 10000 continuously renewed slots retain their own scope. The comparison matrix now executed measures different protocols, response sizes and host layouts.
 
-**State:** The requested six H1 duration profiles with 10000 continuously renewed slots and publication of their complete proof are done (1415249 correct requests inside the windows). Earlier 128-transfer performance gates remain separate. The historical comparison cells below remain open; 10000 slots do not substitute for those differently configured measurements.
+**State:** All 72 planned comparison cells for this connector have executed: 70 PASS, 2 not qualified. The 4495484 correct window receipts of passing cells have been independently recounted. Overall matrix: 285/288 PASS, three unqualified cells. Original attempts are retained. The original memory/descriptor return-to-baseline condition is not yet fully established; this task remains open. The reviewed comparison report and sanitized original evidence are published with explicit INCOMPLETE qualification.
+
+**Published comparison:** [English report](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE.md), [JSON](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE.json), [CSV](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE.csv), [original evidence and offline verifier](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE-EVIDENCE.tar.gz), and [SHA-256 checksums](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/SHA256SUMS-COMPARISON-288). The archive retains unsuccessful cells and earlier attempts; it does not close the remaining acceptance conditions.
+
+**Executed measurement:** NativeComparison/1.3 with libcurl 8.18.0 and nghttp2 1.68.0; H1 and H2c without multiplexing, one continuously renewed slot per separate TCP connection. Without the loaded/active connector, small rules and CRS PL1; 100/1000/5000 connections, 1024/65536 response bytes and 1/16 workers. Each cell measures 30 seconds after every slot's first completion and five seconds of warmup. Socket minimum/maximum are recorded separately; attained peak and window maximum must match the target population. All body bytes, status and protocol are checked; pre/post controls check Allow and Deny. No RPS floor or latency SLA is specified.
 
 **Steps:**
 
-- [ ] Choose a load generator that supports HTTP/1.1 and HTTP/2 and record its
-  version.
-- [ ] Measure three setups: without the connector, with a small rule set, and
-  with the OWASP CRS.
-- [ ] Use 100, 1000, and 5000 parallel connections with small and with 64 KiB
-  responses. A held response needs up to 64 KiB of memory, so 1000 of them need
-  about 64 MiB.
-- [ ] Run with one worker and with one worker per CPU. Rules run inside the
-  event loop, so a slow rule delays every connection of that worker.
-- [ ] Record requests per second, latency (50 %, 95 %, 99 %), memory, open
-  descriptors, and wrong decisions.
+- [x] Record the H1/H2c load generator, version, source/binary hashes and positive plus intentionally invalid controls.
+- [x] Execute all three rule setups, three connection populations, both response sizes and the stated host layout; preserve unsuccessful cells.
+- [x] Record RPS, P50/P95/P99 for actual qualified windows, client errors, TCP population, resources and ten-second post-load observation. Do not invent quantiles without qualified completions.
+- [x] Independently verify passing-window receipts offline. Short setup controls remain unqualified.
+- [ ] Finish classification of unqualified cells and, if needed, run separate follow-ups; keep the original matrix unchanged.
+- [ ] Resolve the observed post-load memory/FD values against the original recovery criterion. Ten idle seconds do not establish general return to a cold baseline.
+- [x] Publish and link the reviewed comparison report and sanitized original evidence after maintainer approval.
 
-**Files:** Results: [operations and
-security](../../docs/operations-and-security.md)
+**Resources:** Maximum observed RAM of the entire test group 0.961 GiB, including client and any backend. No OOM kill. Apache prefork has its own 24-GiB cap, otherwise 12 GiB; swap is disabled. Summed process RSS can count shared pages more than once. HAProxy without its filter uses the same native build; lighttpd without its module uses the same patched core. This is not a comparison with unchanged stock binaries.
 
-**Done when:** No request gets a wrong decision, memory and descriptors return
-to their starting level after the load, and the numbers are documented.
+**Files:** Revision-bound reports and raw evidence are kept separate from the [published 10000-slot proof](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/tag/v0.1.0). Those earlier six profiles retain their 1415249 correct window requests for this connector.
+
+**Done when:** No request gets a wrong decision, memory and descriptors return to their starting level after the load, and the numbers are documented. Executing the matrix alone does not close this condition.
+
 
 ### 4. Repair or remove failing NGINX test modules
 

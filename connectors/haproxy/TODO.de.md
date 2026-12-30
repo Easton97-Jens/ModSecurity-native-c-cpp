@@ -9,7 +9,7 @@ alle vier Connectoren. Diese Seite beschreibt jede offene Aufgabe für HAProxy:
 warum sie wichtig ist, wie weit sie ist, was zu tun ist und wann sie fertig
 ist.
 
-## Aktueller Wartungsstand (2026-12-29 UTC)
+## Aktueller Wartungsstand (2026-12-30 UTC)
 
 Abgenommener Release: [v0.1.0](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/tag/v0.1.0), Native `aeff626f387fa9dc577f9f41cc4457329cdf2471`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`. Der abschließend integrierte Produktstand ist geprüft; alte Kandidatenangaben zu `07c5dbe` und offenen Framework-Folgepatches sind überholt. Die Standardauswahl bleibt 66 Ausführungen / 100 Fälle; Capability-Flags werden durch diese Dokumentationsaktualisierung nicht hochgestuft.
 
@@ -17,7 +17,7 @@ Dieser Connector besteht sechs zusätzliche volle 600-Sekunden-Profile mit jewei
 
 [Abnahmebericht](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/QUALIFICATION-10000-600s.de.md), [Einzelwerte](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/QUALIFICATION-10000-600s.json), [vollständiger Lasttest-Beweis](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/LOADTEST-10000-600s-EVIDENCE.tar.gz) und [Prüfsummen](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/SHA256SUMS-10000-600s) sind veröffentlicht. Das Paket enthält Originalprüfer, sämtliche synthetischen Einzelprotokolle und Messreihen sowie `verify_receipts.py` zur Offlineprüfung. Die früheren Referenz-Dauerläufe und getrennten Leistungsgates mit 128 aktiven Transfers bleiben eigene Nachweise.
 
-Die neue Last ist H1-GET mit kleinen eindeutigen Antworten und absichtlicher Backendverzögerung von 10 Sekunden. Sie belegt keinen entsprechenden TLS-/H2-/H3-, Großbody-, Höchstdurchsatz- oder Niedriglatenz-SLA-Lauf. Inline-Regeln, Vergleiche ohne Connector, H2-Last, Zellen mit 100/1000/5000 Verbindungen und mehreren Antwortgrößen, kanonische Nachweispromotion sowie Audit-/Reload-Flags bleiben offen.
+Der veröffentlichte 10000-Slot-Lauf verwendet H1-GET mit kleinen eindeutigen Antworten und einer absichtlichen Backendverzögerung von zehn Sekunden. Die zusätzliche H1/H2c-Vergleichsmatrix wurde inzwischen ausgeführt; ihr tatsächlicher Umfang, verbleibende nicht qualifizierte Zellen, Ressourcenerholung und Veröffentlichung stehen im Lasttestabschnitt unten. Kanonische Promotion und übrige Funktionsaufgaben bleiben getrennt.
 
 
 ## Übersicht der offenen Arbeit
@@ -90,31 +90,26 @@ Code und Build:
 
 ### 1. Nachweislauf für HAProxy aufzeichnen
 
-**Warum:** Die lokalen Live-Tests sind bestanden, lassen sich aber aus dem
-Repository heraus nicht nachprüfen. Erst ein aufgezeichneter Lauf darf ein Flag
-auf `verified` heben.
+**Warum:** Ein kanonischer Laufzeitnachweis muss das tatsächliche native Hostprofil, ausgewählte Fälle, Quellrevisionen und den Lauf nennen. Ein gültiger Fehlerbericht ist keine bestandene Hostabnahme.
 
-**Stand:** `make no-crs-baseline-haproxy` und `make evidence-check-haproxy`
-sind für die aktuelle Revision **NOT EXECUTED** (nicht ausgeführt). Deshalb
-steht in `capabilities.json` der Wert `implemented_not_asserted`.
+**Nachweisstatus:** `NOT_EXECUTED` (NOT EXECUTED, nicht ausgeführt) bezeichnet Anforderungen, die der ausgewählte Lauf nicht ausgeführt hat. Diese Fälle zählen nicht als PASS.
+
+**Stand:** Framework-Parserkorrektur #342 und offizieller Pin-PR #18 sind regulär integriert. Der frische exakte Masterlauf `native-pin18-master-h1-v1` und `evidence-check-haproxy` enden jeweils mit Exit 0: gültiger Teilbericht mit 34 PASS, 132 NOT_EXECUTED, zwei NOT_APPLICABLE, null FAIL/BLOCKED, `source_failure=false`. Sein Gesamtstatus bleibt NOT_EXECUTED und `production_ready=false`; keine vollständige 168-Fälle-Abnahme. Native `9d3735800a0b4bb8289d46dacd67d5bd06f70407`, Framework `24a03c0ab1c7810ddeb93ff5536490212698f5c9`, beide Quellen sauber. Der vorherige Parserfehler und der separat erfolgreiche Kandidatenlauf bleiben mit ihren ursprünglichen Identitäten erhalten. 20 Capability-Namen sind tatsächlich verifiziert; die gemeinsame Berichtspromotion bleibt offen.
+
+**Kompatibilitätshistorie und Nachweisgrenze:** `make no-crs-baseline-haproxy` wurde mit `NO_CRS_RUN_ID=canonical-master038-v1` ausgeführt; dieser generische Kompatibilitätsversuch ist keine ausgewählte native Hostabnahme. `NOT_EXECUTED` (NOT EXECUTED, nicht ausgeführt) bedeutet, dass eine Anforderung in der dokumentierten Auswahl nicht ausgeführt wurde. Der Quellstatus `implemented_not_asserted` bedeutet Implementierung ohne passende Laufzeitbehauptung. Keiner dieser Status zählt als PASS; nur dokumentierte verifizierte Fälle dürfen Laufzeitaussagen stützen.
 
 **Schritte:**
 
-- [ ] Host und libModSecurity 3.0.18 aus den festgelegten Quellen bauen, in
-  einem sauberen Checkout der geprüften Revision.
-- [ ] `make no-crs-baseline-haproxy` ausführen. Exit-Code 77 bedeutet, dass
-  eine Voraussetzung fehlt; er zählt nicht als bestanden.
-- [ ] `make evidence-check-haproxy` mit derselben Lauf-ID ausführen.
-- [ ] Die Artefakte unter `EVIDENCE_ROOT` aufbewahren und die Lauf-ID im Change
-  Record nennen.
-- [ ] Nur die Flags auf `verified` setzen, deren Testfall in diesem Lauf
-  bestanden wurde.
+- [x] Den tatsächlichen generischen Versuch und seinen Fehler/Blocker aufbewahren, statt ihn als nicht ausgeführt oder bestanden auszugeben.
+- [x] Gepinnten nativen Build und Profilvoraussetzungen in sauberen Quellen und explizit gewähltem externen Testspeicher (`TEST_STORAGE_ROOT`, Build-/Cache-/Runtime-/Nachweiswurzeln) abschließen.
+- [x] `ON_DEMAND_TESTS=1 NO_CRS_RUN_ID=native-pin18-master-h1-v1 make full-lifecycle-haproxy-htx` ausführen. Fehlende Voraussetzungen und Exit-Code 77 zählen nicht als bestanden. Der frühere Fehler bleibt erhalten; der neue Zielaufruf validiert ausschließlich den oben genannten Teilumfang.
+- [x] `NO_CRS_RUN_ID=native-pin18-master-h1-v1 make evidence-check-haproxy` ausführen und die vollständigen Artefakte unter `EVIDENCE_ROOT` aufbewahren. Ein erfolgreicher Validator allein macht fehlgeschlagene/blockierte Fälle nicht zu PASS.
+- [x] Den begrenzten HAProxy-Parser-Folgepunkt integrieren und den frischen nativen Teilnachweis samt vollständiger Artefaktprüfung bestehen. Nicht ausgeführte Katalogfälle bleiben nicht ausgeführt.
+- [ ] Nach Validierung aller vier passenden Läufe `make capabilities-all-connectors-evidence` mit explizitem `CAPABILITY_REPORT_RUN_ID` und `CAPABILITY_REPORT_EVIDENCE_ROOT` erzeugen. Nur die tatsächlich im Lauf belegten `capabilities_verified` in dieser wegwerfbaren Berichtssicht hochstufen.
 
-**Dateien:** [`capabilities.json`](capabilities.json); Framework:
-`connector_suite/connector.mk`, `ci/checks/catalog/no_crs_baseline.py`
+**Dateien:** [`capabilities.json`](capabilities.json); Framework: `connector_suite/connector.mk`, `ci/checks/catalog/no_crs_baseline.py`, `connector_suite/modsecurity_connector_ci/evidence/collectors/connector_capabilities.py`.
 
-**Erledigt, wenn:** Beide Befehle enden für dieselbe Revision mit Exit-Code 0,
-und jedes Flag mit `verified` nennt den Lauf.
+**Erledigt, wenn:** Die ausgewählten nativen H1-Pflichten für die genannte Revision bestehen, die vollständige Artefaktprüfung desselben Laufs besteht und jedes hochgestufte Berichtsflag diesen Lauf nennt. Der eingecheckte Capability-Katalog bleibt auf den Quellenvertrag beschränkt; weitere Protokolle, Audit und Reload benötigen eigene Nachweise.
 
 ### 2. Regeln direkt in der HAProxy-Konfiguration erlauben
 
@@ -174,30 +169,30 @@ Ergebnis bleibt als Artefakt erhalten.
 
 ### 5. Lasttests durchführen
 
-**Warum:** Das dokumentierte H1-Referenzprofil mit 10000 Slots ist abgenommen. Vergleichskosten anderer Protokolle, Konfigurationen und Antwortgrößen benötigen weiterhin eigene Messungen.
+**Warum:** Die veröffentlichten sechs H1-Dauerprofile mit 10000 fortlaufenden Slots bleiben ein eigener Nachweis. Die jetzt ausgeführte Vergleichsmatrix misst andere Protokolle, Antwortgrößen und Hostanordnungen.
 
-**Stand:** Die angeforderten sechs H1-Dauerprofile mit 10000 fortlaufenden Slots und die Veröffentlichung ihrer vollständigen Belege sind erledigt (1496326 korrekte Anfragen in den Messfenstern). Die früheren 128-Transfer-Leistungsgates bleiben separat. Die nachfolgenden historischen Vergleichszellen sind weiterhin offen; 10000 Slots ersetzen diese anders konfigurierten Messungen nicht.
+**Stand:** Alle 36 geplanten Vergleichszellen dieses Connectors wurden ausgeführt: 36 PASS, 0 nicht qualifiziert. 2294573 korrekte Messfenster-Belege der bestandenen Zellen wurden unabhängig nachgezählt. Gesamtmatrix: 285/288 PASS, drei nicht qualifizierte Zellen. Die Rohversuche bleiben erhalten. Die ursprüngliche Bedingung zur Rückkehr von Speicher und Deskriptoren auf den Ausgangswert ist noch nicht vollständig belegt; die Aufgabe bleibt offen. Der geprüfte Vergleichsbericht und die bereinigten Originalbelege sind ausdrücklich als INCOMPLETE veröffentlicht.
+
+**Veröffentlichter Vergleich:** [Deutscher Bericht](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE.de.md), [JSON](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE.json), [CSV](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE.csv), [Originalbelege und Offlineprüfung](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE-EVIDENCE.tar.gz) und [SHA-256-Prüfsummen](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/SHA256SUMS-COMPARISON-288). Das Archiv erhält nicht erfolgreiche Zellen und frühere Versuche; die übrigen Abnahmebedingungen bleiben offen.
+
+**Ausgeführte Messung:** NativeComparison/1.3 mit libcurl 8.18.0 und nghttp2 1.68.0; H1 und H2c ohne Multiplexing, ein fortlaufender Slot je eigener TCP-Verbindung. Ohne geladenen/aktiven Connector, wenige Regeln und CRS PL1; jeweils 100/1000/5000 Verbindungen, 1024/65536 Antwortbytes und 16 Threads, `tune.bufsize 81920`. Jede Zelle misst 30 Sekunden nach Abschluss der ersten Anfrage jedes Slots und fünf Sekunden Aufwärmen. Socket-Minimum/-Maximum werden getrennt aufgezeichnet; der erreichte Peak und das Messfenster-Maximum müssen der Zielpopulation entsprechen. Alle Antwortbytes, Status und Protokoll werden geprüft, Vor-/Nachkontrollen prüfen Allow und Deny. Keine RPS-Untergrenze oder Latenz-SLA ist festgelegt.
 
 **Schritte:**
 
-- [ ] Einen Lastgenerator wählen, der HTTP/1.1 und HTTP/2 kann, und seine
-  Version festhalten.
-- [ ] Drei Aufbauten messen: ohne Connector, mit wenigen Regeln und mit dem
-  OWASP CRS.
-- [ ] 100, 1000 und 5000 parallele Verbindungen mit kleinen und mit 64 KiB
-  großen Antworten messen. Eine zurückgehaltene Antwort braucht bis zu 64 KiB
-  Speicher, 1000 davon also etwa 64 MiB.
-- [ ] Den Speicher mit `tune.bufsize 81920` messen. Dieser Wert gilt für jeden
-  Verbindungspuffer, nicht nur für zurückgehaltene Antworten.
-- [ ] Anfragen pro Sekunde, Latenz (50 %, 95 %, 99 %), Speicher, offene
-  Deskriptoren und falsche Entscheidungen festhalten.
+- [x] H1/H2c-Lastgenerator, Version, Quellen-/Binär-Hashes sowie positive und absichtlich fehlerhafte Gegenkontrollen festhalten.
+- [x] Alle drei Regelaufbauten, drei Verbindungspopulationen, beide Antwortgrößen und die genannte Hostanordnung ausführen; erfolglose Zellen erhalten.
+- [x] RPS, P50/P95/P99 für tatsächlich qualifizierte Messfenster sowie Clientfehler, TCP-Population, Ressourcen und zehnsekündige Nachlast-Beobachtung aufzeichnen. Ohne qualifizierten Abschluss keine erfundenen Quantile.
+- [x] Einzelbelege der bestandenen Messfenster unabhängig offline prüfen. Kurze Aufbaukontrollen bleiben unqualifiziert.
+- [ ] Nicht qualifizierte Zellen abschließend einordnen und gegebenenfalls getrennte Folgeläufe ausführen; die ursprüngliche Matrix unverändert behalten.
+- [ ] Die beobachteten Speicher-/FD-Nachlastwerte gegen die ursprüngliche Erholungsbedingung abschließen. Zehn Sekunden Leerlauf beweisen keine allgemeine Rückkehr zum Kaltstartwert.
+- [x] Den geprüften Vergleichsbericht samt bereinigten Originalbelegen nach Maintainerfreigabe veröffentlichen und verlinken.
 
-**Dateien:** Ergebnisse: [Betrieb und
-Sicherheit](../../docs/operations-and-security.de.md)
+**Ressourcen:** Maximales beobachtetes RAM der gesamten Testgruppe 1.488 GiB, einschließlich Client und gegebenenfalls Backend. Kein OOM-Kill. Apache prefork hat eine eigene 24-GiB-Grenze, sonst 12 GiB; Swap ist gesperrt. Prozess-RSS-Summen können geteilte Seiten mehrfach zählen. HAProxy ohne Filter verwendet denselben nativen Build, lighttpd ohne Modul denselben gepatchten Core; dies ist kein Vergleich mit unveränderten Stock-Binaries.
 
-**Erledigt, wenn:** Keine Anfrage bekommt eine falsche Entscheidung, Speicher
-und Deskriptoren gehen nach der Last auf den Ausgangswert zurück, und die
-Zahlen sind dokumentiert.
+**Dateien:** Revisionsgebundene Berichte und Rohbelege werden getrennt von den [veröffentlichten 10000-Slot-Nachweisen](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/tag/v0.1.0) gehalten. Diese älteren sechs Profile bestehen unverändert mit 1496326 korrekten Messfenster-Anfragen für diesen Connector.
+
+**Erledigt, wenn:** Keine Anfrage bekommt eine falsche Entscheidung, Speicher und Deskriptoren gehen nach der Last auf den Ausgangswert zurück, und die Zahlen sind dokumentiert. Die ausgeführte Matrix allein schließt diese Bedingung nicht.
+
 
 ### 6. Fehlschlagende HAProxy-Testmodule reparieren oder entfernen
 
