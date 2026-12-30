@@ -34,7 +34,7 @@ jobs:
   framework:
     permissions:
       contents: read
-    uses: Easton97-Jens/ModSecurity-test-Framework/.github/workflows/connector-nginx-root-broker-historical.yml@24a03c0ab1c7810ddeb93ff5536490212698f5c9
+    uses: Easton97-Jens/ModSecurity-native-test-framework/.github/workflows/connector-nginx-root-broker-historical.yml@447c30be2f1371f5efd098aa299985142881ab1e
     with:
       caller_manifest_artifact: ${{ inputs.caller_manifest_artifact }}
       parent_head_sha: ${{ inputs.parent_head_sha }}

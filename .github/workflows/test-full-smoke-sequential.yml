@@ -37,9 +37,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-full-smoke-sequential/cleanup-artifacts@24a03c0ab1c7810ddeb93ff5536490212698f5c9
+        uses: Easton97-Jens/ModSecurity-native-test-framework/.github/actions/connector-ci/test-full-smoke-sequential/cleanup-artifacts@447c30be2f1371f5efd098aa299985142881ab1e
         with:
-          framework-revision: 24a03c0ab1c7810ddeb93ff5536490212698f5c9
+          framework-revision: 447c30be2f1371f5efd098aa299985142881ab1e
           caller-matrix: ${{ toJSON(matrix) }}
   manual-heavy-runtime-validation:
     if: ${{ always() && inputs.on_demand }}
@@ -82,7 +82,7 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/test-full-smoke-sequential/manual-heavy-runtime-validation@24a03c0ab1c7810ddeb93ff5536490212698f5c9
+        uses: Easton97-Jens/ModSecurity-native-test-framework/.github/actions/connector-ci/test-full-smoke-sequential/manual-heavy-runtime-validation@447c30be2f1371f5efd098aa299985142881ab1e
         with:
-          framework-revision: 24a03c0ab1c7810ddeb93ff5536490212698f5c9
+          framework-revision: 447c30be2f1371f5efd098aa299985142881ab1e
           caller-matrix: ${{ toJSON(matrix) }}
