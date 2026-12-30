@@ -76,6 +76,8 @@ Code und Build:
 
 **Stand:** Der ersetzende native H1-Versuch `native-master038-h1-v1` hat verwalteten Build und fünf bestehende Fehlerfixtures abgeschlossen und endet vor kanonischer Artefaktfinalisierung mit Exit 2. Die Originalbeobachtungen bleiben erhalten; das Profil ist nicht abgenommen. Der begrenzte Abgleich erhaltener Beobachtungen und Testverträge ist offen. Keine neue Laufzeitpromotion. Native-Quelle `038077dc24774dbd3a331b83dddde1b851c18609`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`.
 
+**Kompatibilitätshistorie und Nachweisgrenze:** `make no-crs-baseline-nginx` wurde mit `NO_CRS_RUN_ID=canonical-master038-v1` ausgeführt; dieser generische Kompatibilitätsversuch ist keine ausgewählte native Hostabnahme. `NOT_EXECUTED` (NOT EXECUTED, nicht ausgeführt) bedeutet, dass eine Anforderung in der dokumentierten Auswahl nicht ausgeführt wurde. Der Quellstatus `implemented_not_asserted` bedeutet Implementierung ohne passende Laufzeitbehauptung. Keiner dieser Status zählt als PASS; nur dokumentierte verifizierte Fälle dürfen Laufzeitaussagen stützen.
+
 **Schritte:**
 
 - [x] Den tatsächlichen generischen Versuch und seinen Fehler/Blocker aufbewahren, statt ihn als nicht ausgeführt oder bestanden auszugeben.

@@ -75,6 +75,8 @@ Code and build:
 
 **State:** The maintained native H1 target and same-run artifact checker for `native-master038-h1-v1` both exit 0 in a separate unprivileged runtime with the unchanged namespace launcher. The canonical report remains NOT_EXECUTED overall: 32 PASS, 136 NOT_EXECUTED, zero FAIL/BLOCKED. This is a validated partial report, not a 168-case acceptance. Only its actually verified subset may enter the official aggregate evidence view. Native source `038077dc24774dbd3a331b83dddde1b851c18609`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`.
 
+**Compatibility history and claim boundary:** `make no-crs-baseline-lighttpd` was executed with `NO_CRS_RUN_ID=canonical-master038-v1`; this generic compatibility attempt is not the selected native host qualification. `NOT_EXECUTED` (NOT EXECUTED) means an obligation was not executed in the recorded selection. The source state `implemented_not_asserted` means implementation without a matching runtime assertion. Neither status counts as PASS; only the recorded verified cases may support a runtime claim.
+
 **Steps:**
 
 - [x] Retain the actual generic attempt and its failure/blocker instead of labeling it not executed or passed.

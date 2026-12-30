@@ -74,6 +74,8 @@ Code und Build:
 
 **Stand:** Der gepflegte native H1-Lauf `native-master038-h1-v1` besteht 21/21 ausgewählte Fälle und belegt 22 Capability-Namen; `full-lifecycle-apache` und derselbe `evidence-check-apache` enden jeweils mit Exit 0. Kein ausgewählter Fall scheitert oder ist blockiert. Der gemeinsame Nachweisbericht wartet auf die übrigen Connectoren. Native-Quelle `038077dc24774dbd3a331b83dddde1b851c18609`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`.
 
+**Kompatibilitätshistorie und Nachweisgrenze:** `make no-crs-baseline-apache` wurde mit `NO_CRS_RUN_ID=canonical-master038-v1` ausgeführt; dieser generische Kompatibilitätsversuch ist keine ausgewählte native Hostabnahme. `NOT_EXECUTED` (NOT EXECUTED, nicht ausgeführt) bedeutet, dass eine Anforderung in der dokumentierten Auswahl nicht ausgeführt wurde. Der Quellstatus `implemented_not_asserted` bedeutet Implementierung ohne passende Laufzeitbehauptung. Keiner dieser Status zählt als PASS; nur dokumentierte verifizierte Fälle dürfen Laufzeitaussagen stützen.
+
 **Schritte:**
 
 - [x] Den tatsächlichen generischen Versuch und seinen Fehler/Blocker aufbewahren, statt ihn als nicht ausgeführt oder bestanden auszugeben.

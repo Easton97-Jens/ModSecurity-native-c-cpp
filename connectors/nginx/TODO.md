@@ -74,6 +74,8 @@ Code and build:
 
 **State:** The replacement native H1 attempt `native-master038-h1-v1` completed its managed build and five existing fault fixtures, then exited 2 before canonical artifact finalization. Its original observations remain retained; the profile is not qualified. The bounded comparison of retained observations and test contracts is pending. No new runtime promotion is claimed. Native source `038077dc24774dbd3a331b83dddde1b851c18609`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`.
 
+**Compatibility history and claim boundary:** `make no-crs-baseline-nginx` was executed with `NO_CRS_RUN_ID=canonical-master038-v1`; this generic compatibility attempt is not the selected native host qualification. `NOT_EXECUTED` (NOT EXECUTED) means an obligation was not executed in the recorded selection. The source state `implemented_not_asserted` means implementation without a matching runtime assertion. Neither status counts as PASS; only the recorded verified cases may support a runtime claim.
+
 **Steps:**
 
 - [x] Retain the actual generic attempt and its failure/blocker instead of labeling it not executed or passed.

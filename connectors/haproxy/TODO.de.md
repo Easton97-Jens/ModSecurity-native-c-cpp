@@ -96,6 +96,8 @@ Code und Build:
 
 **Stand:** Framework-Parserkorrektur #342 und offizieller Pin-PR #18 sind regulär integriert. Der frische exakte Masterlauf `native-pin18-master-h1-v1` und `evidence-check-haproxy` enden jeweils mit Exit 0: gültiger Teilbericht mit 34 PASS, 132 NOT_EXECUTED, zwei NOT_APPLICABLE, null FAIL/BLOCKED, `source_failure=false`. Sein Gesamtstatus bleibt NOT_EXECUTED und `production_ready=false`; keine vollständige 168-Fälle-Abnahme. Native `9d3735800a0b4bb8289d46dacd67d5bd06f70407`, Framework `24a03c0ab1c7810ddeb93ff5536490212698f5c9`, beide Quellen sauber. Der vorherige Parserfehler und der separat erfolgreiche Kandidatenlauf bleiben mit ihren ursprünglichen Identitäten erhalten. 20 Capability-Namen sind tatsächlich verifiziert; die gemeinsame Berichtspromotion bleibt offen.
 
+**Kompatibilitätshistorie und Nachweisgrenze:** `make no-crs-baseline-haproxy` wurde mit `NO_CRS_RUN_ID=canonical-master038-v1` ausgeführt; dieser generische Kompatibilitätsversuch ist keine ausgewählte native Hostabnahme. `NOT_EXECUTED` (NOT EXECUTED, nicht ausgeführt) bedeutet, dass eine Anforderung in der dokumentierten Auswahl nicht ausgeführt wurde. Der Quellstatus `implemented_not_asserted` bedeutet Implementierung ohne passende Laufzeitbehauptung. Keiner dieser Status zählt als PASS; nur dokumentierte verifizierte Fälle dürfen Laufzeitaussagen stützen.
+
 **Schritte:**
 
 - [x] Den tatsächlichen generischen Versuch und seinen Fehler/Blocker aufbewahren, statt ihn als nicht ausgeführt oder bestanden auszugeben.

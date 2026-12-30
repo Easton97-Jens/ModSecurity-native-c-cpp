@@ -93,6 +93,8 @@ Code and build:
 
 **State:** Framework parser correction #342 and official pin PR #18 are regularly integrated. The fresh exact-master run `native-pin18-master-h1-v1` and `evidence-check-haproxy` both exit 0: a validated partial report with 34 PASS, 132 NOT_EXECUTED, two NOT_APPLICABLE, zero FAIL/BLOCKED and `source_failure=false`. Its overall status remains NOT_EXECUTED and `production_ready=false`; this is not a full 168-case acceptance. Native `9d3735800a0b4bb8289d46dacd67d5bd06f70407`, Framework `24a03c0ab1c7810ddeb93ff5536490212698f5c9`, both sources clean. The previous parser failure and separately successful candidate keep their original identities. Twenty capability names are actually verified; aggregate report promotion remains open.
 
+**Compatibility history and claim boundary:** `make no-crs-baseline-haproxy` was executed with `NO_CRS_RUN_ID=canonical-master038-v1`; this generic compatibility attempt is not the selected native host qualification. `NOT_EXECUTED` (NOT EXECUTED) means an obligation was not executed in the recorded selection. The source state `implemented_not_asserted` means implementation without a matching runtime assertion. Neither status counts as PASS; only the recorded verified cases may support a runtime claim.
+
 **Steps:**
 
 - [x] Retain the actual generic attempt and its failure/blocker instead of labeling it not executed or passed.

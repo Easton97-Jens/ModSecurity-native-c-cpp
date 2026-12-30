@@ -71,6 +71,8 @@ Code and build:
 
 **State:** The maintained native H1 run `native-master038-h1-v1` passes 21/21 selected cases and verifies 22 capability names; `full-lifecycle-apache` and the same-run `evidence-check-apache` both exit 0. No selected case failed or was blocked. The aggregate evidence report awaits the other connectors. Native source `038077dc24774dbd3a331b83dddde1b851c18609`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`.
 
+**Compatibility history and claim boundary:** `make no-crs-baseline-apache` was executed with `NO_CRS_RUN_ID=canonical-master038-v1`; this generic compatibility attempt is not the selected native host qualification. `NOT_EXECUTED` (NOT EXECUTED) means an obligation was not executed in the recorded selection. The source state `implemented_not_asserted` means implementation without a matching runtime assertion. Neither status counts as PASS; only the recorded verified cases may support a runtime claim.
+
 **Steps:**
 
 - [x] Retain the actual generic attempt and its failure/blocker instead of labeling it not executed or passed.
