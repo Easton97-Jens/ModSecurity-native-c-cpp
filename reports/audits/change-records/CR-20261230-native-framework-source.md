@@ -38,7 +38,13 @@ Submodule/updater configuration, three existing updater/projector/verifier tools
 
 `git diff --check` passes. `python3 -I ci/tools/test-native-framework-source-adoption.py` passes all four cases; `python3 -I ci/tools/test-reviewed-nginx-transition.py` passes all three historical cases. The synchronizer's current-pin `--check` and new-candidate `--validate` pass. The independent candidate verifier passes for Framework `447c30be2f1371f5efd098aa299985142881ab1e`, current Parent pin `24a03c0ab1c7810ddeb93ff5536490212698f5c9` and unchanged MRTS `488e75388d917615feecab91650c3278b9c78b1e`.
 
-The first synchronizer attempt rejected a private test input outside its runner temporary root; extracting both immutable inputs under that root corrected the test setup without changing the validator. The first bilingual check found missing mandatory Change Record headings, which were corrected. The repeated `make check-bilingual-docs check-doc-links` passes. The complete default `make quick-check` passes with exit 0 in 527.897 seconds. Its optional installed-workflow actionlint step reports that actionlint is unavailable in the host PATH; GitHub CI must supply that separate lint check.
+The first synchronizer attempt rejected a private test input outside its runner temporary root; extracting both immutable inputs under that root corrected the test setup without changing the validator. The first bilingual check found missing mandatory Change Record headings, which were corrected. The repeated `make check-bilingual-docs check-doc-links` passes. The complete default `make quick-check` passes with exit 0 in 527.897 seconds. Optional host actionlint was unavailable; the separate GitHub actionlint check passes.
+
+At initial PR head `7a5f43486715f2b0bef353ae827a0611e075f35b`, all 31 CI checks completed: 27 success and four intended skips, including the exact Sonar Quality Gate. Its first NGINX provisioning job reported a missing module before functional tests and could not expose its inner build log. One identical-head job retry passed; the original failure is retained, and no build-cause correction is claimed.
+
+The five Sonar maintainability notes are addressed by reusing the existing Framework path constant, removing an unused private keyword and a redundant exception subclass, binding the replacement callback's loop value, and preparing the test mutation outside its exception assertion. Four source-adoption and three historical NGINX regressions pass again. Seven applicable existing workflow-projection tests also pass, followed by the current-pin check, real Framework-447 candidate validation and independent candidate verifier.
+
+The additionally invoked archived 14-case original-Parent projection module has identical results on the tested initial index and the follow-up: seven pass, three failures and four errors. Its seven incompatible legacy cases require removed Sonar workflow roles or the former 23-target registry instead of Native's 18 targets. These archived results remain non-passing; no expectations, default selections or gates were changed to accommodate them. Exact follow-up CI is tracked independently in the PR.
 
 ## Security impact
 
@@ -50,7 +56,7 @@ READMEs link the new active test source. Historical upstream PR and runtime refe
 
 ## Checks not run and rationale
 
-No current candidate CI or post-integration official pin update has run yet.
+The follow-up's exact-head GitHub CI, post-integration master CI and official pin update are independent delivery prerequisites, recorded in the PR. No new host or load qualification is claimed for this configuration-only change.
 
 ## Known limitations
 
@@ -62,4 +68,4 @@ The migration becomes active for remote callers only after a separately reviewed
 
 ## Final diff and review status
 
-Local candidate under validation. Parent gitlink unchanged; MRTS read-only; private NGINX follow-up excluded.
+Scoped diff reviewed; initial CI and focused follow-up results recorded above. Parent gitlink unchanged; MRTS read-only; private NGINX follow-up excluded. Current-SHA CI/review status is maintained in the PR before any integration request.

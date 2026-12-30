@@ -38,7 +38,13 @@ Submodul-/Updater-Konfiguration, drei vorhandene Updater-/Projektor-/Prüfwerkze
 
 `git diff --check` besteht. `python3 -I ci/tools/test-native-framework-source-adoption.py` besteht mit vier Fällen; `python3 -I ci/tools/test-reviewed-nginx-transition.py` mit drei historischen Fällen. Synchronisierer-`--check` für den aktuellen Pin und `--validate` für den neuen Kandidaten bestehen. Der unabhängige Kandidatenprüfer besteht für Framework `447c30be2f1371f5efd098aa299985142881ab1e`, aktuellen Parent-Pin `24a03c0ab1c7810ddeb93ff5536490212698f5c9` und unverändertes MRTS `488e75388d917615feecab91650c3278b9c78b1e`.
 
-Der erste Synchronisierer-Versuch wies eine private Testeingabe außerhalb des temporären Runner-Verzeichnisses ab. Beide unveränderlichen Eingaben dort zu extrahieren korrigierte den Testaufbau ohne Prüferänderung. Der erste zweisprachige Dokumentationscheck fand fehlende Pflichtüberschriften, die korrigiert wurden. Der wiederholte `make check-bilingual-docs check-doc-links` besteht. Der vollständige Standardlauf `make quick-check` besteht mit Exit 0 nach 527,897 Sekunden. Sein optionaler Prüfschritt für installierte Workflow-actionlint meldet das Werkzeug als im Host-PATH nicht verfügbar; GitHub CI muss diese getrennte Lint-Prüfung liefern.
+Der erste Synchronisierer-Versuch wies eine private Testeingabe außerhalb des temporären Runner-Verzeichnisses ab. Beide unveränderlichen Eingaben dort zu extrahieren korrigierte den Testaufbau ohne Prüferänderung. Der erste zweisprachige Dokumentationscheck fand fehlende Pflichtüberschriften, die korrigiert wurden. Der wiederholte `make check-bilingual-docs check-doc-links` besteht. Der vollständige Standardlauf `make quick-check` besteht mit Exit 0 nach 527,897 Sekunden. Optionales actionlint war im Host-PATH nicht verfügbar; der getrennte GitHub-actionlint-Check besteht.
+
+Am ersten PR-Head `7a5f43486715f2b0bef353ae827a0611e075f35b` sind alle 31 CI-Prüfungen abgeschlossen: 27 erfolgreich und vier vorgesehen übersprungen, einschließlich exaktem Sonar-Quality-Gate. Der erste NGINX-Vorbereitungsjob meldete vor den Funktionstests ein fehlendes Modul und konnte seinen inneren Build-Log nicht ausgeben. Eine Jobwiederholung am identischen Head bestand; der ursprüngliche Fehler bleibt erhalten und keine Korrektur der Build-Ursache wird behauptet.
+
+Die fünf Sonar-Wartbarkeitshinweise werden durch Wiederverwendung der vorhandenen Framework-Pfadkonstante, Entfernen eines ungenutzten privaten Schlüsselworts und einer redundanten Exception-Unterklasse, Bindung des Schleifenwerts im Ersetzungsaufruf sowie Vorbereitung der Testmutation vor der Exception-Prüfung behoben. Vier Quellenwechsel- und drei historische NGINX-Regressionen bestehen erneut. Sieben passende bestehende Workflow-Projektionstests bestehen ebenfalls, danach aktueller Pin-Check, tatsächliche Framework-447-Kandidatenvalidierung und unabhängiger Kandidatenprüfer.
+
+Die zusätzlich aufgerufene archivierte 14-Fall-Projektionssammlung des ursprünglichen Parents liefert am geprüften Ausgangsindex und Folgepatch identische Ergebnisse: sieben bestehen, drei schlagen fehl und vier enden mit Fehler. Ihre sieben inkompatiblen Altfälle benötigen entfernte Sonar-Workflow-Rollen oder die frühere Registrierung mit 23 statt 18 nativen Zielen. Diese archivierten Ergebnisse bleiben nicht bestanden; keine Erwartung, Standardauswahl oder Schranke wurde dafür verändert. Die exakte Folgecommit-CI wird getrennt im PR nachgewiesen.
 
 ## Security-Auswirkung
 
@@ -50,7 +56,7 @@ READMEs verlinken die neue aktive Testquelle. Historische vorgelagerte PR- und L
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-Aktuelle Kandidaten-CI und offizielles Pinupdate nach Integration sind noch nicht ausgeführt.
+Exakte GitHub-CI des Folgecommits, Master-CI nach Integration und offizielles Pinupdate sind getrennte Lieferbedingungen und werden im PR dokumentiert. Keine neue Host- oder Lastqualifikation durch diese reine Konfigurationsänderung.
 
 ## Bekannte Einschränkungen
 
@@ -62,4 +68,4 @@ Die Migration wird für entfernte Aufrufer erst durch einen getrennt geprüften 
 
 ## Finaler Diff- und Review-Status
 
-Lokaler Kandidat in Prüfung. Parent-Gitlink unverändert; MRTS nur lesend; privater NGINX-Folgepatch ausgeschlossen.
+Aufgabendifferenz geprüft; erste CI und fokussierte Folgeprüfungen stehen oben. Parent-Gitlink unverändert; MRTS nur lesend; privater NGINX-Folgepatch ausgeschlossen. Aktueller SHA-bezogener CI-/Review-Stand wird vor einer Integrationsanfrage im PR festgehalten.

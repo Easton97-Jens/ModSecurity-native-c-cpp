@@ -36,9 +36,10 @@ class FrameworkSourceAdoptionTests(unittest.TestCase):
             with self.subTest(owner=owner), self.assertRaises(ValueError):
                 SYNC["_render_framework_workflow"](
                     SPEC, text, CURRENT_SHA, NEXT_SHA, repository=owner)
+        changed_pin = text.replace(CURRENT_SHA, NEXT_SHA, 1)
         with self.assertRaises(ValueError):
             SYNC["_render_framework_workflow"](
-                SPEC, text.replace(CURRENT_SHA, NEXT_SHA, 1), CURRENT_SHA, NEXT_SHA,
+                SPEC, changed_pin, CURRENT_SHA, NEXT_SHA,
                 repository=NEW)
 
     def test_submodule_configuration_admits_only_reviewed_exact_urls(self):
