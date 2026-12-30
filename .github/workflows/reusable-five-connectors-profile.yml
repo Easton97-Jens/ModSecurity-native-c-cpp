@@ -32,9 +32,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@8620f918ed7aa70e8b2920bf5f255c5e4d568225
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@24a03c0ab1c7810ddeb93ff5536490212698f5c9
         with:
-          framework-revision: 8620f918ed7aa70e8b2920bf5f255c5e4d568225
+          framework-revision: 24a03c0ab1c7810ddeb93ff5536490212698f5c9
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -70,9 +70,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@8620f918ed7aa70e8b2920bf5f255c5e4d568225
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@24a03c0ab1c7810ddeb93ff5536490212698f5c9
         with:
-          framework-revision: 8620f918ed7aa70e8b2920bf5f255c5e4d568225
+          framework-revision: 24a03c0ab1c7810ddeb93ff5536490212698f5c9
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -96,6 +96,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@8620f918ed7aa70e8b2920bf5f255c5e4d568225
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@24a03c0ab1c7810ddeb93ff5536490212698f5c9
         with:
-          framework-revision: 8620f918ed7aa70e8b2920bf5f255c5e4d568225
+          framework-revision: 24a03c0ab1c7810ddeb93ff5536490212698f5c9

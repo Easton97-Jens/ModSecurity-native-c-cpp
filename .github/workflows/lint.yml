@@ -32,7 +32,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          expected_framework=8620f918ed7aa70e8b2920bf5f255c5e4d568225
+          expected_framework=24a03c0ab1c7810ddeb93ff5536490212698f5c9
           declared_framework=$(git rev-parse HEAD:modules/ModSecurity-test-Framework)
           actual_framework=$(git -C modules/ModSecurity-test-Framework rev-parse HEAD)
           test "$declared_framework" = "$expected_framework"
@@ -49,9 +49,9 @@ jobs:
           EXPECTED_PYTHON: ${{ steps.setup-python.outputs.python-path }}
         run: python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/checks/common/check-python-interpreter-contract.py --version-file .python-version --expected-python "$EXPECTED_PYTHON"
       - name: Validate the pinned Framework and explicit connector context
-        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-context@8620f918ed7aa70e8b2920bf5f255c5e4d568225
+        uses: Easton97-Jens/ModSecurity-test-Framework/.github/actions/connector-context@24a03c0ab1c7810ddeb93ff5536490212698f5c9
         with:
-          framework-revision: 8620f918ed7aa70e8b2920bf5f255c5e4d568225
+          framework-revision: 24a03c0ab1c7810ddeb93ff5536490212698f5c9
       - name: Install hash-locked CI test dependency
         run: |
           python3 -P modules/ModSecurity-test-Framework/connector_suite/modsecurity_connector_ci/tools/install-ci-dependencies.py --ci-toolcache
