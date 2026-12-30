@@ -44,20 +44,24 @@ The comparison design uses benign static traffic, H1/H2c, 100/1000/5000 client c
 
 ## Remaining risks
 
-The full comparison matrix has executed but not fully passed. Remaining native evidence, resource recovery, private clarification, publication and final TODO closure are pending. Wider protocol canonical evidence, audit/reload and feature backlog remain separate work.
+The full comparison matrix has executed but not fully passed. Remaining native evidence, classification of the three unqualified cells, resource recovery and final TODO closure are pending. The reviewed comparison packet has been published after maintainer approval. Wider protocol canonical evidence, audit/reload and feature backlog remain separate work.
 
 ## Checks not run and rationale
 
-CI for a new documentation PR has not run because this concrete packet stays private pending the required publication decision. These documentation-only changes do not require a broad default-suite rerun or extra deep security scan. The already integrated Framework/pin PRs and their current evidence remain separate deliveries.
+Hosted CI for this documentation PR is pending at preparation time; integration is authorized only after all applicable checks pass. These documentation-only changes do not require a broad default-suite rerun or extra deep security scan. The already integrated Framework/pin PRs and their current evidence remain separate deliveries.
 
 ## Final diff and review status
 
-Unpublished task worktree based on `9d3735800a0b4bb8289d46dacd67d5bd06f70407`. Instruction corrections and actual comparison results are recorded; unresolved acceptance conditions remain explicitly open. No new PR, merge or release publication is claimed.
+Documentation task based on `9d3735800a0b4bb8289d46dacd67d5bd06f70407`. The maintainer authorized publication and regular integration after green CI. Instruction corrections and actual comparison results are recorded; unresolved acceptance conditions remain explicitly open. Six additional release assets have been published and their GitHub SHA-256 digests verified; the 14 previous assets and release tag are unchanged.
 
 ## Result update 2026-12-30 UTC
 
-All 288 planned cells executed: Apache 108/108, NGINX 70/72, HAProxy 36/36 and lighttpd 71/72 PASS. A total of 17340982 window receipts have been independently recounted. Three cells remain unqualified; original failures are retained. Complete memory/descriptor return to baseline is not established; publication and final TODO completion remain pending.
+All 288 planned cells executed: Apache 108/108, NGINX 70/72, HAProxy 36/36 and lighttpd 71/72 PASS. A total of 17340982 window receipts have been independently recounted. Three cells remain unqualified; original failures are retained. Complete memory/descriptor return to baseline is not established; the reviewed packet is published, while final TODO completion remains pending.
 
 Framework #342 was merged as `24a03c0ab1c7810ddeb93ff5536490212698f5c9`. Official updater 52681851141 passed; Native pin PR #18 is fully green/intentionally skipped at head `f63db5806741346f8fddac37b27408576deab66d` and was subsequently regularly merged. Fresh master partial report: 34 PASS, 132 NOT_EXECUTED, two NOT_APPLICABLE; zero FAIL/BLOCKED, no full production approval.
 
-All 20 native master checks (18 successful, two intended skips) and exact Sonar Quality Gate 52689515529 pass for `9d3735800a0b4bb8289d46dacd67d5bd06f70407`. The concrete documentation draft and comparison report remain private pending publication authorization; no complete new production approval.
+All 20 native master checks (18 successful, two intended skips) and exact Sonar Quality Gate 52689515529 pass for `9d3735800a0b4bb8289d46dacd67d5bd06f70407`. The reviewed comparison report and sanitized evidence are published after explicit maintainer approval; no complete new production approval.
+
+## Published comparison packet
+
+[Report](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE.md) · [JSON](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE.json) · [CSV](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE.csv) · [Evidence](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE-EVIDENCE.tar.gz) · [SHA-256](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/SHA256SUMS-COMPARISON-288).

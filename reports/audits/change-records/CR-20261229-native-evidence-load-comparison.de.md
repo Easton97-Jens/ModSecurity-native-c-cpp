@@ -44,20 +44,24 @@ Der Vergleich verwendet gutartige statische Last, H1/H2c, 100/1000/5000 Clientve
 
 ## Verbleibende Risiken
 
-Die Messmatrix ist vollständig ausgeführt, aber nicht vollständig bestanden. Offene native Nachweise, Bewertung der Ressourcenerholung, private Klärung, Veröffentlichung und abschließende TODO-Erledigung stehen aus. Kanonische Nachweise weiterer Protokolle, Audit/Reload und Funktionsrückstand bleiben getrennte Arbeit.
+Die Messmatrix ist vollständig ausgeführt, aber nicht vollständig bestanden. Offene native Nachweise, Einordnung der drei nicht qualifizierten Zellen, Bewertung der Ressourcenerholung und abschließende TODO-Erledigung stehen aus. Das geprüfte Vergleichspaket ist nach Maintainerfreigabe veröffentlicht. Kanonische Nachweise weiterer Protokolle, Audit/Reload und Funktionsrückstand bleiben getrennte Arbeit.
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-CI für einen neuen Dokumentations-PR ist noch nicht ausgeführt, weil das konkrete Paket bis zur erforderlichen Veröffentlichungsentscheidung privat bleibt. Die reinen Dokumentationsänderungen benötigen keinen breiten erneuten Standardlauf oder zusätzlichen tiefen Sicherheitsscan. Die bereits integrierten Framework-/Pin-PRs und ihre aktuellen Nachweise bleiben separate Lieferung.
+Die gehostete CI für diesen Dokumentations-PR steht zum Vorbereitungszeitpunkt noch aus; die Integration ist erst nach allen erfolgreichen erforderlichen Checks freigegeben. Die reinen Dokumentationsänderungen benötigen keinen breiten erneuten Standardlauf oder zusätzlichen tiefen Sicherheitsscan. Die bereits integrierten Framework-/Pin-PRs und ihre aktuellen Nachweise bleiben separate Lieferung.
 
 ## Finaler Diff- und Review-Status
 
-Unveröffentlichter Aufgaben-Worktree auf Basis `9d3735800a0b4bb8289d46dacd67d5bd06f70407`. Anleitungskorrekturen und die tatsächlichen Vergleichsergebnisse sind eingearbeitet; offene Abnahmebedingungen bleiben ausdrücklich offen. Es wird kein neuer PR, Merge oder Release-Upload behauptet.
+Dokumentationsaufgabe auf Basis `9d3735800a0b4bb8289d46dacd67d5bd06f70407`. Der Maintainer hat Veröffentlichung und reguläre Integration nach grüner CI freigegeben. Anleitungskorrekturen und tatsächliche Vergleichsergebnisse sind eingearbeitet; offene Abnahmebedingungen bleiben ausdrücklich offen. Sechs zusätzliche Release-Dateien sind veröffentlicht und anhand ihrer GitHub-SHA-256-Prüfsummen geprüft; die 14 bisherigen Dateien und der Release-Tag bleiben unverändert.
 
 ## Ergebnisfortschreibung 2026-12-30 UTC
 
-Alle 288 geplanten Zellen wurden ausgeführt: Apache 108/108, NGINX 70/72, HAProxy 36/36 und lighttpd 71/72 PASS. Insgesamt 17340982 Messfenster-Belege sind unabhängig nachgezählt. Drei Zellen bleiben nicht qualifiziert, die ursprünglichen Fehler bleiben erhalten. Die vollständige Rückkehr von Speicher und Deskriptoren auf den Ausgangswert ist nicht belegt; Veröffentlichung und endgültige TODO-Erledigung stehen aus.
+Alle 288 geplanten Zellen wurden ausgeführt: Apache 108/108, NGINX 70/72, HAProxy 36/36 und lighttpd 71/72 PASS. Insgesamt 17340982 Messfenster-Belege sind unabhängig nachgezählt. Drei Zellen bleiben nicht qualifiziert, die ursprünglichen Fehler bleiben erhalten. Die vollständige Rückkehr von Speicher und Deskriptoren auf den Ausgangswert ist nicht belegt; das geprüfte Paket ist veröffentlicht, die endgültige TODO-Erledigung steht weiter aus.
 
 Framework #342 ist als `24a03c0ab1c7810ddeb93ff5536490212698f5c9` integriert. Der offizielle Updater 52681851141 besteht; Native-Pin-PR #18 ist bei Head `f63db5806741346f8fddac37b27408576deab66d` vollständig grün/vorgesehen übersprungen und wurde anschließend regulär integriert. Frischer Master-Teilbericht: 34 PASS, 132 NOT_EXECUTED, zwei NOT_APPLICABLE; null FAIL/BLOCKED, keine vollständige Produktionsfreigabe.
 
-Alle 20 nativen Master-Checks (18 erfolgreich, zwei vorgesehen übersprungen) und das exakte Sonar-Quality-Gate 52689515529 bestehen für `9d3735800a0b4bb8289d46dacd67d5bd06f70407`. Der konkrete Dokumentationsentwurf und Vergleichsbericht bleiben bis zur Veröffentlichungsentscheidung privat; keine vollständige neue Produktionsfreigabe.
+Alle 20 nativen Master-Checks (18 erfolgreich, zwei vorgesehen übersprungen) und das exakte Sonar-Quality-Gate 52689515529 bestehen für `9d3735800a0b4bb8289d46dacd67d5bd06f70407`. Der geprüfte Vergleichsbericht und die bereinigten Belege sind nach ausdrücklicher Maintainerfreigabe veröffentlicht; keine vollständige neue Produktionsfreigabe.
+
+## Veröffentlichtes Vergleichspaket
+
+[Report](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE.de.md) · [JSON](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE.json) · [CSV](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE.csv) · [Evidence](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE-EVIDENCE.tar.gz) · [SHA-256](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/SHA256SUMS-COMPARISON-288).
