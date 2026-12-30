@@ -222,21 +222,19 @@ mehr gibt. Sie verdecken die Fehlschläge, auf die es ankommt.
 
 ### 7. Eine veraltete Capability-Begründung korrigieren
 
-**Warum:** Die Begründung von `content_type_scope` beschreibt noch einen
-experimentellen Zweig für Antwort-Stichproben. Phase 4 arbeitet inzwischen
-anders.
+**Stand:** Erledigt. Die Begründung zum experimentellen Antwort-Stichprobenzweig entfällt. `content_type_scope` ist entsprechend der nativen Implementierung `implemented_not_asserted`, nicht `verified`.
 
-**Stand:** Nicht begonnen.
+**Geprüft:** Native HTX-Integration mit libModSecurity 3.0.18 über die unveränderte unprivilegierte Testumgebung: je ein ausgewählter Typ `text/plain` bzw. `application/octet-stream`, ein nicht ausgewählter `application/x-msconnector-unlisted` und eine gesunde Kontrolle. Alle sechs H1-Kontrollen bestehen. Native Regelabsicht und tatsächlich sichtbarer Clientstatus werden getrennt geprüft; daraus folgt kein kanonischer Hostaktions-/H2-/H3-Nachweis. `SecResponseBodyMimeTypesClear` gehört nicht zu diesem qualifizierten Profil.
 
 **Schritte:**
 
-- [ ] `SecResponseBodyMimeType` mit einem gelisteten und einem nicht gelisteten
-  Inhaltstyp testen.
-- [ ] Zustand und Begründung nach dem Ergebnis setzen.
+- [x] `SecResponseBodyMimeType` mit ausgewählten und nicht ausgewählten Inhaltstypen sowie gesunden Antworten testen.
+- [x] Zustand und Begründung für den aktuellen nativen Filter korrigieren, ohne Runtime-Promotion zu behaupten.
 
-**Dateien:** [`capabilities.json`](capabilities.json)
+**Dateien:** [`capabilities.json`](capabilities.json).
 
-**Erledigt, wenn:** Zustand und Begründung beschreiben den heutigen Filter.
+**Erledigt:** Zustand und Begründung beschreiben den heutigen Filter und die begrenzte Nachweisklasse.
+
 
 ### 8. Capability-Flags für Audit-Log und Reload ergänzen
 
