@@ -18,6 +18,7 @@ root-broker workflow and requires an independently reviewed NGINX change.
 from __future__ import annotations
 
 import argparse
+import configparser
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -40,7 +41,7 @@ from urllib.parse import urlsplit
 SCRIPT_REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 if __package__:
     from ..lib.framework_revision_pins import (
-        FrameworkRevisionPinsError, LOCK_RELATIVE_PATH, parse_framework_revision_pins,
+        FrameworkRevisionPinsError, FRAMEWORK_PATH, LOCK_RELATIVE_PATH, parse_framework_revision_pins,
         read_framework_mrts_gitlink,
     )
     from ..lib import maintenance_changes as product_changes
@@ -50,6 +51,7 @@ else:
     # entire subject checkout on Python's global import path.
     _pins = runpy.run_path(str(SCRIPT_REPOSITORY_ROOT / "ci/lib/framework_revision_pins.py"))
     FrameworkRevisionPinsError = _pins["FrameworkRevisionPinsError"]
+    FRAMEWORK_PATH = _pins["FRAMEWORK_PATH"]
     LOCK_RELATIVE_PATH = _pins["LOCK_RELATIVE_PATH"]
     parse_framework_revision_pins = _pins["parse_framework_revision_pins"]
     read_framework_mrts_gitlink = _pins["read_framework_mrts_gitlink"]
@@ -58,6 +60,9 @@ else:
 
 
 MAX_COMMON_BYTES = 256 * 1024
+FRAMEWORK_REPOSITORY = "Easton97-Jens/ModSecurity-native-test-framework"
+LEGACY_FRAMEWORK_REPOSITORY = "Easton97-Jens/ModSecurity-test-Framework"
+FRAMEWORK_REPOSITORIES = (LEGACY_FRAMEWORK_REPOSITORY, FRAMEWORK_REPOSITORY)
 MAX_RESOLUTION_DEPTH = 32
 MAX_RESOLVED_VALUE_BYTES = 64 * 1024
 MAX_RESOLVED_TOTAL_BYTES = 256 * 1024
@@ -1020,7 +1025,7 @@ def _validate_mrts_handoff_input(framework_sha: str | None, mrts_sha: str | None
 def _approved_mrts_sha(root: Path, payload: dict, framework_sha: str,
                        mrts_sha: str, object_root: Path | None) -> str:
     """Bind an explicit nested-pin approval to both immutable Framework objects."""
-    framework = _require_directory(object_root or root / "modules/ModSecurity-test-Framework",
+    framework = _require_directory(object_root or root / FRAMEWORK_PATH,
                                    "Framework object repository")
     try:
         old = read_framework_mrts_gitlink(framework, str(payload["framework_sha"]))
@@ -1065,6 +1070,8 @@ def _render_framework_sha_projection_targets(
 ) -> list[RenderedTarget]:
     """Keep ordinary workflow projections separate from nested-pin approval."""
     lock, old_sha = _render_framework_revision_lock(root, framework_sha, originals, framework_object_root, mrts_sha)
+    configured_repository = _configured_framework_repository(root)
+    repository = configured_repository if old_sha != framework_sha else None
     rendered = [lock]
     for spec in FRAMEWORK_SHA_PROJECTION_TARGETS:
         if spec.syntax == "project-versions-lock":
@@ -1080,7 +1087,7 @@ def _render_framework_sha_projection_targets(
             replacement_text = _render_inline_caller(spec, text, old_sha, framework_sha, source)
         else:
             replacement_text = _render_framework_workflow(
-                spec, text, old_sha, framework_sha, trusted_base=originals is not None)
+                spec, text, old_sha, framework_sha, repository=repository)
         rendered.append(RenderedTarget(target, data, replacement_text.encode("utf-8"), target_mode))
     return rendered
 
@@ -1089,7 +1096,7 @@ def _inline_caller_source(root: Path, revision: str, object_root: Path | None = 
     """Read only fixed reviewed source data; never import candidate code."""
     if LOWER_HEX40.fullmatch(revision) is None:
         raise SyncError("inline caller source requires an exact Framework SHA")
-    framework = _require_directory(object_root or root / "modules/ModSecurity-test-Framework", "Framework object repository")
+    framework = _require_directory(object_root or root / FRAMEWORK_PATH, "Framework object repository")
     def git(*arguments: str) -> bytes:
         try:
             return subprocess.run(
@@ -1135,9 +1142,31 @@ def _render_inline_caller(spec: FrameworkShaProjectionSpec, text: str,
     return projected(new_sha)
 
 
+def _configured_framework_repository(root: Path) -> str:
+    """Select only the two reviewed maintenance lines, never an arbitrary URL."""
+    path = root / ".gitmodules"
+    if not path.exists() and not path.is_symlink():
+        # Older captured projector fixtures predate the repository migration.
+        return LEGACY_FRAMEWORK_REPOSITORY
+    data, _mode = _read_regular(path, "Framework submodule configuration",
+                                allowed_root=root, maximum=16384)
+    try:
+        document = configparser.RawConfigParser(strict=True)
+        document.read_string(data.decode("utf-8"))
+        section = f'submodule "{FRAMEWORK_PATH}"'
+        if document.get(section, "path") != FRAMEWORK_PATH:
+            raise ValueError("unexpected Framework path")
+        url = document.get(section, "url")
+        repositories = {f"https://github.com/{name}.git": name
+                        for name in FRAMEWORK_REPOSITORIES}
+        return repositories[url]
+    except (configparser.Error, KeyError, ValueError) as error:
+        raise SyncError("Framework URL must identify a reviewed maintenance line") from error
+
+
 def _render_framework_workflow(spec: FrameworkShaProjectionSpec, text: str,
                                old_sha: str, new_sha: str, *,
-                               trusted_base: bool = False) -> str:
+                               repository: str | None = None) -> str:
     """Project exact remote references, context inputs and registered early gates.
 
     Fixed file/count registries prevent discovery from expanding publication
@@ -1147,9 +1176,11 @@ def _render_framework_workflow(spec: FrameworkShaProjectionSpec, text: str,
     by the generic renderer. Only the separately reviewed exact NGINX
     handoff may change the manual full-smoke caller's literal tuple.
     """
+    if repository is not None and repository not in FRAMEWORK_REPOSITORIES:
+        raise SyncError("unreviewed Framework repository")
     uses = re.compile(
         r"(?m)^(?P<prefix>[ \t]*(?:-[ \t]+)?uses:[ \t]+"
-        r"Easton97-Jens/ModSecurity-test-Framework/\.github/"
+        r"(?P<repository>Easton97-Jens/(?:ModSecurity-test-Framework|ModSecurity-native-test-framework))/\.github/"
         r"(?:actions/[A-Za-z0-9_./-]+|workflows/[A-Za-z0-9_.-]+\.yml)@)"
         r"(?P<sha>[^\s#]+)(?P<suffix>[ \t]*(?:#[^\n]*)?)$"
     )
@@ -1169,7 +1200,12 @@ def _render_framework_workflow(spec: FrameworkShaProjectionSpec, text: str,
         matches = list(pattern.finditer(text))
         if len(matches) != expected or any(match["sha"] != old_sha for match in matches):
             raise SyncError("Framework workflow pin differs from fixed trusted identity: " + spec.relative_path)
-        text = pattern.sub(lambda match: match["prefix"] + new_sha + match["suffix"], text)
+        def replacement(match, pattern=pattern):
+            prefix = match["prefix"]
+            if pattern is uses and repository is not None:
+                prefix = prefix.replace(match["repository"], repository, 1)
+            return prefix + new_sha + match["suffix"]
+        text = pattern.sub(replacement, text)
     # The reviewed one-time handoff also participates in trusted-base byte
     # reconstruction; it never learns an NGINX release from candidate data.
     return project_full_smoke(spec.relative_path, text, old_sha, new_sha)

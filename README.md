@@ -10,7 +10,10 @@ This independent repository continues the native work from
 [ModSecurity-conector](https://github.com/Easton97-Jens/ModSecurity-conector).
 It contains product source, the shared runtime, examples and build guides.
 Reusable tests live in the independently pinned
-[Test Framework](https://github.com/Easton97-Jens/ModSecurity-test-Framework).
+[native Test Framework](https://github.com/Easton97-Jens/ModSecurity-native-test-framework).
+The existing submodule path remains compatible. The official submodule updater
+selects its revision; changing the repository URL does not change the pinned
+revision or qualify another runtime profile.
 
 **New to the project?** Start with [Getting started](docs/getting-started.md)
 and [Examples](examples/README.md). **Updating an existing installation?**
