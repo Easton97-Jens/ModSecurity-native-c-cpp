@@ -32,9 +32,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-native-test-framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@6bd0af99f06f2b133ed86ecbc6ad03f65bf2691e
+        uses: Easton97-Jens/ModSecurity-native-test-framework/.github/actions/connector-ci/reusable-five-connectors-profile/resolve-profile@54b8b284833bef310a2f72bd9243bd0b9df5385d
         with:
-          framework-revision: 6bd0af99f06f2b133ed86ecbc6ad03f65bf2691e
+          framework-revision: 54b8b284833bef310a2f72bd9243bd0b9df5385d
           caller-inputs: ${{ toJSON(inputs) }}
   no-crs:
     permissions:
@@ -70,9 +70,9 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-native-test-framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@6bd0af99f06f2b133ed86ecbc6ad03f65bf2691e
+        uses: Easton97-Jens/ModSecurity-native-test-framework/.github/actions/connector-ci/reusable-five-connectors-profile/no-crs@54b8b284833bef310a2f72bd9243bd0b9df5385d
         with:
-          framework-revision: 6bd0af99f06f2b133ed86ecbc6ad03f65bf2691e
+          framework-revision: 54b8b284833bef310a2f72bd9243bd0b9df5385d
           caller-matrix: ${{ toJSON(matrix) }}
   aggregate:
     permissions:
@@ -96,6 +96,6 @@ jobs:
       - name: Execute pinned Framework test orchestration
         id: framework-ci
         if: ${{ always() }}
-        uses: Easton97-Jens/ModSecurity-native-test-framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@6bd0af99f06f2b133ed86ecbc6ad03f65bf2691e
+        uses: Easton97-Jens/ModSecurity-native-test-framework/.github/actions/connector-ci/reusable-five-connectors-profile/aggregate@54b8b284833bef310a2f72bd9243bd0b9df5385d
         with:
-          framework-revision: 6bd0af99f06f2b133ed86ecbc6ad03f65bf2691e
+          framework-revision: 54b8b284833bef310a2f72bd9243bd0b9df5385d
