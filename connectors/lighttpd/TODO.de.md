@@ -9,7 +9,7 @@ alle vier Connectoren. Diese Seite beschreibt jede offene Aufgabe für lighttpd:
 warum sie wichtig ist, wie weit sie ist, was zu tun ist und wann sie fertig
 ist.
 
-## Aktueller Wartungsstand (2026-12-29 UTC)
+## Aktueller Wartungsstand (2026-12-30 UTC)
 
 Abgenommener Release: [v0.1.0](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/tag/v0.1.0), Native `aeff626f387fa9dc577f9f41cc4457329cdf2471`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`. Der abschließend integrierte Produktstand ist geprüft; alte Kandidatenangaben zu `07c5dbe` und offenen Framework-Folgepatches sind überholt. Die Standardauswahl bleibt 66 Ausführungen / 100 Fälle; Capability-Flags werden durch diese Dokumentationsaktualisierung nicht hochgestuft.
 
@@ -73,31 +73,21 @@ Code und Build:
 
 ### 1. Nachweislauf für lighttpd aufzeichnen
 
-**Warum:** Die lokalen Live-Tests sind bestanden, lassen sich aber aus dem
-Repository heraus nicht nachprüfen. Erst ein aufgezeichneter Lauf darf ein Flag
-auf `verified` heben.
+**Warum:** Ein kanonischer Laufzeitnachweis muss das tatsächliche native Hostprofil, ausgewählte Fälle, Quellrevisionen und den Lauf nennen. Ein gültiger Fehlerbericht ist keine bestandene Hostabnahme.
 
-**Stand:** `make no-crs-baseline-lighttpd` und `make evidence-check-lighttpd`
-sind für die aktuelle Revision **NOT EXECUTED** (nicht ausgeführt). Deshalb
-steht in `capabilities.json` der Wert `implemented_not_asserted`.
+**Stand:** Das gepflegte native H1-Ziel und der Artefaktprüfer desselben Laufs `native-master038-h1-v1` enden jeweils mit Exit 0 in einer eigenen unprivilegierten Laufzeit mit unverändertem Namespace-Launcher. Der kanonische Gesamtstatus bleibt NOT_EXECUTED: 32 PASS, 136 NOT_EXECUTED, null FAIL/BLOCKED. Das ist ein validierter Teilbericht, keine 168-Fälle-Abnahme. Nur seine tatsächlich belegte Teilmenge darf in die offizielle gemeinsame Nachweissicht eingehen. Native-Quelle `038077dc24774dbd3a331b83dddde1b851c18609`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`.
 
 **Schritte:**
 
-- [ ] Host und libModSecurity 3.0.18 aus den festgelegten Quellen bauen, in
-  einem sauberen Checkout der geprüften Revision.
-- [ ] `make no-crs-baseline-lighttpd` ausführen. Exit-Code 77 bedeutet, dass
-  eine Voraussetzung fehlt; er zählt nicht als bestanden.
-- [ ] `make evidence-check-lighttpd` mit derselben Lauf-ID ausführen.
-- [ ] Die Artefakte unter `EVIDENCE_ROOT` aufbewahren und die Lauf-ID im Change
-  Record nennen.
-- [ ] Nur die Flags auf `verified` setzen, deren Testfall in diesem Lauf
-  bestanden wurde.
+- [x] Den tatsächlichen generischen Versuch und seinen Fehler/Blocker aufbewahren, statt ihn als nicht ausgeführt oder bestanden auszugeben.
+- [x] Gepinnten nativen Build und Profilvoraussetzungen in sauberen Quellen und explizit gewähltem externen Testspeicher (`TEST_STORAGE_ROOT`, Build-/Cache-/Runtime-/Nachweiswurzeln) abschließen.
+- [x] `ON_DEMAND_TESTS=1 NO_CRS_RUN_ID=native-master038-h1-v1 make full-lifecycle-lighttpd-patched` ausführen. Fehlende Voraussetzungen und Exit-Code 77 zählen nicht als bestanden. Beobachteter gültiger Teilbericht; kein PASS des vollständigen Katalogs.
+- [x] `NO_CRS_RUN_ID=native-master038-h1-v1 make evidence-check-lighttpd` ausführen und die vollständigen Artefakte unter `EVIDENCE_ROOT` aufbewahren. Ein erfolgreicher Validator allein macht fehlgeschlagene/blockierte Fälle nicht zu PASS.
+- [ ] Nach Validierung aller vier passenden Läufe `make capabilities-all-connectors-evidence` mit explizitem `CAPABILITY_REPORT_RUN_ID` und `CAPABILITY_REPORT_EVIDENCE_ROOT` erzeugen. Nur die tatsächlich im Lauf belegten `capabilities_verified` in dieser wegwerfbaren Berichtssicht hochstufen.
 
-**Dateien:** [`capabilities.json`](capabilities.json); Framework:
-`connector_suite/connector.mk`, `ci/checks/catalog/no_crs_baseline.py`
+**Dateien:** [`capabilities.json`](capabilities.json); Framework: `connector_suite/connector.mk`, `ci/checks/catalog/no_crs_baseline.py`, `connector_suite/modsecurity_connector_ci/evidence/collectors/connector_capabilities.py`.
 
-**Erledigt, wenn:** Beide Befehle enden für dieselbe Revision mit Exit-Code 0,
-und jedes Flag mit `verified` nennt den Lauf.
+**Erledigt, wenn:** Die ausgewählten nativen H1-Pflichten für die genannte Revision bestehen, die vollständige Artefaktprüfung desselben Laufs besteht und jedes hochgestufte Berichtsflag diesen Lauf nennt. Der eingecheckte Capability-Katalog bleibt auf den Quellenvertrag beschränkt; weitere Protokolle, Audit und Reload benötigen eigene Nachweise.
 
 ### 2. Den Live-Test in das Framework übernehmen
 
@@ -151,31 +141,28 @@ Frameworks besteht.
 
 ### 4. Lasttests durchführen
 
-**Warum:** Das dokumentierte H1-Referenzprofil mit 10000 Slots ist abgenommen. Vergleichskosten anderer Protokolle, Konfigurationen und Antwortgrößen benötigen weiterhin eigene Messungen.
+**Warum:** Die veröffentlichten sechs H1-Dauerprofile mit 10000 fortlaufenden Slots bleiben ein eigener Nachweis. Die jetzt ausgeführte Vergleichsmatrix misst andere Protokolle, Antwortgrößen und Hostanordnungen.
 
-**Stand:** Die angeforderten sechs H1-Dauerprofile mit 10000 fortlaufenden Slots und die Veröffentlichung ihrer vollständigen Belege sind erledigt (1460121 korrekte Anfragen in den Messfenstern). Die früheren 128-Transfer-Leistungsgates bleiben separat. Die nachfolgenden historischen Vergleichszellen sind weiterhin offen; 10000 Slots ersetzen diese anders konfigurierten Messungen nicht.
+**Stand:** Alle 72 geplanten Vergleichszellen dieses Connectors wurden ausgeführt: 71 PASS, 1 nicht qualifiziert. 4065236 korrekte Messfenster-Belege der bestandenen Zellen wurden unabhängig nachgezählt. Gesamtmatrix: 285/288 PASS, drei nicht qualifizierte Zellen. Die Rohversuche bleiben erhalten. Die ursprüngliche Bedingung zur Rückkehr von Speicher und Deskriptoren auf den Ausgangswert ist noch nicht vollständig belegt; die Aufgabe bleibt offen. Der neue Bericht und die Vergleichsbelege liegen zur privaten Prüfung vor, noch ohne neuen öffentlichen Download.
+
+**Ausgeführte Messung:** NativeComparison/1.3 mit libcurl 8.18.0 und nghttp2 1.68.0; H1 und H2c ohne Multiplexing, ein fortlaufender Slot je eigener TCP-Verbindung. Ohne geladenen/aktiven Connector, wenige Regeln und CRS PL1; jeweils 100/1000/5000 Verbindungen, 1024/65536 Antwortbytes und `server.max-worker=0/16` (ein Prozess/16 Worker). Jede Zelle misst 30 Sekunden nach Abschluss der ersten Anfrage jedes Slots und fünf Sekunden Aufwärmen. Socket-Minimum/-Maximum werden getrennt aufgezeichnet; der erreichte Peak und das Messfenster-Maximum müssen der Zielpopulation entsprechen. Alle Antwortbytes, Status und Protokoll werden geprüft, Vor-/Nachkontrollen prüfen Allow und Deny. Keine RPS-Untergrenze oder Latenz-SLA ist festgelegt.
 
 **Schritte:**
 
-- [ ] Einen Lastgenerator wählen, der HTTP/1.1 und HTTP/2 kann, und seine
-  Version festhalten.
-- [ ] Drei Aufbauten messen: ohne Connector, mit wenigen Regeln und mit dem
-  OWASP CRS.
-- [ ] 100, 1000 und 5000 parallele Verbindungen mit kleinen und mit 64 KiB
-  großen Antworten messen. Eine zurückgehaltene Antwort braucht bis zu 64 KiB
-  Speicher, 1000 davon also etwa 64 MiB.
-- [ ] Mit einem Serverprozess und mit `server.max-worker` messen. Regeln laufen
-  in der Ereignisschleife; eine langsame Regel bremst daher alle Verbindungen
-  dieses Prozesses.
-- [ ] Anfragen pro Sekunde, Latenz (50 %, 95 %, 99 %), Speicher, offene
-  Deskriptoren und falsche Entscheidungen festhalten.
+- [x] H1/H2c-Lastgenerator, Version, Quellen-/Binär-Hashes sowie positive und absichtlich fehlerhafte Gegenkontrollen festhalten.
+- [x] Alle drei Regelaufbauten, drei Verbindungspopulationen, beide Antwortgrößen und die genannte Hostanordnung ausführen; erfolglose Zellen erhalten.
+- [x] RPS, P50/P95/P99 für tatsächlich qualifizierte Messfenster sowie Clientfehler, TCP-Population, Ressourcen und zehnsekündige Nachlast-Beobachtung aufzeichnen. Ohne qualifizierten Abschluss keine erfundenen Quantile.
+- [x] Einzelbelege der bestandenen Messfenster unabhängig offline prüfen. Kurze Aufbaukontrollen bleiben unqualifiziert.
+- [ ] Nicht qualifizierte Zellen abschließend einordnen und gegebenenfalls getrennte Folgeläufe ausführen; die ursprüngliche Matrix unverändert behalten.
+- [ ] Die beobachteten Speicher-/FD-Nachlastwerte gegen die ursprüngliche Erholungsbedingung abschließen. Zehn Sekunden Leerlauf beweisen keine allgemeine Rückkehr zum Kaltstartwert.
+- [ ] Den geprüften Vergleichsbericht samt bereinigten Originalbelegen nach erforderlicher privater Klärung veröffentlichen und verlinken.
 
-**Dateien:** Ergebnisse: [Betrieb und
-Sicherheit](../../docs/operations-and-security.de.md)
+**Ressourcen:** Maximales beobachtetes RAM der gesamten Testgruppe 2.386 GiB, einschließlich Client und gegebenenfalls Backend. Kein OOM-Kill. Apache prefork hat eine eigene 24-GiB-Grenze, sonst 12 GiB; Swap ist gesperrt. Prozess-RSS-Summen können geteilte Seiten mehrfach zählen. HAProxy ohne Filter verwendet denselben nativen Build, lighttpd ohne Modul denselben gepatchten Core; dies ist kein Vergleich mit unveränderten Stock-Binaries.
 
-**Erledigt, wenn:** Keine Anfrage bekommt eine falsche Entscheidung, Speicher
-und Deskriptoren gehen nach der Last auf den Ausgangswert zurück, und die
-Zahlen sind dokumentiert.
+**Dateien:** Revisionsgebundene Berichte und Rohbelege werden getrennt von den [veröffentlichten 10000-Slot-Nachweisen](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/tag/v0.1.0) gehalten. Diese älteren sechs Profile bestehen unverändert mit 1460121 korrekten Messfenster-Anfragen für diesen Connector.
+
+**Erledigt, wenn:** Keine Anfrage bekommt eine falsche Entscheidung, Speicher und Deskriptoren gehen nach der Last auf den Ausgangswert zurück, und die Zahlen sind dokumentiert. Die ausgeführte Matrix allein schließt diese Bedingung nicht.
+
 
 ### 5. Fehlschlagende lighttpd-Testmodule reparieren oder entfernen
 
