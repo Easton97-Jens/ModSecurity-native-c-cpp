@@ -211,20 +211,19 @@ exists. They hide the failures that matter.
 
 ### 7. Correct an outdated capability reason
 
-**Why:** The reason of `content_type_scope` still describes an experimental
-branch for response samples. Phase 4 now works differently.
+**State:** Done. The experimental response-sample explanation is removed. `content_type_scope` is `implemented_not_asserted` for the native implementation, not `verified`.
 
-**State:** Not started.
+**Checked:** Native HTX integration with libModSecurity 3.0.18 in the unchanged unprivileged test environment: selected `text/plain` and `application/octet-stream`, unlisted `application/x-msconnector-unlisted`, and healthy controls. All six H1 controls pass. Native rule intent and actual client status are checked separately; this is not canonical host-action/H2/H3 evidence. `SecResponseBodyMimeTypesClear` is outside this qualified profile.
 
 **Steps:**
 
-- [ ] Test `SecResponseBodyMimeType` with a listed and with an unlisted content
-  type.
-- [ ] Set state and reason according to the result.
+- [x] Test `SecResponseBodyMimeType` with selected/unlisted content types and healthy responses.
+- [x] Correct state and reason for the current native filter without claiming runtime promotion.
 
-**Files:** [`capabilities.json`](capabilities.json)
+**Files:** [`capabilities.json`](capabilities.json).
 
-**Done when:** State and reason describe the current filter.
+**Done:** State and reason describe the current filter and the bounded evidence layer.
+
 
 ### 8. Add capability flags for audit log and reload
 

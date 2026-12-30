@@ -43,7 +43,7 @@
     },
     "request_body_streaming": {
       "state": "not_implemented",
-      "reason": "The checked-in selected evidence profile has no promoted request-stream case. The patched Framework-synchronized ABI has a borrowed request-range source contract, but it remains non-promoted until its host artifacts are selected and validated."
+      "reason": "Borrowed request ranges are ingested incrementally, but the pre-upstream gate waits for request EOS and one completed Phase 2 before backend admission. Incremental ingestion does not provide streaming rule-phase evaluation; request_body_incremental_ingest describes the implemented source path."
     },
     "response_headers": {
       "state": "implemented_not_asserted",
@@ -51,7 +51,7 @@
     },
     "response_body_buffered": {
       "state": "not_implemented",
-      "reason": "The native module requires response_body_mode=none and supplies no response body to the mapper."
+      "reason": "The native module accepts response_body_mode=none or streaming and rejects buffered. Borrowed entity ranges and a bounded 64 KiB hold do not implement Common BUFFERED whole-response mode; response inspection is available through the streaming path."
     },
     "response_body_streaming": {
       "state": "implemented_not_asserted",
@@ -154,16 +154,16 @@
       "reason": "Phase 4 finishes exactly once at the end of the response, before a held response is released. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "content_type_scope": {
-      "state": "not_implemented",
-      "reason": "No canonical response-stream run proves Content-Type behavior for the patched identity-only entity path."
+      "state": "implemented_not_asserted",
+      "reason": "The native response path supplies entity headers and bytes to the Engine; SecResponseBodyMimeType owns MIME scope. Focused H1 controls with text/plain and application/octet-stream selected, an unlisted application/x-msconnector-unlisted type and healthy controls passed. They do not qualify SecResponseBodyMimeTypesClear, H2 or a canonical catalog run."
     },
     "header_limits": {
       "state": "implemented_not_asserted",
       "reason": "The native request and response mappers apply configured header count and total-size limits, but real-host limit evidence is pending."
     },
     "request_body_limits": {
-      "state": "not_implemented",
-      "reason": "No canonical request-stream run exercises body limits on the patched request-range path."
+      "state": "implemented_not_asserted",
+      "reason": "libModSecurity owns SecRequestBodyLimit, SecRequestBodyNoFilesLimit and Reject; the pre-upstream gate enforces its decision before backend admission. Focused native H1 controls at 63/64/65 bytes with an explicit 64-byte limit passed: only 63/64 reached the backend. This is not canonical capability evidence."
     },
     "response_body_limits": {
       "state": "implemented_not_asserted",
@@ -251,11 +251,11 @@
     },
     "protocol_first_byte_before_response_end": {
       "state": "not_implemented",
-      "reason": "No decoded modern-protocol response-body hook exists for a first-byte barrier."
+      "reason": "The patched core provides decoded entity callbacks for HTTP/2. A maintained protocol-scoped first-byte barrier is not implemented; focused H1 prefix evidence does not establish an HTTP/2 timing guarantee. lighttpd offers no HTTP/3 host path."
     },
     "protocol_no_full_response_buffering": {
       "state": "not_implemented",
-      "reason": "No decoded modern-protocol response-body hook exists for a no-full-buffer proof."
+      "reason": "The patched HTTP/2 entity hook exists, but no maintained negotiated-HTTP/2 no-full-buffer witness is implemented. The bounded 64 KiB hold and focused H1 prefix evidence do not replace that protocol-scoped proof; lighttpd offers no HTTP/3 host path."
     },
     "client_abort": {
       "state": "implemented_not_asserted",

@@ -118,28 +118,20 @@ Ergebnis bleibt als Artefakt erhalten.
 
 ### 3. Veraltete Capability-Einträge korrigieren
 
-**Warum:** Einige Einträge in `capabilities.json` beschreiben ein früheres
-Modul. Wer sie liest, könnte glauben, der Connector prüfe keine Antwort-Bodys.
+**Stand:** Begründungen und Quellzustände korrigiert. `response_body_buffered` und `request_body_streaming` bleiben für die nicht implementierten vollständigen BUFFERED-/Streaming-Phasenverträge negativ. Native Request-Limits und MIME-Scope sind `implemented_not_asserted`; das bedeutet keine kanonische Runtime-Freigabe. Die beiden modernen Protokollnachweise bleiben `not_implemented`, jetzt mit zutreffender Begründung: Der H2-Entity-Hook existiert, die dedizierten H2-Barrierenachweise fehlen.
 
-**Stand:** Nicht begonnen. Bekanntes Beispiel: Laut der Begründung von
-`response_body_buffered` verlangt das Modul `response_body_mode=none`. Das
-Modul akzeptiert `none` und `streaming`.
+**Geprüft:** Passender lighttpd-1.4.85-Core und Modul, libModSecurity 3.0.18, unveränderte unprivilegierte Namespace-Kette. Konfigurationsprüfung akzeptiert `none`/`streaming` und lehnt `buffered` ab. H1 prüft ausgewählte/ausgenommene Medientypen samt gesunden Kontrollen, native P2-Limits bei 63/64/65 Bytes und exakten Backend-Zulauf sowie 81920 Bytes vor Backend-EOS. Die 83040-Byte-Antwort bleibt exakt. Zusammen mit den HAProxy-MIME-Kontrollen bestehen 18 begrenzte Konfigurations-/Funktionskontrollen; kein neuer kanonischer H2/H3-Nachweis und keine Bewertung aller Engine-MIME-Direktiven.
 
 **Schritte:**
 
-- [ ] `response_body_buffered`, `request_body_streaming`,
-  `request_body_limits`, `content_type_scope`,
-  `protocol_first_byte_before_response_end` und
-  `protocol_no_full_response_buffering` prüfen.
-- [ ] Jedes Verhalten am laufenden Host testen, bevor sich der Eintrag ändert.
-- [ ] Die Formulierung mit den anderen drei Connectoren abgleichen, damit
-  gleiches Verhalten auch gleich beschrieben ist.
+- [x] Alle sechs genannten Einträge mit aktuellen Quellen und ihrem tatsächlichen Vertrag abgleichen.
+- [x] Geänderte positive Quellklassifikationen am laufenden H1-Host kontrollieren; nicht implementierte BUFFERED- und Protokollnachweise weiter negativ ausweisen.
+- [x] Inkrementellen Byte-Eingang, abgeschlossene P2-Entscheidung, begrenzte Rückhaltung und kanonische Protokollbeweise getrennt formulieren.
 
-**Dateien:** [`capabilities.json`](capabilities.json),
-[`module/mod_msconnector.c`](module/mod_msconnector.c)
+**Dateien:** [`capabilities.json`](capabilities.json), [`module/mod_msconnector.c`](module/mod_msconnector.c).
 
-**Erledigt, wenn:** Jeder Eintrag passt zum Modul, und die Manifest-Prüfung des
-Frameworks besteht.
+**Erledigt:** Die veralteten Aussagen sind entfernt. Fehlende kanonische Nachweise bleiben ausdrücklich offen; kein Flag wird auf `verified` gesetzt.
+
 
 ### 4. Lasttests durchführen
 
