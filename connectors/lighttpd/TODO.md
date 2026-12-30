@@ -112,28 +112,20 @@ as an artifact.
 
 ### 3. Correct outdated capability entries
 
-**Why:** Some entries in `capabilities.json` describe an earlier module. A
-reader would believe that the connector does not inspect response bodies.
+**State:** Reasons and source states corrected. `response_body_buffered` and `request_body_streaming` remain negative for the unimplemented full BUFFERED/streaming-phase contracts. Native request limits and MIME scope are `implemented_not_asserted`, not canonical runtime qualification. Both modern-protocol witnesses remain `not_implemented`, now for the correct reason: the H2 entity hook exists, but dedicated H2 barriers are missing.
 
-**State:** Not started. Known example: the reason of `response_body_buffered`
-says that the module requires `response_body_mode=none`. The module accepts
-`none` and `streaming`.
+**Checked:** Matched lighttpd 1.4.85 core/module, libModSecurity 3.0.18 and the unchanged unprivileged namespace chain. Configuration loading accepts `none`/`streaming` and rejects `buffered`. H1 covers selected/unlisted MIME types with healthy controls, native P2 limits at 63/64/65 bytes with exact backend admission, and 81920 bytes before backend EOS. The complete 83040-byte response remains exact. Together with HAProxy MIME controls, 18 bounded configuration/functional controls pass. This adds no canonical H2/H3 witness or qualification of all Engine MIME directives.
 
 **Steps:**
 
-- [ ] Check `response_body_buffered`, `request_body_streaming`,
-  `request_body_limits`, `content_type_scope`,
-  `protocol_first_byte_before_response_end`, and
-  `protocol_no_full_response_buffering`.
-- [ ] Test each behavior on the running host before its entry changes.
-- [ ] Compare the wording with the other three connectors, so that equal
-  behavior has an equal entry.
+- [x] Reconcile all six entries with current source and the actual contract they name.
+- [x] Check changed positive source classifications on the running H1 host; retain negative full BUFFERED and protocol-witness entries.
+- [x] Distinguish incremental byte ingestion, completed P2 decisions, bounded holding and canonical protocol proof consistently.
 
-**Files:** [`capabilities.json`](capabilities.json),
-[`module/mod_msconnector.c`](module/mod_msconnector.c)
+**Files:** [`capabilities.json`](capabilities.json), [`module/mod_msconnector.c`](module/mod_msconnector.c).
 
-**Done when:** Every entry matches the module, and the manifest check of the
-Framework passes.
+**Done:** Obsolete statements are removed. Missing canonical evidence remains open; no flag is set to `verified`.
+
 
 ### 4. Run load tests
 

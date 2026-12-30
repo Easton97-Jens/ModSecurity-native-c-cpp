@@ -147,8 +147,8 @@
       "reason": "Phase 4 finishes exactly once at the end of the response, before a held response is released. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     },
     "content_type_scope": {
-      "state": "not_implemented",
-      "reason": "The experimental bounded response-sample branch does not implement a canonical Content-Type scope gate."
+      "state": "implemented_not_asserted",
+      "reason": "The current native HTX filter supplies response headers and entity bytes to libModSecurity, which owns SecResponseBodyMimeType selection. Focused H1 selected/unlisted MIME and healthy controls passed for text/plain and application/octet-stream. Native rule intent and actual client status were checked separately; no canonical host-action or H2/H3 MIME promotion is claimed. SecResponseBodyMimeTypesClear remains outside this qualified profile."
     },
     "header_limits": {
       "state": "not_implemented",
