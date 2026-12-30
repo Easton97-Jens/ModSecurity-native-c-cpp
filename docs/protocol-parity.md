@@ -31,8 +31,13 @@ tested on a running host with this protocol.
 
 - Each request has its own ModSecurity transaction. Requests on the same
   connection do not share state.
-- A cut-off response resets only its own stream. Other requests on the
-  connection continue.
+- NGINX uses native stream termination in Off/Strict: only the matching H2/H3
+  stream ends; an active neighbour and follow-up on the same connection survive.
+- Apache, HAProxy and lighttpd retain their bounded-hold policy. Strict on a
+  completely held ordinary response closes the physical connection, including
+  neighbours. After prior output, use the specific host's supported termination.
+- Earlier NGINX held-Strict receipts describe the earlier physical-close policy;
+  they do not qualify the new streaming path.
 - Rules see the protocol of the client as `HTTP/2.0` or `HTTP/3.0`.
 
 ## Not covered

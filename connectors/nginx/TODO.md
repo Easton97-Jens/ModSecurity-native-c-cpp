@@ -10,6 +10,9 @@ how far it is, what has to be done, and when it is finished.
 
 ## Current maintenance status (2026-12-30 UTC)
 
+**Unreleased NGINX scheduling change:** The current candidate removes the connector-added 64 KiB hold and follows native scheduling in every mode. Safe logs healthy late rules; Off/Strict end HTTP/1 or only the affected H2/H3 stream. Scoped current H1/H2/H3 controls passed; the historical release/load receipts below do not qualify this changed product path. Current-head CI, canonical follow-up and affected load qualification remain open. See [migration](README.md#phase-4-result-by-response-type).
+
+
 Qualified release: [v0.1.0](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/tag/v0.1.0), Native `aeff626f387fa9dc577f9f41cc4457329cdf2471`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`. The final integrated product revision is qualified; old `07c5dbe` candidate and pending Framework follow-up descriptions are superseded. The default selection remains 66 executions / 100 cases; this documentation update does not promote capability flags.
 
 This connector passed six additional full 600-second profiles with 10000 continuously active client slots each: Safe/Strict/Off without CRS and with CRS PL1, totaling 1415249 correct requests inside the measurement windows. No request errors, unexpected 5xx, OOM or worker replacement. Actual open backend requests are reported separately from client slots. Whole-test-group RAM including client/backend: tested cap 4 GiB, maximum peak 2.959 GiB. This is not a connector minimum requirement.

@@ -4,10 +4,10 @@
 
 Phase 4 inspects the response body. A rule such as `phase:4,deny,status:403`
 can change the status only while no part of the response has been forwarded.
-Apache, NGINX, HAProxy, and lighttpd therefore follow the same rule: **a
+Apache, HAProxy, and lighttpd follow this bounded-hold rule: **a
 response of up to 64 KiB (65536 bytes) waits until Phase 4 is decided.**
 
-## Result by response size
+## Apache, HAProxy and lighttpd: result by response size
 
 | Response | `safe` | `strict` | `off` (default) |
 | --- | --- | --- | --- |
@@ -46,7 +46,6 @@ late match gets the result of the second table row.
 - Media types `text/event-stream`, `application/grpc` and its variants, and
   `multipart/x-mixed-replace`
 - Interim responses (`1xx`), protocol upgrades, and `CONNECT`
-- NGINX: a backend response with `X-Accel-Buffering: no`
 - lighttpd: a backend response that asks for incremental delivery
 
 ## Errors while a response is held
@@ -69,9 +68,25 @@ After the first byte was forwarded, both cases cut off the response.
 | Host | Setting |
 | --- | --- |
 | Apache | None |
-| NGINX | None. `modsecurity_phase4_streaming_only on` switches the wait off |
+| NGINX | Native scheduling in all modes; remove the obsolete `modsecurity_phase4_streaming_only` directive |
 | HAProxy | Set `tune.bufsize` to at least `81920`. The held response waits in this buffer. With a smaller value HAProxy starts with a warning and releases every response that does not fit |
 | lighttpd | None; the hold works with every value of `server.stream-response-body` |
+
+## NGINX: native streaming scheduling
+
+NGINX follows the P4 behavior of upstream PRs #464–#466 and adds no 64 KiB
+hold. `off` preserves the native decision. A healthy late P4 rule is only
+logged in `safe`; `strict` and `off` terminate HTTP/1 or reset only the affected
+H2/H3 stream. Other streams and follow-up requests on the connection survive.
+Before header commitment all modes keep native status/redirect handling.
+Native Reject, Engine and transport failures remain enforced.
+
+The same directive names therefore no longer imply the held-response behavior
+of older native revisions. Body bytes, sometimes the complete proxy body, can
+already have reached the client before EOS and the abort. A small static
+response may deliver no HTTP status. An incomplete upstream can leave status
+200 plus a partial body instead of a connector-generated 502. These are native
+scheduling effects, not a Safe exception. See the [NGINX migration](../connectors/nginx/README.md#phase-4-result-by-response-type).
 
 ## Protocols
 

@@ -2402,14 +2402,14 @@
       "inheritance": "http \u2192 server \u2192 location; a child inherits if it does not set a value.",
       "merge_behavior": "ngx_conf_merge_* combines scalar/pointer configuration, while msc_rules_merge combines parent and child rules.",
       "validation": "ngx_conf_set_phase4_mode accepts only off|safe|strict during nginx -t; minimal and unknown values are rejected.",
-      "phase_relevance": "P4 only. The mode neither turns response inspection off nor changes the result of a held response. SecResponseBodyMimeType selects the inspected media types.",
-      "security_relevance": "A larger response can already have sent matching data, and its status can no longer change. Event streams, gRPC, multipart/x-mixed-replace, upgraded connections and backend responses with X-Accel-Buffering: no are never held.",
-      "runtime_effect": "NGINX holds a response of up to 64 KiB until P4 has decided, so a denial or a redirect replaces it completely in every mode. The mode applies to a larger response, whose first bytes have already left: safe delivers it and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 or HTTP/3 stream reset.",
+      "phase_relevance": "P4 only. Response bytes continue to be offered to ModSecurity subject to engine configuration; independent technical safeguards remain. The mode controls intervention handling, not MIME inspection scope.",
+      "security_relevance": "off is the compatibility default, safe avoids a fabricated late status rewrite, and strict may terminate an already-started response through the native abort path.",
+      "runtime_effect": "off preserves NGINX's native intervention handling without disabling ModSecurity response-body inspection. safe applies an intervention while the response is still changeable and records a late disruptive decision without inventing a new status. strict uses the native abort_connection path after commit. Response MIME selection belongs to ModSecurity through SecResponseBodyMimeType.",
       "example_file": "examples/nginx/safe/nginx.conf",
       "example_value": "",
       "compatibility_only": false,
       "deprecated": false,
-      "description": "NGINX holds a response of up to 64 KiB until P4 has decided, so a denial or a redirect replaces it completely in every mode. The mode applies to a larger response, whose first bytes have already left: safe delivers it and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 or HTTP/3 stream reset."
+      "description": "off preserves NGINX's native intervention handling without disabling ModSecurity response-body inspection. safe applies an intervention while the response is still changeable and records a late disruptive decision without inventing a new status. strict uses the native abort_connection path after commit. Response MIME selection belongs to ModSecurity through SecResponseBodyMimeType."
     },
     {
       "connector": "nginx",

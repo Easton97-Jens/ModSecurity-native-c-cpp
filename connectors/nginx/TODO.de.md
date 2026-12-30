@@ -11,6 +11,9 @@ ist.
 
 ## Aktueller Wartungsstand (2026-12-30 UTC)
 
+**Unveröffentlichte NGINX-Reihenfolgeänderung:** Der aktuelle Kandidat entfernt die zusätzliche 64-KiB-Rückhaltung und verwendet in jedem Modus die native Reihenfolge. Safe protokolliert gesunde späte Regeln; Off/Strict beenden HTTP/1 oder nur den betroffenen H2/H3-Stream. Gezielte aktuelle H1/H2/H3-Kontrollen bestehen. Die folgenden historischen Release-/Lastbelege qualifizieren diesen geänderten Produktpfad nicht. Aktuelle CI, kanonischer Folgelauf und betroffene Lastabnahme bleiben offen. Siehe [Migration](README.de.md#phase-4-ergebnis-je-antworttyp).
+
+
 Abgenommener Release: [v0.1.0](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/tag/v0.1.0), Native `aeff626f387fa9dc577f9f41cc4457329cdf2471`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`. Der abschließend integrierte Produktstand ist geprüft; alte Kandidatenangaben zu `07c5dbe` und offenen Framework-Folgepatches sind überholt. Die Standardauswahl bleibt 66 Ausführungen / 100 Fälle; Capability-Flags werden durch diese Dokumentationsaktualisierung nicht hochgestuft.
 
 Dieser Connector besteht sechs zusätzliche volle 600-Sekunden-Profile mit jeweils 10000 fortlaufenden Client-Slots: Safe/Strict/Off ohne und mit CRS PL1, insgesamt 1415249 korrekte Anfragen innerhalb der Messfenster. Keine Anfragefehler, unerwarteten 5xx, OOM oder Workerwechsel. Offene Backend-Anfragen werden getrennt von den Slots ausgewiesen. RAM der ganzen Testgruppe einschließlich Client/Backend: geprüftes Limit 4 GiB, höchster Peak 2.959 GiB. Das ist keine Mindestanforderung des Connectors.

@@ -656,17 +656,13 @@ modules. A static build joins `HTTP_FILTER_MODULES` instead.
 
 ## Canonical Phase-4 boundary
 
-NGINX uses a bounded native response-body filter.  Its presence does not prove
-either a real Phase-4 rule evaluation or a mutable response status at the
-moment of intervention.  In every mode the connector holds the headers and the
-body of a main-request response of up to 64 KiB until the response is complete.
-Phase 4 then decides before any output, which is what `phase4_pre_commit_deny`
-describes.  A larger response has released its headers by then.  `phase4_pre_commit_deny`,
-`response_body_buffered`, `phase4`,
-`phase4_rule_evaluation`, `late_intervention`, `late_intervention_log_only`,
-`late_intervention_abort`, and `late_intervention_status_metadata` remain
-`implemented_not_asserted` until a current canonical real-host run proves the
-individual behavior.
+NGINX uses its native header/body-filter scheduling, matching the Phase-4
+behavior proposed by upstream PRs #464–#466. The connector adds no 64 KiB
+hold. `phase4_pre_commit_deny` describes only an intervention before another
+host filter has committed the headers; it promises no response-size boundary.
+Capabilities remain `implemented_not_asserted` until a current canonical run
+proves their individual behavior. Historical held-response results belong to
+their original revisions.
 
 For a file-only NGINX buffer, the filter reads the visible `file_pos..file_last`
 range through one reusable 32 KiB scratch buffer and offers each bounded chunk
@@ -727,25 +723,33 @@ budget; engine policy and accounting/file-read safety checks continue to apply.
 
 ## Phase-4 result by response type
 
-An ordinary response of up to 64 KiB waits for a successful Phase-4 EOS
-decision. For a healthy rule match, Safe logs the match and delivers the original
-response; Strict withholds the original and closes the entire client connection,
-including neighbouring HTTP/2 or HTTP/3 streams. Off applies the native status
-or redirect. Native Reject and processing failures remain mandatory failures in
-every mode. Larger or exempt streaming responses retain their documented late
-handling. The table, exceptions, and error statuses are in
-[What the client sees when a Phase-4 rule matches](../../docs/phase4-response-result.md).
+All response sizes use native NGINX scheduling. P4 runs at actual EOS, not
+merely when the announced Content-Length has arrived.
 
-On NGINX:
+| Situation | `off` (default) | `safe` | `strict` |
+| --- | --- | --- | --- |
+| Healthy P4 rule after headers were committed | Native abort | Log; preserve original response | Native abort |
+| Headers still mutable because of another host filter | Native rule status/redirect | Native rule status/redirect | Native rule status/redirect |
+| Native Reject, Engine or transport error | Enforced | Enforced | Enforced |
 
-- Only the main response is held. Its bytes are copied, at most 64 KiB per
-  response, so the backend buffers stay free.
-- `strict` and `off` also withhold the last bytes of a larger backend response
-  with a `Content-Length`.
-- A backend can turn the wait off with `X-Accel-Buffering: no`, the
-  configuration with `modsecurity_phase4_streaming_only on`.
-- HTTP/2 needs `--with-http_v2_module`. HTTP/3 needs `--with-http_v3_module`
-  and a TLS library with QUIC support.
+A native abort closes HTTP/1 and ends only the affected HTTP/2 or HTTP/3
+stream. Neighbouring streams and same-connection follow-up requests survive.
+Bytes already forwarded cannot be recalled: a proxied response can deliver
+its complete body before the late reset, even for a small response. A small
+static response can instead end without an HTTP status. Strict does not
+promise suppression of bytes inspected only at EOS.
+
+Remove `modsecurity_phase4_streaming_only on|off` from old configurations.
+That directive is removed; `nginx -t` rejects it. Native streaming scheduling
+now applies in every mode. `X-Accel-Buffering` still has its ordinary NGINX
+meaning and selects no separate connector hold policy.
+
+The upstream references are [#464](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/464),
+[#465](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/465) and
+[#466](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/466). They are
+open proposals, not an upstream release guarantee. This change adopts their
+P4 scheduling/mode behavior; it does not claim whole-module equivalence.
+See [Phase-4 results](../../docs/phase4-response-result.md) for the other hosts.
 
 ## Phase-4 mode and response-body limit ownership
 

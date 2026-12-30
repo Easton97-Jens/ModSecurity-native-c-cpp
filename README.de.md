@@ -76,7 +76,7 @@ und native Engine-Fehler haben eigene Behandlungspfade.
 | Response-Header, Phase 3 | Nativer Block/Redirect | Nativer Block/Redirect | Nativer Block/Redirect | Nativer Block/Redirect |
 | Gewöhnliche gehaltene Antwort, gesunde P4 in Safe | Loggen; Originalantwort | Loggen; Originalantwort | Loggen; Originalantwort | Loggen; Originalantwort |
 | Gewöhnliche gehaltene Antwort, gesunde P4 in Strict | Gesamte Verbindung schließen | Gesamte Verbindung schließen | Gesamte Verbindung schließen | Gesamte Verbindung schließen |
-| Gehaltene Antwort, gesunde P4 in Off | Nativer Status/Redirect | Nativer Status/Redirect | Nativer Status/Redirect | Nativer Status/Redirect |
+| Gehaltene Antwort, gesunde P4 in Off | Nativer Status/Redirect | Native Reihenfolge; siehe NGINX unten | Nativer Status/Redirect | Nativer Status/Redirect |
 | Bereits begonnene Antwort, gesunde späte Regel in Safe | Loggen; Original läuft weiter | Loggen; Original läuft weiter | Loggen; Original läuft weiter | Loggen; Original läuft weiter |
 | Bereits begonnene Antwort, späte Regel in Strict | Host-/Stream-Abbruch | Host-/Stream-Abbruch | Host-/Stream-Abbruch | Host-/Stream-Abbruch |
 | HTTP/1.1 | Nativer Pfad | Nativer Pfad | Nativer Pfad | Nativer Pfad |
@@ -84,7 +84,7 @@ und native Engine-Fehler haben eigene Behandlungspfade.
 | HTTP/3 | Kein nativer Hostpfad | `--with-http_v3_module` und QUIC-TLS | QUIC-fähiger Hostbuild | Kein nativer Hostpfad |
 | Separater WAF-Dienst | Nicht erforderlich | Nicht erforderlich | Nicht erforderlich | Nicht erforderlich |
 
-Bei einer gesunden vollständigen kleinen gehaltenen Antwort erhält Safe das
+Bei Apache, HAProxy und lighttpd erhält Safe bei einer gesunden vollständigen kleinen gehaltenen Antwort das
 Original; Strict schließt die gesamte Clientverbindung einschließlich
 benachbarter multiplexter Streams. Off setzt nativen Status/Redirect um. Ein später Abbruch kann bereits
 gesendete Bytes nicht zurückholen; seine Verbindungs-/Streamwirkung hängt von
@@ -120,7 +120,7 @@ ein allgemeiner Höchstwert wird hier nicht behauptet.
 - **Build:** Quellversion, Distributionspatches, Configure-Features und Modul-ABI
   abstimmen. Der manuelle Guide erklärt vollständigen Build und `make modules`.
 - **Phase 4:** Small-Response-Hold und die Policy begonnener Antworten gelten;
-  `modsecurity_phase4_streaming_only` wählt den dokumentierten Streaming-Pfad.
+  `modsecurity_phase4_streaming_only` entfällt; die native Streaming-Reihenfolge gilt in jedem Modus.
 - **Hostkontrollen:** `client_max_body_size` ist eine NGINX-Requestgrenze. H2 und
   H3 brauchen eigene Build-/TLS-Features und getrennte Verkehrsprüfungen.
 - **Abnahme:** Modulladen, echten Worker-Zugriff und jedes ausgewählte Protokoll
@@ -361,14 +361,16 @@ zwischen Reject und ProcessPartial.
 Host-Request-Limits, Arbeitsbuffer, Dateibereiche, Metadatengrenzen und Timeouts
 bleiben getrennte Ressourcenkontrollen.
 
+NGINX verwendet keine zusätzliche 64-KiB-Rückhaltung. Vor der Headerfreigabe gilt in allen Modi die native Entscheidung; danach protokolliert Safe gesunde P4-Regeln, Off/Strict brechen HTTP/1 ab oder resetten nur den betroffenen H2/H3-Stream. Bereits gelieferte Bytes bleiben beim Client. Die [NGINX-Migration](connectors/nginx/README.de.md#phase-4-ergebnis-je-antworttyp) beschreibt die Änderung gegenüber den bisherigen nativen Revisionen.
+
 ### Phase 4: frühe und späte Entscheidungen
 
 Ein Deny oder Redirect kann die Response nur vor dem Commitment ersetzen.
-Der gemeinsame Vertrag hält gewöhnliche endliche Responses bis 64 KiB für die
+Apache, HAProxy und lighttpd halten gewöhnliche endliche Responses bis 64 KiB für die
 P4-Entscheidung zurück; dieses Hold ist kein Engine-Inspection-Limit.
 Streaming-Responses und hostspezifische Ausnahmen brauchen ihre dokumentierte Route.
 
-| Modus | Zulässige Entscheidung vor Commitment | Zulässige späte Regelentscheidung nach Commitment |
+| Modus | Vollständig gehaltene Antwort: Apache/HAProxy/lighttpd | Zulässige späte Regelentscheidung nach Commitment |
 | --- | --- | --- |
 | `safe` | Gesunde vollständige gehaltene Originalantwort erhalten; Regel protokollieren | Bereits begonnene Response erhalten und späten Treffer protokollieren |
 | `strict` | Gesunde vollständige gehaltene Originalantwort zurückhalten und gesamte Verbindung schließen | Unterstützte Abbruchaktion des ausgewählten Hosts verwenden |
