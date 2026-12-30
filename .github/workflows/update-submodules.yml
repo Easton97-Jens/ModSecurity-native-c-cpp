@@ -19,7 +19,7 @@ env:
   CONNECTOR_TEST_SOURCE_PROFILE: native-cpp
   DEFAULT_BRANCH: master
   SUBMODULE_PATH: modules/ModSecurity-test-Framework
-  SUBMODULE_URL: https://github.com/Easton97-Jens/ModSecurity-test-Framework.git
+  SUBMODULE_URL: https://github.com/Easton97-Jens/ModSecurity-native-test-framework.git
   SUBMODULE_REF: refs/heads/master
   ALLOWED_NESTED_GITLINK_PATH: tools/MRTS
   ALLOWED_NESTED_SUBMODULE_URL: https://github.com/Easton97-Jens/MRTS.git

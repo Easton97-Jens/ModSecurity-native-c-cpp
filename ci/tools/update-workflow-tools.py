@@ -89,7 +89,8 @@ LEGACY_PROTECTED_NGINX_BROKER_REFERENCE = (
     "Easton97-Jens/ModSecurity-conector/.github/workflows/"
     "nginx-root-broker.yml@8ae707d72f1a8acb25d239e55e28a73cbc7522b1"
 )
-FRAMEWORK_REPOSITORY = "Easton97-Jens/ModSecurity-test-Framework"
+FRAMEWORK_REPOSITORY = "Easton97-Jens/ModSecurity-native-test-framework"
+LEGACY_FRAMEWORK_REPOSITORY = "Easton97-Jens/ModSecurity-test-Framework"
 FRAMEWORK_RELATIVE_PATH = "modules/ModSecurity-test-Framework"
 PARENT_REUSABLE_WORKFLOW_PREFIX = "/.github/workflows/"
 
@@ -648,7 +649,7 @@ def managed_workflow_action_name(
                 f"{description} uses an unsupported Parent repository target: {value!r}"
             )
         return None
-    if name == FRAMEWORK_REPOSITORY:
+    if name in {FRAMEWORK_REPOSITORY, LEGACY_FRAMEWORK_REPOSITORY}:
         _validate_framework_workflow_suffix(value, suffix, description)
         # Framework integration identity belongs to the gitlink projector,
         # never this security-tools updater. Exact generated-blob verification

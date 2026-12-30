@@ -641,6 +641,15 @@ def _workflow_projection(root: Path, text: str, name: str, revision: str) -> str
     if match is None:
         raise ContractError("committed Parent Framework gitlink is missing")
     namespace = _trusted_workflow_parser(framework, match[1].decode("ascii"))
+    # Older pinned parsers know the original namespace. Both repositories
+    # preserve the same imported history; normalize only the exact new caller
+    # alias before applying that unchanged trusted parser and its closed schema.
+    text = re.sub(
+        r"(?m)^([ \t]*(?:-[ \t]+)?uses:[ \t]+)"
+        r"Easton97-Jens/ModSecurity-native-test-framework"
+        r"(/\.github/(?:actions/[A-Za-z0-9_./-]+|workflows/[A-Za-z0-9_.-]+\.yml)@[a-f0-9]{40})([ \t]*(?:#[^\n]*)?)$",
+        r"\1Easton97-Jens/ModSecurity-test-Framework\2\3", text,
+    )
     # Reuse the trusted closed-schema expander with immutable source acquisition.
     # No candidate Python or ambient connector context is imported or executed.
     namespace["_read"] = lambda _root, relative: _framework_blob(framework, revision, relative)
@@ -686,7 +695,8 @@ def _projection_text(root: Path, relative: str, *, projection_revision: str | No
     if not migrated or captured_fixture:
         text = _read_text(path, f"registered handoff projection {relative}")
         if (relative in (NGINX_EXACT_HEAD_WORKFLOW_PATH, NGINX_FULL_SMOKE_WORKFLOW_PATH)
-                and "Easton97-Jens/ModSecurity-test-Framework/" in text):
+                and any(f"Easton97-Jens/{repository}/" in text for repository in
+                        ("ModSecurity-test-Framework", "ModSecurity-native-test-framework"))):
             revision = str(load_framework_revision_pins(root)["framework_sha"])
             if projection_revision is not None:
                 text = _reviewed_workflow_projection(text, relative, revision, projection_revision)
