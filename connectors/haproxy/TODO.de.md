@@ -17,7 +17,7 @@ Dieser Connector besteht sechs zusätzliche volle 600-Sekunden-Profile mit jewei
 
 [Abnahmebericht](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/QUALIFICATION-10000-600s.de.md), [Einzelwerte](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/QUALIFICATION-10000-600s.json), [vollständiger Lasttest-Beweis](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/LOADTEST-10000-600s-EVIDENCE.tar.gz) und [Prüfsummen](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/SHA256SUMS-10000-600s) sind veröffentlicht. Das Paket enthält Originalprüfer, sämtliche synthetischen Einzelprotokolle und Messreihen sowie `verify_receipts.py` zur Offlineprüfung. Die früheren Referenz-Dauerläufe und getrennten Leistungsgates mit 128 aktiven Transfers bleiben eigene Nachweise.
 
-Die neue Last ist H1-GET mit kleinen eindeutigen Antworten und absichtlicher Backendverzögerung von 10 Sekunden. Sie belegt keinen entsprechenden TLS-/H2-/H3-, Großbody-, Höchstdurchsatz- oder Niedriglatenz-SLA-Lauf. Inline-Regeln, Vergleiche ohne Connector, H2-Last, Zellen mit 100/1000/5000 Verbindungen und mehreren Antwortgrößen, kanonische Nachweispromotion sowie Audit-/Reload-Flags bleiben offen.
+Der veröffentlichte 10000-Slot-Lauf verwendet H1-GET mit kleinen eindeutigen Antworten und einer absichtlichen Backendverzögerung von zehn Sekunden. Die zusätzliche H1/H2c-Vergleichsmatrix wurde inzwischen ausgeführt; ihr tatsächlicher Umfang, verbleibende nicht qualifizierte Zellen, Ressourcenerholung und Veröffentlichung stehen im Lasttestabschnitt unten. Kanonische Promotion und übrige Funktionsaufgaben bleiben getrennt.
 
 
 ## Übersicht der offenen Arbeit
@@ -91,6 +91,8 @@ Code und Build:
 ### 1. Nachweislauf für HAProxy aufzeichnen
 
 **Warum:** Ein kanonischer Laufzeitnachweis muss das tatsächliche native Hostprofil, ausgewählte Fälle, Quellrevisionen und den Lauf nennen. Ein gültiger Fehlerbericht ist keine bestandene Hostabnahme.
+
+**Nachweisstatus:** `NOT_EXECUTED` (NOT EXECUTED, nicht ausgeführt) bezeichnet Anforderungen, die der ausgewählte Lauf nicht ausgeführt hat. Diese Fälle zählen nicht als PASS.
 
 **Stand:** Framework-Parserkorrektur #342 und offizieller Pin-PR #18 sind regulär integriert. Der frische exakte Masterlauf `native-pin18-master-h1-v1` und `evidence-check-haproxy` enden jeweils mit Exit 0: gültiger Teilbericht mit 34 PASS, 132 NOT_EXECUTED, zwei NOT_APPLICABLE, null FAIL/BLOCKED, `source_failure=false`. Sein Gesamtstatus bleibt NOT_EXECUTED und `production_ready=false`; keine vollständige 168-Fälle-Abnahme. Native `9d3735800a0b4bb8289d46dacd67d5bd06f70407`, Framework `24a03c0ab1c7810ddeb93ff5536490212698f5c9`, beide Quellen sauber. Der vorherige Parserfehler und der separat erfolgreiche Kandidatenlauf bleiben mit ihren ursprünglichen Identitäten erhalten. 20 Capability-Namen sind tatsächlich verifiziert; die gemeinsame Berichtspromotion bleibt offen.
 

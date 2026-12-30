@@ -89,6 +89,8 @@ Code and build:
 
 **Why:** Canonical runtime evidence must identify the actual native host profile, selected cases, source revisions and run. A valid failure report is not a passed host qualification.
 
+**Evidence status:** `NOT_EXECUTED` (NOT EXECUTED) identifies obligations not executed by the selected run. These cases do not count as PASS.
+
 **State:** Framework parser correction #342 and official pin PR #18 are regularly integrated. The fresh exact-master run `native-pin18-master-h1-v1` and `evidence-check-haproxy` both exit 0: a validated partial report with 34 PASS, 132 NOT_EXECUTED, two NOT_APPLICABLE, zero FAIL/BLOCKED and `source_failure=false`. Its overall status remains NOT_EXECUTED and `production_ready=false`; this is not a full 168-case acceptance. Native `9d3735800a0b4bb8289d46dacd67d5bd06f70407`, Framework `24a03c0ab1c7810ddeb93ff5536490212698f5c9`, both sources clean. The previous parser failure and separately successful candidate keep their original identities. Twenty capability names are actually verified; aggregate report promotion remains open.
 
 **Steps:**
