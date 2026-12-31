@@ -115,18 +115,16 @@ with a result other than <code>1</code> remains fail-closed. Append/from-file
 <code>ProcessPartial</code> handling remains intentionally nonfatal for accepted
 engine chunks.
 
-The connector holds the headers and the body of a main response of up to
-64 KiB until P4 is decided, in every mode and for local and proxied
-responses. A match then returns the status or the redirect of the rule. A
-larger response is forwarded while it is inspected, and a late match gets the
-result of the mode. See
+The connector uses native NGINX scheduling in every mode and adds no response
+hold. A P4 match returns the status or the redirect of the rule only if another
+host filter has not yet committed the headers. After that, `safe` logs the
+match and keeps the original response. `off` and `strict` close an HTTP/1
+connection or end only the affected HTTP/2 or HTTP/3 stream. Bytes already
+forwarded cannot be recalled, even in a small response. See
 [What the client sees when a Phase-4 rule matches](../phase4-response-result.md).
 
-Set `modsecurity_phase4_streaming_only on;` in `http`, `server` or
-`location` to switch the wait off and release approved response headers at P3.
-A late match in a small response then gets the result of the mode too. The
-flag is inherited and defaults to `off`. It does not change request inspection
-or the P4 mode.
+Remove `modsecurity_phase4_streaming_only` from existing configurations. The
+directive no longer exists, and NGINX does not start while it is set.
 
 For a new main-request body read, decoded ingress bytes reach ModSecurity
 as NGINX receives them. The connector evaluates P2 when the complete body

@@ -121,18 +121,19 @@ ModSecurity-Regelsatz konfiguriert. Finales
 <code>ProcessPartial</code>-Verhalten bleibt für akzeptierte Engine-Chunks
 absichtlich nicht fatal.
 
-Der Connector hält Header und Body einer Hauptantwort bis 64 KiB zurück, bis P4
-entschieden ist. Das gilt in jedem Modus und für lokale und weitergeleitete
-Antworten. Bei einem Treffer erhält der Client den Status oder die Umleitung
-der Regel. Eine größere Antwort wird während der Prüfung weitergeleitet, und
-ein später Treffer bekommt das Ergebnis des Modus. Siehe
+Der Connector nutzt in jedem Modus die native NGINX-Reihenfolge und hält
+Antworten nicht zusätzlich zurück. Bei einem P4-Treffer erhält der Client den
+Status oder die Umleitung der Regel nur, wenn noch kein anderer Hostfilter die
+Header freigegeben hat. Danach protokolliert `safe` den Treffer und behält die
+ursprüngliche Antwort bei. `off` und `strict` schließen eine
+HTTP/1-Verbindung oder beenden nur den betroffenen HTTP/2- oder HTTP/3-Stream.
+Bereits weitergeleitete Bytes sind nicht zurückholbar, auch nicht bei einer
+kleinen Antwort. Siehe
 [Was der Client sieht, wenn eine Phase-4-Regel anschlägt](../phase4-response-result.de.md).
 
-`modsecurity_phase4_streaming_only on;` in `http`, `server` oder `location`
-schaltet das Warten ab und gibt freigegebene Antwort-Header nach P3 weiter. Ein
-später Treffer in einer kleinen Antwort bekommt dann ebenfalls das Ergebnis des
-Modus. Die Einstellung wird vererbt und ist standardmäßig `off`.
-Anfrageprüfung und P4-Modus ändern sich dadurch nicht.
+`modsecurity_phase4_streaming_only` muss aus bestehenden Konfigurationen
+entfernt werden. Die Direktive gibt es nicht mehr, und NGINX startet nicht,
+solange sie gesetzt ist.
 
 Bei einem neuen Body-Lesevorgang der Hauptanfrage erreichen dekodierte
 Eingabebytes ModSecurity, sobald NGINX sie empfängt. Die P2-Auswertung folgt
