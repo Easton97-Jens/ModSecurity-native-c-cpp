@@ -258,6 +258,14 @@
     "response_body_decompression": {
       "state": "not_implemented",
       "reason": "The connector has no asserted response-body decompression contract."
+    },
+    "audit_log": {
+      "state": "implemented_not_asserted",
+      "reason": "A request blocked by a rule writes a serial audit-log entry that contains the rule ID. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+    },
+    "config_reload": {
+      "state": "implemented_not_asserted",
+      "reason": "A reload under continuous traffic activates changed rules without a failed request. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
     }
   },
   "evidence_stages": {

@@ -261,6 +261,14 @@
     "response_body_decompression": {
       "state": "not_implemented",
       "reason": "The filter does not decompress responses."
+    },
+    "audit_log": {
+      "state": "implemented_not_asserted",
+      "reason": "A request blocked by a rule writes a serial audit-log entry that contains the rule ID. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
+    },
+    "config_reload": {
+      "state": "implemented_not_asserted",
+      "reason": "A reload under continuous traffic activates changed rules without a failed request. A local live test on HAProxy 3.2.28 passed; no canonical run evidence is attached."
     }
   },
   "evidence_stages": {
