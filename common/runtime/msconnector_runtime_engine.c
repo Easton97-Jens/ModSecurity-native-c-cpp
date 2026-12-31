@@ -699,13 +699,6 @@ size_t msconnector_runtime_total_header_limit(const msconnector_runtime *runtime
 size_t msconnector_runtime_header_count_limit(const msconnector_runtime *runtime) {
     return runtime == NULL ? 0U : runtime->limits.max_header_count;
 }
-int msconnector_runtime_error_log_enabled(const msconnector_runtime *runtime) {
-    return runtime != NULL && runtime->config.use_error_log == MSCONNECTOR_BOOL_ON;
-}
-size_t msconnector_runtime_late_intervention_timeout_ms(
-    const msconnector_runtime *runtime) {
-    return runtime == NULL ? 0U : runtime->config.late_intervention_timeout_ms;
-}
 int msconnector_runtime_error_http_status(
     const msconnector_runtime *runtime,
     msconnector_error_code code) {

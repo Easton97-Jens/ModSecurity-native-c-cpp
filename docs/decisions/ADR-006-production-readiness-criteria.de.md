@@ -61,9 +61,11 @@ Zwei Tatsachen der Hosts schränken das ein:
 
 Heute schalten Apache und NGINX das allgemeine Log mit
 `modsecurity_use_error_log` und setzen das eigene Log mit
-`modsecurity_phase4_log`. lighttpd setzt beides in seiner Runtime-Datei mit
-`use_error_log` und `event_path`. HAProxy hat `events-file` für das eigene Log,
-aber keinen Schalter für das allgemeine Log.
+`modsecurity_phase4_log`. lighttpd setzt das eigene Log in seiner Runtime-Datei
+mit `event_path`. Die Common Runtime liest dort auch `use_error_log`, das
+lighttpd-Modul verwendet den Wert aber noch nicht. HAProxy hat `events-file`
+für das eigene Log. lighttpd und HAProxy haben also keinen wirksamen Schalter
+für das allgemeine Log.
 
 ## Decision
 

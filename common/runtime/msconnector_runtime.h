@@ -170,17 +170,6 @@ enum msconnector_phase4_mode msconnector_runtime_phase4_mode(
     const msconnector_runtime *runtime);
 size_t msconnector_runtime_total_header_limit(const msconnector_runtime *runtime);
 size_t msconnector_runtime_header_count_limit(const msconnector_runtime *runtime);
-/* A request-only service may write a sanitized Common error classification to
- * its host error log when this configured diagnostic is enabled.  It must
- * never log the request, response, or a body payload here. */
-int msconnector_runtime_error_log_enabled(const msconnector_runtime *runtime);
-
-/* The parsed budget is in milliseconds. A zero value disables it. Common
- * stores this adapter-facing value but does not own a host timer or a
- * cancellation primitive, so callers must not treat the getter as proof that
- * their transport enforces a deadline. */
-size_t msconnector_runtime_late_intervention_timeout_ms(
-    const msconnector_runtime *runtime);
 
 /*
  * Maps a concrete runtime error to the configured HTTP error policy while

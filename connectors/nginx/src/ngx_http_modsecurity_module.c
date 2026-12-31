@@ -299,11 +299,6 @@ ngx_http_modsec_pcre_free(void *ptr)
         return;
     }
 
-#if 0
-    /* this may happen when called from cleanup handlers */
-    fprintf(stderr, "error: modsec pcre free failed due to empty pcre pool");
-#endif
-
     return;
 }
 
