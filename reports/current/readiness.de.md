@@ -12,6 +12,12 @@ Der letzte Lauf des ausgewählten Kerns stammt vom 2026-07-12; `common/` und
 diesem Bericht entfernt. Der [Berichtsindex](../README.de.md#historische-artefakte)
 nennt die Revision, die sie noch enthält.
 
+Dieser Bericht erfasst nur den kanonischen ausgewählten Kern. Die in der
+[README](../../README.de.md#aktueller-stand-und-nachweise) genannte Hostabnahme
+von v0.1.0 ist eine getrennte Lastabnahme eines veröffentlichten
+Quellen-Tupels. Sie füllt die folgende Tabelle nicht, und `NOT EXECUTED` nimmt
+sie nicht zurück.
+
 Bis der ausgewählte Kern erneut läuft, steht hier jeder Connector auf
 `NOT EXECUTED`. `ci/tools/check-readiness-evidence.py` akzeptiert ein `PASS`
 nur zusammen mit einem Stempel, der die Evidenz-Revision festhält, und einem

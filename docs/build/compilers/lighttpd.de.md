@@ -239,6 +239,7 @@ SecRuleEngine On
 SecRule REQUEST_URI "@streq /blocked" "id:100001,phase:1,deny,status:403,log"
 EOF
 cat > "$LIGHTTPD_RUNTIME_CONFIG" <<EOF
+enabled=on
 rules_file=$RULES_FILE
 request_body_mode=none
 response_body_mode=none

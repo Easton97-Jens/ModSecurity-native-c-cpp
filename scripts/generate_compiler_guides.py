@@ -921,7 +921,7 @@ MANUAL_GUIDES: dict[str, dict[str, object]] = {
             'mkdir -p "$LIGHTTPD_DOCUMENT_ROOT"',
             'printf "lighttpd modsecurity test\\n" > "$LIGHTTPD_DOCUMENT_ROOT/index.html"',
             LOCAL_RULES_FILE_COMMAND,
-            'cat > "$LIGHTTPD_RUNTIME_CONFIG" <<EOF\nrules_file=$RULES_FILE\nrequest_body_mode=none\nresponse_body_mode=none\nphase4_mode=safe\nEOF',
+            'cat > "$LIGHTTPD_RUNTIME_CONFIG" <<EOF\nenabled=on\nrules_file=$RULES_FILE\nrequest_body_mode=none\nresponse_body_mode=none\nphase4_mode=safe\nEOF',
             'cat > "$LIGHTTPD_CONFIG" <<EOF\nserver.compat-module-load = "disable"\nserver.modules = ( "mod_indexfile", "mod_msconnector", "mod_staticfile" )\nindex-file.names = ( "index.html" )\nserver.bind = "127.0.0.1"\nserver.port = 8080\nserver.document-root = "$LIGHTTPD_DOCUMENT_ROOT"\nserver.pid-file = "$HOST_BUILD_BASE/lighttpd.pid"\nserver.errorlog = "$HOST_BUILD_BASE/lighttpd-error.log"\nmsconnector.enabled = "enable"\nmsconnector.config-file = "$LIGHTTPD_RUNTIME_CONFIG"\nEOF',
             '"$LIGHTTPD_PREFIX/sbin/lighttpd" -tt -f "$LIGHTTPD_CONFIG" -m "$LIGHTTPD_MODULE_DIR"',
         ),
