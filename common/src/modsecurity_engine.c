@@ -654,15 +654,6 @@ int msconnector_modsecurity_process_request_headers(
     return call_request(tx, request, decision, error, MSCONNECTOR_PHASE_REQUEST_HEADERS, request_op(tx, MSCONNECTOR_PHASE_REQUEST_HEADERS));
 }
 
-int msconnector_modsecurity_process_request_body(
-    msconnector_modsecurity_transaction *tx,
-    const msconnector_request *request,
-    msconnector_decision *decision,
-    msconnector_error *error)
-{
-    return call_request(tx, request, decision, error, MSCONNECTOR_PHASE_REQUEST_BODY, request_op(tx, MSCONNECTOR_PHASE_REQUEST_BODY));
-}
-
 int msconnector_modsecurity_append_request_body(
     msconnector_modsecurity_transaction *tx,
     const unsigned char *data,

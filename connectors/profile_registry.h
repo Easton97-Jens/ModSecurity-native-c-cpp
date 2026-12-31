@@ -22,9 +22,6 @@ const msconnector_transaction_profile *
 msconnector_profile_registry_all(size_t *count);
 const msconnector_transaction_profile *
 msconnector_profile_registry_find(const char *profile_name);
-const msconnector_transaction_profile *
-msconnector_profile_registry_find_route(const char *connector_id,
-    const char *host_adapter_id);
 
 #ifdef __cplusplus
 }

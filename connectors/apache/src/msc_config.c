@@ -434,10 +434,6 @@ void *msc_hook_create_config_directory(apr_pool_t *mp, char *path)
     {
         goto end;
     }
-#if 0
-    ap_log_perror(APLOG_MARK, APLOG_STARTUP|APLOG_NOERRNO, 0, mp,
-        "ModSecurity: Created directory config for path: %s [%pp]", path, cnf);
-#endif
 
     cnf->rules_set = msc_create_rules_set();
     msconnector_config_init(&cnf->common_config);
@@ -456,10 +452,6 @@ void *msc_hook_create_config_directory(apr_pool_t *mp, char *path)
     {
         cnf->name_for_debug = strdup(path);
     }
-#if 0
-    ap_log_perror(APLOG_MARK, APLOG_STARTUP|APLOG_NOERRNO, 0, mp,
-        "ModSecurity: Config for path: %s is at: %pp", path, cnf);
-#endif
 
 end:
     return cnf;

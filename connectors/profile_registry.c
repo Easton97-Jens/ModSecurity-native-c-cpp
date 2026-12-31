@@ -38,19 +38,3 @@ msconnector_profile_registry_find(const char *profile_name) {
     }
     return NULL;
 }
-
-const msconnector_transaction_profile *
-msconnector_profile_registry_find_route(const char *connector_id,
-    const char *host_adapter_id) {
-    if (connector_id == NULL || connector_id[0] == '\0' ||
-        host_adapter_id == NULL || host_adapter_id[0] == '\0') {
-        return NULL;
-    }
-    for (size_t index = 0U; index < sizeof(profiles) / sizeof(profiles[0]); ++index) {
-        if (equal_text(profiles[index].connector_id, connector_id) &&
-            equal_text(profiles[index].host_adapter_id, host_adapter_id)) {
-            return &profiles[index];
-        }
-    }
-    return NULL;
-}

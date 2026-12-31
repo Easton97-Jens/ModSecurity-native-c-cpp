@@ -18,16 +18,8 @@ extern "C" {
 #define MSCONNECTOR_MAX_PATH_LENGTH 4096U
 #define MSCONNECTOR_MAX_JSON_FIELD_LENGTH 1024U
 size_t msconnector_limit_header_count(void);
-size_t msconnector_limit_header_name_length(void);
-size_t msconnector_limit_header_value_length(void);
-size_t msconnector_limit_total_header_bytes(void);
-size_t msconnector_limit_event_json_bytes(void);
 size_t msconnector_limit_transaction_id_length(void);
-size_t msconnector_limit_rule_id_length(void);
 size_t msconnector_limit_log_message_length(void);
-size_t msconnector_limit_hostname_length(void);
-size_t msconnector_limit_path_length(void);
-size_t msconnector_limit_json_field_length(void);
 #ifdef __cplusplus
 }
 #endif
