@@ -802,17 +802,6 @@ ngx_http_modsecurity_run_response_header_sanity_checks(
     if (mcf == NULL || mcf->sanity_checks_enabled == NGX_CONF_UNSET) {
         return NGX_OK;
     }
-#if 0
-    dd("dumping stored ctx headers");
-    for (i = 0; i < ctx->sanity_headers_out->nelts; i++)
-    {
-        ngx_http_modsecurity_header_t *vals = ctx->sanity_headers_out->elts;
-        ngx_str_t *s2 = &vals[i].name, *s3 = &vals[i].value;
-        dd(" dump[%d]: name = '%.*s', value = '%.*s'", (int)i,
-            (int)s2->len, (char*)s2->data,
-            (int)s3->len, (char*)s3->data);
-    }
-#endif
     while (ngx_http_modsecurity_response_sanity_next_header(&part, &data,
             &i, &header) == NGX_OK) {
         if (ngx_http_modsecurity_response_sanity_header_is_inspected(ctx,

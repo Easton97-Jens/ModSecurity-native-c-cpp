@@ -1299,7 +1299,7 @@ int haproxy_modsecurity_engine_create(
     }
     msc_set_connector_info(created->modsec,
         config != 0 && config->connector_info != 0 && config->connector_info[0] != '\0' ?
-            config->connector_info : "HAProxy ModSecurity SPOA production agent");
+            config->connector_info : "HAProxy ModSecurity HTX connector");
     created->rules = msc_create_rules_set();
     if (created->rules == 0) {
         native_error_decision(decision, "msc_create_rules_set returned null");
@@ -1975,36 +1975,6 @@ int haproxy_modsecurity_transaction_finish_response_body(
     phase = response_body_phase(transaction);
     phase.headers_required_message = "response headers must be processed before response body finalization";
     return finish_body(transaction, decision, &phase);
-}
-
-int haproxy_modsecurity_transaction_process_response_body(
-        haproxy_modsecurity_transaction *transaction,
-        const haproxy_modsecurity_response *response,
-        haproxy_modsecurity_decision *decision) {
-    init_decision(decision, 4);
-    if (transaction == 0 || transaction->transaction == 0 || response == 0) {
-        copy_message(decision->log_message, sizeof(decision->log_message),
-            "missing transaction or response body");
-        return 1;
-    }
-    if (!transaction->response_headers_processed) {
-        /* A binding failure can also set disruptive. Never convert its
-         * nonzero return into success merely because enforcement is needed. */
-        if (haproxy_modsecurity_transaction_process_response_headers(
-                transaction, response, decision) != 0) {
-            return 1;
-        }
-        if (decision->disruptive != 0) {
-            return 0;
-        }
-        init_decision(decision, 4);
-    }
-    if (haproxy_modsecurity_transaction_append_response_body_chunk(
-            transaction, response->body, response->body_len, decision) != 0) {
-        return 1;
-    }
-    return haproxy_modsecurity_transaction_finish_response_body(
-        transaction, decision);
 }
 
 int haproxy_modsecurity_transaction_finish(

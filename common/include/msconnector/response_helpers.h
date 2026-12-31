@@ -8,7 +8,6 @@ extern "C" {
 #endif
 void msconnector_response_init(msconnector_response *response);
 int msconnector_response_validate(const msconnector_response *response);
-int msconnector_response_validate_with_limits(const msconnector_response *response, const msconnector_resource_limits *limits);
 int msconnector_response_has_header(const msconnector_response *response, const char *name);
 int msconnector_response_content_type_slice(const msconnector_response *response, const char **value, size_t *value_size);
 size_t msconnector_response_content_length(const msconnector_response *response, int *status);

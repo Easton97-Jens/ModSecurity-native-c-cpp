@@ -35,7 +35,6 @@ void msconnector_decision_init(msconnector_decision *decision) {
     decision->intervention = msconnector_intervention_none();
 }
 
-const char *msconnector_decision_kind_name(msconnector_decision_kind kind) { return kind_action(kind); }
 int msconnector_decision_is_disruptive(const msconnector_decision *decision) {
     return decision != 0 && (decision->disruptive != 0 ||
         msconnector_decision_action_from_decision(decision) == MSCONNECTOR_DECISION_ACTION_ERROR);

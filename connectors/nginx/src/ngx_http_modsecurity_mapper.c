@@ -307,13 +307,6 @@ int ngx_http_modsecurity_map_response_from_ctx(const ngx_http_modsecurity_ctx_t 
     return 1;
 }
 
-int ngx_http_modsecurity_map_response(ngx_http_request_t *r,
-    const msconnector_response_mapper_contract *contract, msconnector_response *out,
-    char *error, size_t error_len)
-{
-    return ngx_http_modsecurity_map_response_from_ctx(NULL, r, contract, out, error, error_len);
-}
-
 void
 ngx_http_modsecurity_validate_response_mapper(
     const ngx_http_modsecurity_ctx_t *ctx,

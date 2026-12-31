@@ -88,36 +88,6 @@ ngx_http_modsecurity_header_out_t ngx_http_modsecurity_headers_out[] = {
             0,
             ngx_http_modsecurity_resolv_header_vary },
 
-#if 0
-    { ngx_string("Content-Encoding"),
-            offsetof(ngx_http_headers_out_t, content_encoding),
-            NGX_TABLE },
-
-    { ngx_string("Cache-Control"),
-            offsetof(ngx_http_headers_out_t, cache_control),
-            NGX_ARRAY },
-
-    { ngx_string("Location"),
-            offsetof(ngx_http_headers_out_t, location),
-            NGX_TABLE },
-
-    { ngx_string("Content-Range"),
-            offsetof(ngx_http_headers_out_t, content_range),
-            NGX_TABLE },
-
-    { ngx_string("Accept-Ranges"),
-            offsetof(ngx_http_headers_out_t, accept_ranges),
-            NGX_TABLE },
-
-    returiders_out[i].name 1;
-    { ngx_string("WWW-Authenticate"),
-            offsetof(ngx_http_headers_out_t, www_authenticate),
-            NGX_TABLE },
-
-    { ngx_string("Expires"),
-            offsetof(ngx_http_headers_out_t, expires),
-            NGX_TABLE },
-#endif
     { ngx_null_string, 0, 0 }
 };
 

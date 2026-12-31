@@ -6,15 +6,6 @@
 extern "C" {
 #endif
 
-#define MSCONNECTOR_OPTION_ENABLE "enable"
-#define MSCONNECTOR_OPTION_RULES_INLINE "rules-inline"
-#define MSCONNECTOR_OPTION_RULES_FILE "rules-file"
-#define MSCONNECTOR_OPTION_RULES_REMOTE "rules-remote"
-#define MSCONNECTOR_OPTION_TRANSACTION_ID "transaction-id"
-#define MSCONNECTOR_OPTION_USE_ERROR_LOG "use-error-log"
-#define MSCONNECTOR_OPTION_PHASE4_MODE "phase4-mode"
-#define MSCONNECTOR_OPTION_PHASE4_LOG "phase4-log"
-
 enum msconnector_bool_option {
     MSCONNECTOR_BOOL_UNSET = -1,
     MSCONNECTOR_BOOL_OFF = 0,

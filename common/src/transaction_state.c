@@ -329,26 +329,6 @@ const char *msconnector_transaction_phase_contract_semantics(
     }
 }
 
-const char *msconnector_transaction_contract_status_name(
-    msconnector_transaction_contract_status status) {
-    switch (status) {
-    case MSCONNECTOR_TRANSACTION_STATUS_NEW:
-        return "new";
-    case MSCONNECTOR_TRANSACTION_STATUS_PHASE_ACTIVE:
-        return "phase_active";
-    case MSCONNECTOR_TRANSACTION_STATUS_WAITING_FOR_NEXT_PHASE:
-        return "waiting_for_next_phase";
-    case MSCONNECTOR_TRANSACTION_STATUS_COMPLETED:
-        return "completed";
-    case MSCONNECTOR_TRANSACTION_STATUS_TERMINAL:
-        return "terminal";
-    case MSCONNECTOR_TRANSACTION_STATUS_CLEANED:
-        return "cleaned";
-    default:
-        return "unknown";
-    }
-}
-
 const char *msconnector_transaction_error_class_name(
     msconnector_transaction_error_class error_class) {
     switch (error_class) {

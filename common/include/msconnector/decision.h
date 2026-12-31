@@ -42,7 +42,6 @@ typedef struct msconnector_decision {
 } msconnector_decision;
 
 void msconnector_decision_init(msconnector_decision *decision);
-const char *msconnector_decision_kind_name(msconnector_decision_kind kind);
 int msconnector_decision_is_disruptive(const msconnector_decision *decision);
 int msconnector_decision_is_deny(const msconnector_decision *decision);
 int msconnector_decision_is_redirect(const msconnector_decision *decision);
