@@ -29,7 +29,9 @@ Referenzkonfigurationen bestanden am 2026-12-29 die Hostabnahme: je sechs
 Leistungsgates mit 128 aktiven Transfers. Die 24 ausgewählten Profile umfassen
 1454400 Anfragen ohne falsche Allow-/Deny-Entscheidungen oder unerwartete 5xx.
 [ADR-006](docs/decisions/ADR-006-production-readiness-criteria.de.md) bleibt der
-Abnahmevertrag für jedes Deployment-Tupel.
+Abnahmevertrag für jedes Deployment-Tupel. Für den kanonischen ausgewählten Kern
+liegt zu den aktuellen Quellen kein Lauf vor; das führt der
+[Readiness-Bericht](reports/current/readiness.de.md) getrennt.
 
 Die finalen lighttpd-Laufzeiteingaben sind der Core-Patch aus Native `b960f096`
 und die über [PR #340](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/340)
