@@ -297,18 +297,36 @@ static const char *msc_config_phase4_log(cmd_parms *cmd, void *_cnf,
 
 /*
  * libModSecurity keeps its open log files in one process-wide table without a
- * lock. A merge and a cleanup of a rules set change that table, and the audit
- * log reads it. Apache does all of this on worker threads, because it merges a
- * <Location> or <Directory> configuration for each request.
+ * lock. A merge and a cleanup of a rules set change that table, and each debug
+ * or audit log entry reads it. Apache does all of this on worker threads,
+ * because it merges a <Location> or <Directory> configuration for each request.
  */
 static pthread_rwlock_t msc_log_files_lock = PTHREAD_RWLOCK_INITIALIZER;
 
+/* Every thread passes this gate first. A waiting merge keeps it closed, so a
+ * steady stream of requests cannot hold the merge back. */
+static pthread_mutex_t msc_log_files_gate = PTHREAD_MUTEX_INITIALIZER;
+
 void msc_log_files_read_lock(void)
 {
+    (void)pthread_mutex_lock(&msc_log_files_gate);
     (void)pthread_rwlock_rdlock(&msc_log_files_lock);
+    (void)pthread_mutex_unlock(&msc_log_files_gate);
 }
 
 void msc_log_files_read_unlock(void)
+{
+    (void)pthread_rwlock_unlock(&msc_log_files_lock);
+}
+
+static void msc_log_files_write_lock(void)
+{
+    (void)pthread_mutex_lock(&msc_log_files_gate);
+    (void)pthread_rwlock_wrlock(&msc_log_files_lock);
+    (void)pthread_mutex_unlock(&msc_log_files_gate);
+}
+
+static void msc_log_files_write_unlock(void)
 {
     (void)pthread_rwlock_unlock(&msc_log_files_lock);
 }
@@ -317,9 +335,9 @@ static apr_status_t msc_rules_set_cleanup(void *data)
 {
     if (data != NULL)
     {
-        (void)pthread_rwlock_wrlock(&msc_log_files_lock);
+        msc_log_files_write_lock();
         msc_rules_cleanup(data);
-        (void)pthread_rwlock_unlock(&msc_log_files_lock);
+        msc_log_files_write_unlock();
     }
 
     return APR_SUCCESS;
@@ -331,9 +349,9 @@ static int msc_merge_rule_set(msc_conf_t *destination, void *source,
     const char *error = NULL;
     int result;
 
-    (void)pthread_rwlock_wrlock(&msc_log_files_lock);
+    msc_log_files_write_lock();
     result = msc_rules_merge(destination->rules_set, source, &error);
-    (void)pthread_rwlock_unlock(&msc_log_files_lock);
+    msc_log_files_write_unlock();
 
     if (result >= 0)
     {
