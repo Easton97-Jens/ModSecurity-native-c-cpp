@@ -32,6 +32,8 @@
 #include <errno.h>
 #include <string.h>
 
+#include "msc_native_log.h"
+
 static int apache_phase4_holds_response(const msc_t *msr,
     const request_rec *r);
 
