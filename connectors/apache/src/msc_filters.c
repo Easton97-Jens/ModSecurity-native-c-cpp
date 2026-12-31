@@ -1981,7 +1981,7 @@ static int apache_add_response_headers(msc_t *msr, const apr_table_t *headers)
     return 1;
 }
 
-static int apache_response_header_metrics(const apr_table_t *headers,
+int msc_apache_header_metrics(const apr_table_t *headers,
     size_t *count, size_t *bytes)
 {
     const apr_array_header_t *entries;
@@ -2023,9 +2023,9 @@ static int apache_contract_record_response_metadata(msc_t *msr,
     size_t header_bytes = 0U;
 
     if (msr == NULL || r == NULL || !msr->contract_initialized ||
-        !apache_response_header_metrics(r->err_headers_out, &header_count,
+        !msc_apache_header_metrics(r->err_headers_out, &header_count,
             &header_bytes) ||
-        !apache_response_header_metrics(r->headers_out, &header_count,
+        !msc_apache_header_metrics(r->headers_out, &header_count,
             &header_bytes))
     {
         return 0;
