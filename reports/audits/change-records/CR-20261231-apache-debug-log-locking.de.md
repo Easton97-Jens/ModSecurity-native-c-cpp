@@ -30,8 +30,8 @@ schreiben kann. Sie gilt nur, solange die Bibliothek läuft, nie während Apache
 einen Client wartet. Der Header leitet die einfachen Funktionsnamen um, damit
 keine Aufrufstelle die Sperre auslassen kann. Der gesperrte Log-Hook entfällt.
 
-Jeder Thread passiert zuerst ein Tor. Ein wartendes Zusammenführen hält es
-geschlossen, damit ein steter Strom von Anfragen es nicht aufhält.
+Wo die C-Bibliothek es anbietet, geht ein wartendes Zusammenführen vor neuen
+Lesern. So hält ein steter Strom von Anfragen es nicht auf.
 
 ## Geänderte Dateien
 
@@ -61,9 +61,10 @@ von je 35 Sekunden mit aktivem Debug-Log. Sie sind keine kanonische Evidence.
 | Build | Anfragen | Fehlgeschlagene Anfragen | Beendete Worker-Prozesse | Gesperrte Anfragen / Audit-Einträge |
 | --- | --- | --- | --- | --- |
 | Basis | 151464 | 18 | 12 | 75722 / 75720 |
-| Diese Änderung | 133080 | 0 | 0 | 66540 / 66540 |
+| Diese Änderung | 172015 | 0 | 0 | 86008 / 86008 |
 
-Helgrind meldete für die Basis Konflikte an der Tabelle und für diese Änderung keine.
+Diese Änderung lief mit einem Reload je Lauf. Helgrind meldete für die Basis
+Konflikte an der Tabelle und für die Aufrufe mit der Sperre keine.
 
 ## Bekannte Einschränkungen
 

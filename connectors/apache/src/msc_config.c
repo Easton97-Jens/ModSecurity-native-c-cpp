@@ -301,17 +301,18 @@ static const char *msc_config_phase4_log(cmd_parms *cmd, void *_cnf,
  * or audit log entry reads it. Apache does all of this on worker threads,
  * because it merges a <Location> or <Directory> configuration for each request.
  */
+#ifdef PTHREAD_RWLOCK_WRITER_NONRECURSIVE_INITIALIZER_NP
+/* A waiting merge goes before new readers, so a steady stream of requests
+ * cannot hold it back. */
+static pthread_rwlock_t msc_log_files_lock =
+    PTHREAD_RWLOCK_WRITER_NONRECURSIVE_INITIALIZER_NP;
+#else
 static pthread_rwlock_t msc_log_files_lock = PTHREAD_RWLOCK_INITIALIZER;
-
-/* Every thread passes this gate first. A waiting merge keeps it closed, so a
- * steady stream of requests cannot hold the merge back. */
-static pthread_mutex_t msc_log_files_gate = PTHREAD_MUTEX_INITIALIZER;
+#endif
 
 void msc_log_files_read_lock(void)
 {
-    (void)pthread_mutex_lock(&msc_log_files_gate);
     (void)pthread_rwlock_rdlock(&msc_log_files_lock);
-    (void)pthread_mutex_unlock(&msc_log_files_gate);
 }
 
 void msc_log_files_read_unlock(void)
@@ -321,9 +322,7 @@ void msc_log_files_read_unlock(void)
 
 static void msc_log_files_write_lock(void)
 {
-    (void)pthread_mutex_lock(&msc_log_files_gate);
     (void)pthread_rwlock_wrlock(&msc_log_files_lock);
-    (void)pthread_mutex_unlock(&msc_log_files_gate);
 }
 
 static void msc_log_files_write_unlock(void)

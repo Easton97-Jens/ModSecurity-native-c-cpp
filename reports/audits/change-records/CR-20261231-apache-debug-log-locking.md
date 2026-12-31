@@ -30,8 +30,8 @@ The lock is held only while the library runs, never while Apache waits for a
 client. The header routes the plain function names, so no call site can miss the
 lock. The locked log hook is no longer needed.
 
-Every thread first passes a gate. A waiting merge keeps it closed, so a steady
-stream of requests cannot hold the merge back.
+Where the C library offers it, a waiting merge goes before new readers, so a
+steady stream of requests cannot hold the merge back.
 
 ## Changed files
 
@@ -61,9 +61,10 @@ of 35 seconds each with an active debug log. They are not canonical evidence.
 | Build | Requests | Failed requests | Ended worker processes | Denied requests / audit entries |
 | --- | --- | --- | --- | --- |
 | Base | 151464 | 18 | 12 | 75722 / 75720 |
-| This change | 133080 | 0 | 0 | 66540 / 66540 |
+| This change | 172015 | 0 | 0 | 86008 / 86008 |
 
-Helgrind reported conflicts on the table for the base and none for this change.
+This change was loaded with one reload per run. Helgrind reported conflicts on the
+table for the base and none for the calls with the lock.
 
 ## Known limitations
 
