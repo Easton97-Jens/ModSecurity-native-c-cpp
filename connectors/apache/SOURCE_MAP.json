@@ -68,12 +68,12 @@
       "patches": [
         "pr94a"
       ],
-      "reason": "Migrated Apache connector configuration source with the upstream #94A APR-pool RulesSet cleanup adaptation."
+      "reason": "Migrated Apache connector configuration source with the upstream #94A APR-pool RulesSet cleanup adaptation and a lock around RulesSet merge and cleanup."
     },
     "src/msc_config.h": {
       "base_path": "src/msc_config.h",
       "license": "Apache-2.0",
-      "reason": "Migrated Apache connector configuration header without semantic changes."
+      "reason": "Migrated Apache connector configuration header with the log-file lock declarations."
     },
     "src/msc_filters.c": {
       "base_path": "src/msc_filters.c",
