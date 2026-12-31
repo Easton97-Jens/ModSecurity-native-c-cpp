@@ -29,7 +29,9 @@ reference configurations completed host qualification on 2026-12-29: six
 separate 128-active-transfer performance gates. The 24 selected profiles contain
 1454400 requests without wrong Allow/Deny decisions or unexpected 5xx.
 [ADR-006](docs/decisions/ADR-006-production-readiness-criteria.md) remains the
-acceptance contract for each deployment tuple.
+acceptance contract for each deployment tuple. The canonical selected core has
+no recorded run for the current sources; the
+[readiness report](reports/current/readiness.md) tracks that separately.
 
 The final lighttpd runtime inputs are the core patch in Native `b960f096` and the
 Framework changes integrated through [PR #340](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/340)

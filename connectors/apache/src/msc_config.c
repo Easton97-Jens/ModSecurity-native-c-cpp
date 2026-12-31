@@ -16,6 +16,7 @@
 #include "msconnector/directives.h"
 #include "msconnector/options.h"
 
+#include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -294,11 +295,31 @@ static const char *msc_config_phase4_log(cmd_parms *cmd, void *_cnf,
 }
 
 
+/*
+ * libModSecurity keeps its open log files in one process-wide table without a
+ * lock. A merge and a cleanup of a rules set change that table, and the audit
+ * log reads it. Apache does all of this on worker threads, because it merges a
+ * <Location> or <Directory> configuration for each request.
+ */
+static pthread_rwlock_t msc_log_files_lock = PTHREAD_RWLOCK_INITIALIZER;
+
+void msc_log_files_read_lock(void)
+{
+    (void)pthread_rwlock_rdlock(&msc_log_files_lock);
+}
+
+void msc_log_files_read_unlock(void)
+{
+    (void)pthread_rwlock_unlock(&msc_log_files_lock);
+}
+
 static apr_status_t msc_rules_set_cleanup(void *data)
 {
     if (data != NULL)
     {
+        (void)pthread_rwlock_wrlock(&msc_log_files_lock);
         msc_rules_cleanup(data);
+        (void)pthread_rwlock_unlock(&msc_log_files_lock);
     }
 
     return APR_SUCCESS;
@@ -308,7 +329,11 @@ static int msc_merge_rule_set(msc_conf_t *destination, void *source,
     apr_pool_t *pool)
 {
     const char *error = NULL;
-    int result = msc_rules_merge(destination->rules_set, source, &error);
+    int result;
+
+    (void)pthread_rwlock_wrlock(&msc_log_files_lock);
+    result = msc_rules_merge(destination->rules_set, source, &error);
+    (void)pthread_rwlock_unlock(&msc_log_files_lock);
 
     if (result >= 0)
     {

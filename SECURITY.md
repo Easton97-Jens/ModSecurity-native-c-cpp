@@ -17,7 +17,7 @@ reporting path documented below.
 
 Please do not open a public issue or publish proof-of-concept details for a
 suspected security vulnerability. Use
-[GitHub Private Vulnerability Reporting](https://github.com/Easton97-Jens/ModSecurity-conector/security/advisories/new)
+[GitHub Private Vulnerability Reporting](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/security/advisories/new)
 instead. This repository's private reporting feature is the intended
 confidential channel.
 
