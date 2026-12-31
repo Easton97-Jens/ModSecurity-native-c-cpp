@@ -241,18 +241,21 @@ mehr gibt. Sie verdecken die Fehlschläge, auf die es ankommt.
 **Warum:** Beides funktioniert im Live-Test. `capabilities.json` kann das aber
 nicht ausdrücken, weil es dafür kein Flag gibt.
 
-**Stand:** Nicht begonnen. Die Liste der erlaubten Flags gehört dem Framework;
-deshalb kommt die Framework-Änderung zuerst.
+**Stand:** Beide Flags stehen im Schema und in der Katalogprüfung des
+Frameworks, mit je einem Testfall. Alle vier Connectoren deklarieren sie als
+`implemented_not_asserted`. Offen ist das Submodul-Update. Es muss vor dieser
+Deklaration gemergt sein. Noch deckt kein kanonischer Lauf einen der beiden
+Fälle ab, deshalb darf keines der Flags `verified` werden.
 
 **Schritte:**
 
-- [ ] Zwei Flags in das Schema und die Katalogprüfung des Frameworks aufnehmen,
+- [x] Zwei Flags in das Schema und die Katalogprüfung des Frameworks aufnehmen,
   zum Beispiel `audit_log` und `config_reload`.
-- [ ] Je Flag einen Testfall ergänzen: einen Audit-Eintrag mit der Regel-ID und
+- [x] Je Flag einen Testfall ergänzen: einen Audit-Eintrag mit der Regel-ID und
   einen Reload unter Last ohne fehlgeschlagene Anfrage.
 - [ ] Das Framework-Submodul über den Workflow `Update submodules`
   aktualisieren.
-- [ ] Beide Flags in der `capabilities.json` aller vier Connectoren eintragen.
+- [x] Beide Flags in der `capabilities.json` aller vier Connectoren eintragen.
 
 **Dateien:** [`capabilities.json`](capabilities.json); Framework:
 `tests/schemas/no-crs-baseline/capability-manifest.schema.json`,
