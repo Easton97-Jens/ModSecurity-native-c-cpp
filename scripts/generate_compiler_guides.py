@@ -760,12 +760,12 @@ def source_route_note(item: dict[str, str], german: bool) -> str:
             "`BUILD_NGINX_FROM_SOURCE=1` baut ausgewählten Host und dynamisches Modul gemeinsam mit dem vom Framework protokollierten Configure-Aufruf, einschließlich `--with-compat` und der ausgewählten Moduleingabe. Dieses Modul nicht in einen fremden Pakethost laden.",
         ),
         "haproxy": (
-            "`build-haproxy` is a supported compatibility/binding stage. The selected native HTX filter is built and exercised by `full-lifecycle-haproxy-htx` against the matching prepared HAProxy source; a SPOA/SPOP result is not substituted for it.",
-            "`build-haproxy` ist eine unterstützte Kompatibilitäts-/Binding-Stufe. Der ausgewählte native HTX-Filter wird von `full-lifecycle-haproxy-htx` gegen die passende vorbereitete HAProxy-Quelle gebaut und ausgeführt; ein SPOA/SPOP-Ergebnis wird nicht dafür eingesetzt.",
+            "`build-haproxy` builds the native HTX filter into the provisioned HAProxy source. The filter is exercised by `full-lifecycle-haproxy-htx` against the matching prepared HAProxy source; a SPOA/SPOP result is not substituted for it.",
+            "`build-haproxy` baut den nativen HTX-Filter in die bereitgestellte HAProxy-Quelle. Ausgeführt wird der Filter von `full-lifecycle-haproxy-htx` gegen die passende vorbereitete HAProxy-Quelle; ein SPOA/SPOP-Ergebnis wird nicht dafür eingesetzt.",
         ),
         "lighttpd": (
-            "The focused commands verify the patch and build the matching patched host. `build-lighttpd` is a stock/compatibility module stage; the selected source path is the patched host executed by `full-lifecycle-lighttpd-patched`.",
-            "Die fokussierten Befehle prüfen den Patch und bauen den passenden gepatchten Host. `build-lighttpd` ist eine Stock-/Kompatibilitätsmodulstufe; der ausgewählte Source-Weg ist der gepatchte Host von `full-lifecycle-lighttpd-patched`.",
+            "The focused commands verify the patch and build the matching patched host. `build-lighttpd` builds the patched host and its matching module; the same patched host is executed by `full-lifecycle-lighttpd-patched`.",
+            "Die fokussierten Befehle prüfen den Patch und bauen den passenden gepatchten Host. `build-lighttpd` baut den gepatchten Host und das passende Modul; denselben gepatchten Host führt `full-lifecycle-lighttpd-patched` aus.",
         ),
     }
     return localized(notes[item["slug"]], german)
@@ -1942,7 +1942,7 @@ MANUAL_GUIDES: dict[str, dict[str, object]] = {
             'mkdir -p "$LIGHTTPD_DOCUMENT_ROOT"',
             'printf "lighttpd modsecurity test\\n" > "$LIGHTTPD_DOCUMENT_ROOT/index.html"',
             LOCAL_RULES_FILE_COMMAND,
-            'cat > "$LIGHTTPD_RUNTIME_CONFIG" <<EOF\nrules_file=$RULES_FILE\nrequest_body_mode=none\nresponse_body_mode=none\nphase4_mode=safe\nEOF',
+            'cat > "$LIGHTTPD_RUNTIME_CONFIG" <<EOF\nenabled=on\nrules_file=$RULES_FILE\nrequest_body_mode=none\nresponse_body_mode=none\nphase4_mode=safe\nEOF',
             'cat > "$LIGHTTPD_CONFIG" <<EOF\nserver.compat-module-load = "disable"\nserver.modules = ( "mod_indexfile", "mod_msconnector", "mod_staticfile" )\nindex-file.names = ( "index.html" )\nserver.bind = "127.0.0.1"\nserver.port = 8080\nserver.document-root = "$LIGHTTPD_DOCUMENT_ROOT"\nserver.pid-file = "$HOST_BUILD_BASE/lighttpd.pid"\nserver.errorlog = "$HOST_BUILD_BASE/lighttpd-error.log"\nmsconnector.enabled = "enable"\nmsconnector.config-file = "$LIGHTTPD_RUNTIME_CONFIG"\nEOF',
             '"$LIGHTTPD_PREFIX/sbin/lighttpd" -tt -f "$LIGHTTPD_CONFIG" -m "$LIGHTTPD_MODULE_DIR"',
         ),

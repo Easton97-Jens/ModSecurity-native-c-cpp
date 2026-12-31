@@ -12,6 +12,11 @@ changed after it, so its results were removed from this report. The
 [reports index](../README.md#historical-artifacts) names the revision that
 still contains them.
 
+This report covers only the canonical selected core. The v0.1.0 host
+qualification named in the [README](../../README.md#current-status-and-evidence)
+is a separate load acceptance of one released source tuple. It does not fill
+the table below, and `NOT EXECUTED` does not withdraw it.
+
 Until the selected core runs again, every connector is `NOT EXECUTED` here.
 `ci/tools/check-readiness-evidence.py` accepts a `PASS` only together with a
 stamp that records the evidence revision and a core completion report.

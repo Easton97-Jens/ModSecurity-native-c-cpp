@@ -69,9 +69,10 @@ typedef struct {
     int request_intervened;
     int request_body_gate_rejected;
     int response_body_finished;
+    /* Set only by the patched host's abort hook; always 0 on a stock host. */
+    int response_body_aborted;
     int api_failed;
 #ifdef LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION
-    int response_body_aborted;
     off_t request_body_next_offset;
     off_t response_body_next_offset;
 #endif
@@ -271,6 +272,20 @@ SETDEFAULTS_FUNC(mod_msconnector_set_defaults) {
             MSCONNECTOR_LIGHTTPD_EVENT_INTEGRATION_MODE);
         msconnector_runtime_destroy(&p->runtime);
         return HANDLER_ERROR;
+    }
+    {
+        /* The runtime file has its own switch, which defaults to off. Say so
+         * at startup: otherwise the host looks protected but inspects nothing. */
+        msconnector_runtime_config_snapshot snapshot;
+        if (msconnector_runtime_config_snapshot_get(p->runtime, &snapshot) &&
+            !snapshot.enabled) {
+            log_error(
+                srv->errh,
+                __FILE__,
+                __LINE__,
+                "msconnector WARNING: requests are NOT inspected: msconnector.enabled is on, but %s does not set enabled=on",
+                p->defaults.config_file->ptr);
+        }
     }
 
     {

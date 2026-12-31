@@ -17,7 +17,7 @@ beschriebenen privaten Meldeweg verwenden.
 
 Bitte eröffne für eine vermutete Sicherheitslücke kein öffentliches Issue und
 veröffentliche keine Proof-of-Concept-Details. Verwende stattdessen
-[GitHub Private Vulnerability Reporting](https://github.com/Easton97-Jens/ModSecurity-conector/security/advisories/new).
+[GitHub Private Vulnerability Reporting](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/security/advisories/new).
 Die Private-Reporting-Funktion dieses Repositorys ist der vorgesehene
 vertrauliche Kanal.
 
