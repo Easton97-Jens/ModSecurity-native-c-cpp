@@ -56,7 +56,6 @@
 #define _SRC_APACHE_HTTP_MODSECURITY__
 
 #define MSC_APACHE_CONNECTOR "ModSecurity-Apache v0.1.1-beta"
-#define LATE_CONNECTION_PROCESS
 
 #define N_INTERVENTION_STATUS 200
 

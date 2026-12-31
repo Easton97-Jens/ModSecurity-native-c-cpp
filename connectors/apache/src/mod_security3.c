@@ -43,7 +43,6 @@ static int msc_hook_pre_config(apr_pool_t *mp, apr_pool_t *mp_log,
 static int msc_hook_post_config(apr_pool_t *mp, apr_pool_t *mp_log,
     apr_pool_t *mp_temp, server_rec *s);
 static int hook_request_late(request_rec *r);
-static int hook_request_early(request_rec *r);
 static int hook_log_transaction(request_rec *r);
 static void hook_insert_filter(request_rec *r);
 static int process_request_headers(request_rec *r, msc_t *msr);
@@ -89,37 +88,6 @@ int msc_apache_contract_complete(msc_t *msr, enum msconnector_phase phase)
         MSCONNECTOR_TRANSACTION_TRANSITION_OK;
 }
 
-static int apache_header_table_metrics(const apr_table_t *headers,
-    size_t *count, size_t *bytes)
-{
-    const apr_array_header_t *entries;
-    const apr_table_entry_t *header;
-
-    if (headers == NULL || count == NULL || bytes == NULL) {
-        return headers == NULL;
-    }
-    entries = apr_table_elts(headers);
-    if (entries == NULL || entries->elts == NULL) {
-        return 1;
-    }
-    header = (const apr_table_entry_t *)entries->elts;
-    for (int index = 0; index < entries->nelts; ++index) {
-        size_t name_size = header[index].key == NULL ? 0U : strlen(header[index].key);
-        size_t value_size = header[index].val == NULL ? 0U : strlen(header[index].val);
-
-        if (name_size == 0U || name_size > MSCONNECTOR_MAX_HEADER_NAME_LENGTH ||
-            value_size > MSCONNECTOR_MAX_HEADER_VALUE_LENGTH ||
-            *count >= MSCONNECTOR_MAX_HEADER_COUNT ||
-            name_size > MSCONNECTOR_MAX_TOTAL_HEADER_BYTES - *bytes ||
-            value_size > MSCONNECTOR_MAX_TOTAL_HEADER_BYTES - *bytes - name_size) {
-            return 0;
-        }
-        ++*count;
-        *bytes += name_size + value_size;
-    }
-    return 1;
-}
-
 int msc_apache_contract_record_request_metadata(msc_t *msr, request_rec *r)
 {
     const msc_conf_t *conf;
@@ -137,7 +105,7 @@ int msc_apache_contract_record_request_metadata(msc_t *msr, request_rec *r)
     if (conf == NULL) {
         return 0;
     }
-    if (!apache_header_table_metrics(r->headers_in, &header_count, &header_bytes)) {
+    if (!msc_apache_header_metrics(r->headers_in, &header_count, &header_bytes)) {
         return 0;
     }
     content_type = r->headers_in == NULL ? NULL :
@@ -1079,80 +1047,14 @@ static int msc_apache_client_port(const request_rec *r)
 
 
 /**
- * Initial request processing, executed immediatelly after
- * Apache receives the request headers. This function wil create
- * a transaction context.
- */
-static int hook_request_early(request_rec *r) {
-    (void)r;
-#ifdef REQUEST_EARLY
-    /* This function needs to run only once per transaction
-     * (i.e. subrequests and redirects are excluded).
-     */
-    if ((r->main != NULL) || (r->prev != NULL)) {
-        return DECLINED;
-    }
-#endif
-
-    /* Initialise transaction context and
-     * create the initial configuration.
-     */
-#ifdef REQUEST_EARLY
-#error "Request Early is not ready for v3 yet."
-    {
-        apache_tx_context_result context_result;
-        const char *context_failure =
-            "request transaction context construction failed";
-
-        context_result = create_tx_context(r, &msr, &context_failure);
-        if (context_result == APACHE_TX_CONTEXT_RESULT_DISABLED) {
-            return DECLINED;
-        }
-        if (context_result != APACHE_TX_CONTEXT_RESULT_READY || msr == NULL) {
-            return apache_fail_closed(r, context_failure);
-        }
-    }
-#endif
-
-#ifndef LATE_CONNECTION_PROCESS
-#error "Currently in v3 connection can only be processed late."
-    if (msc_process_connection(msr->t, client_ip,
-            client_port,
-            msc_apache_local_address(r),
-            msc_apache_local_port(r)) != 1)
-    {
-        return apache_native_failed(r, "msc_process_connection");
-    }
-
-    it = process_intervention(msr->t, r);
-    if (it != N_INTERVENTION_STATUS)
-    {
-        return it;
-    }
-#endif
-
-#ifdef REQUEST_EARLY
-    it = process_request_headers(r, msr);
-    if (it != N_INTERVENTION_STATUS)
-    {
-        return it;
-    }
-#endif
-
-    return DECLINED;
-}
-
-/**
  * Invoked as the first hook in the handler chain, this function
  * executes the second phase of ModSecurity request processing.
  */
 static int hook_request_late(request_rec *r)
 {
     msc_t *msr = NULL;
-#ifndef REQUEST_EARLY
     apache_tx_context_result context_result;
     const char *context_failure = "request transaction context construction failed";
-#endif
     int it;
     const char *client_ip = msc_apache_client_ip(r);
     int client_port = msc_apache_client_port(r);
@@ -1168,27 +1070,15 @@ static int hook_request_late(request_rec *r)
     /* Find the transaction context and make sure
      * we are supposed to proceed.
      */
-#ifdef REQUEST_EARLY
-    msr = retrieve_tx_context(r);
-#else
     context_result = create_tx_context(r, &msr, &context_failure);
-#endif
     if (msr == NULL)
     {
-#ifndef REQUEST_EARLY
         if (context_result == APACHE_TX_CONTEXT_RESULT_DISABLED) {
             return DECLINED;
         }
         return apache_fail_closed(r, context_failure);
-#else
-        /* If we can't find the context that probably means it's
-         * a subrequest that was not initiated from the outside.
-         */
-        return DECLINED;
-#endif
     }
 
-#ifdef LATE_CONNECTION_PROCESS
     if (msc_process_connection(msr->t, client_ip,
             client_port,
             msc_apache_local_address(r),
@@ -1202,15 +1092,12 @@ static int hook_request_late(request_rec *r)
     {
         return it;
     }
-#endif
 
-#ifndef REQUEST_EARLY
     it = process_request_headers(r, msr);
     if (it != N_INTERVENTION_STATUS)
     {
         return it;
     }
-#endif
 
     /* No-body requests have no input EOS to drive the filter. Complete P2
      * here. hook_hold_request_body() completes it for requests with a body. */
@@ -1564,24 +1451,6 @@ static void msc_register_hooks(apr_pool_t *pool)
         NULL
     };
 
-    static const char *const postread_beforeme_list[] = {
-        "mod_rpaf.c",
-        "mod_rpaf-2.0.c",
-        "mod_extract_forwarded.c",
-        "mod_extract_forwarded2.c",
-        "mod_remoteip.c",
-        "mod_custom_header.c",
-        "mod_breach_realip.c",
-        "mod_breach_trans.c",
-        "mod_unique_id.c",
-        NULL
-    };
-
-    static const char *const postread_afterme_list[] = {
-        "mod_log_forensic.c",
-        NULL
-    };
-
     static const char *const transaction_afterme_list[] = {
         "mod_log_config.c",
         NULL
@@ -1596,11 +1465,6 @@ static void msc_register_hooks(apr_pool_t *pool)
     ap_hook_pre_config(&msc_hook_pre_config, NULL, NULL, APR_HOOK_FIRST);
     ap_hook_post_config(&msc_hook_post_config, postconfig_beforeme_list,
         postconfig_afterme_list, APR_HOOK_REALLY_LAST);
-
-
-    /* Connection processing hooks - only global configuration. */
-    ap_hook_post_read_request(&hook_request_early,
-        postread_beforeme_list, postread_afterme_list, APR_HOOK_REALLY_FIRST);
 
     /* still, we don't have location configuration yet. */
     ap_hook_process_connection(&hook_connection_early, NULL, NULL, APR_HOOK_FIRST);
