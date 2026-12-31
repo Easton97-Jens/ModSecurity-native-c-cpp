@@ -14,7 +14,7 @@
     "connectors/nginx/harness/run_nginx_smoke.sh"
   ],
   "host_model_constraints": [
-    "NGINX passes a response through the body filter in buffer chains. The connector holds up to 64 KiB until Phase 4 is decided and forwards a larger response while it is inspected.",
+    "NGINX retains native header/body-filter scheduling. The connector adds no whole-response or 64 KiB hold; P4 evaluates at actual native EOS.",
     "HTTP/3 needs a build with --with-http_v3_module and a TLS library with QUIC support.",
     "Results of local live tests are not canonical run evidence."
   ],
@@ -41,11 +41,11 @@
     },
     "response_body_buffered": {
       "state": "implemented_not_asserted",
-      "reason": "The bounded body filter invokes response-body processing and applies the configured Phase-4 policy; canonical evidence is pending."
+      "reason": "The native filter can inspect host-provided buffered output, but does not collect a whole response itself. Canonical buffered-path evidence is pending."
     },
     "response_body_streaming": {
       "state": "implemented_not_asserted",
-      "reason": "The body filter appends each buffer once; file-only buffers are read through one 32 KiB scratch range. A response is held up to 64 KiB; a larger one is forwarded while it is inspected. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+      "reason": "Each native buffer is appended once; file-only buffers use one reusable 32 KiB scratch range. There is no connector-added response hold. Focused local NGINX 1.31.11 H1/H2/H3 controls passed; canonical evidence for this revision is pending."
     },
     "phase1": {
       "state": "implemented_not_asserted",
@@ -69,7 +69,7 @@
     },
     "phase4_pre_commit_deny": {
       "state": "implemented_not_asserted",
-      "reason": "A response of up to 64 KiB is held until Phase 4 is decided, so the status or redirect of the rule replaces it before commitment. Streaming media types are exempt. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+      "reason": "A native P4 status or redirect is possible only if another host filter has not committed the headers. No connector-added pre-commit hold or fixed response-size guarantee exists. Canonical evidence for this exceptional scheduling is pending."
     },
     "late_intervention": {
       "state": "implemented_not_asserted",
@@ -141,7 +141,7 @@
     },
     "phase4_end_of_stream_evaluation": {
       "state": "implemented_not_asserted",
-      "reason": "Phase 4 finishes exactly once at the end of the response, before a held response is released. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+      "reason": "P4 evaluates once at the native terminal response buffer, not merely when Content-Length bytes have been seen. Focused local controls passed; current canonical evidence is pending."
     },
     "content_type_scope": {
       "state": "implemented_not_asserted",
@@ -161,11 +161,11 @@
     },
     "no_full_response_buffering": {
       "state": "implemented_not_asserted",
-      "reason": "The connector holds at most 64 KiB until Phase 4 is decided and forwards a larger response while it is inspected. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+      "reason": "The connector adds no whole-response accumulation. Native NGINX filters, proxy buffering and the Engine inspection prefix have their independent configuration. Focused local controls passed; canonical evidence is pending."
     },
     "first_byte_before_response_end": {
       "state": "implemented_not_asserted",
-      "reason": "A response larger than 64 KiB and an event stream reach the client before the backend has ended them. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+      "reason": "A 25-byte proxy prefix was received before backend EOS in Off, Safe and Strict on NGINX 1.31.11. This is a focused H1 control, not a canonical protocol-wide timing guarantee."
     },
     "http1_content_length": {
       "state": "implemented_not_asserted",
@@ -249,11 +249,11 @@
     },
     "client_abort": {
       "state": "implemented_not_asserted",
-      "reason": "When the client disconnects during a request body, a held response, or a large response, the transaction ends and its descriptors are released. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+      "reason": "Native request/pool cleanup owns each transaction and descriptor. Historical hold-path evidence does not qualify the current streaming path; current canonical cancellation evidence is pending."
     },
     "upstream_abort": {
       "state": "implemented_not_asserted",
-      "reason": "When the backend ends a held response too early, the client receives 502. A local live test on NGINX 1.31.11 passed; no canonical run evidence is attached."
+      "reason": "Incomplete upstream responses follow native NGINX scheduling: status 200 and a partial body may already be visible. No connector-added held-response 502 is promised; current canonical evidence is pending."
     },
     "response_body_decompression": {
       "state": "not_implemented",

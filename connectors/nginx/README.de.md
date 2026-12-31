@@ -707,17 +707,13 @@ dynamische Module an. Ein statischer Build trägt sich stattdessen in
 
 ## Kanonische Phase-4-Grenze
 
-NGINX verwendet einen begrenzten nativen Response-Body-Filter. Seine
-Anwesenheit beweist weder eine tatsächliche Phase-4-Regelauswertung noch einen
-veränderlichen Response-Status zum Zeitpunkt der Intervention. In jedem Modus
-hält der Connector Header und Body einer Response des Haupt-Requests bis 64 KiB
-zurück, bis die Response vollständig ist. Phase 4 entscheidet dann vor jeder
-Ausgabe; das beschreibt `phase4_pre_commit_deny`. Eine größere Response hat ihre
-Header dann bereits freigegeben. `phase4_pre_commit_deny`, `response_body_buffered`,
-`phase4`, `phase4_rule_evaluation`,
-`late_intervention`, `late_intervention_log_only`, `late_intervention_abort`
-und `late_intervention_status_metadata` bleiben `implemented_not_asserted`,
-bis ein aktueller kanonischer Real-Host-Lauf das jeweilige Verhalten beweist.
+NGINX verwendet seine native Header-/Body-Filter-Reihenfolge entsprechend
+dem Phase-4-Verhalten der Upstream-PRs #464–#466. Der Connector hält keine
+64 KiB zusätzlich zurück. `phase4_pre_commit_deny` beschreibt nur eine
+Intervention, bevor ein anderer Hostfilter die Header freigegeben hat; daraus
+folgt keine Größen-Garantie. Die Capabilities bleiben bis zum aktuellen
+kanonischen Nachweis jeweils `implemented_not_asserted`. Historische
+Rückhaltungsnachweise gelten für ihre ursprünglichen Revisionen.
 
 Für einen file-only-NGINX-Buffer liest der Filter den sichtbaren Bereich
 `file_pos..file_last` über genau einen wiederverwendeten 32-KiB-Scratch-Buffer
@@ -787,26 +783,34 @@ Datei-Read-Sicherheitsprüfungen gelten weiterhin.
 
 ## Phase-4-Ergebnis je Antworttyp
 
-Eine gewöhnliche Antwort bis 64 KiB wartet auf die erfolgreiche Phase-4-
-Entscheidung am echten Bodyende. Bei einem gesunden Regeltreffer protokolliert
-Safe und liefert die Originalantwort. Strict hält das Original zurück und
-schließt die gesamte Clientverbindung einschließlich benachbarter HTTP/2- oder
-HTTP/3-Streams. Off setzt nativen Status oder Redirect um. Natives Reject und
-Verarbeitungsfehler bleiben in jedem Modus verbindliche Fehler. Größere und
-ausgenommene Streaming-Antworten behalten die dokumentierte späte Behandlung.
-Tabelle, Ausnahmen und Fehlerstatus stehen in
-[Was der Client sieht, wenn eine Phase-4-Regel anschlägt](../../docs/phase4-response-result.de.md).
+Jede Antwortgröße verwendet die native NGINX-Reihenfolge. P4 läuft am echten
+Bodyende, nicht bereits nach Empfang der angekündigten Content-Length.
 
-Bei NGINX gilt:
+| Situation | `off` (Standard) | `safe` | `strict` |
+| --- | --- | --- | --- |
+| Gesunde P4-Regel nach Freigabe der Header | Nativer Abbruch | Protokollieren; Originalantwort erhalten | Nativer Abbruch |
+| Header durch anderen Hostfilter noch veränderbar | Nativer Regelstatus/Redirect | Nativer Regelstatus/Redirect | Nativer Regelstatus/Redirect |
+| Natives Reject, Engine- oder Transportfehler | Durchsetzen | Durchsetzen | Durchsetzen |
 
-- Zurückgehalten wird nur die Hauptantwort. Ihre Bytes werden kopiert, höchstens
-  64 KiB je Antwort. Die Puffer zum Backend bleiben dadurch frei.
-- `strict` und `off` halten auch bei einer größeren Backend-Antwort mit
-  `Content-Length` die letzten Bytes zurück.
-- Ein Backend kann das Warten mit `X-Accel-Buffering: no` abschalten, die
-  Konfiguration mit `modsecurity_phase4_streaming_only on`.
-- HTTP/2 braucht `--with-http_v2_module`. HTTP/3 braucht
-  `--with-http_v3_module` und eine TLS-Bibliothek mit QUIC-Unterstützung.
+Der native Abbruch schließt HTTP/1 und beendet bei HTTP/2 oder HTTP/3 nur den
+betroffenen Stream. Nachbarstreams und Folgeanfragen derselben Verbindung
+funktionieren weiter. Bereits gesendete Bytes lassen sich nicht zurückholen:
+Eine Proxyantwort kann selbst bei kleinem Body vor dem späten Reset schon
+vollständig angekommen sein. Eine kleine statische Antwort kann dagegen ohne
+HTTP-Status enden. Strict garantiert keine Unterdrückung von Bytes, die erst
+am Bodyende geprüft werden.
+
+`modsecurity_phase4_streaming_only on|off` aus alten Konfigurationen entfernen.
+Die Direktive entfällt; `nginx -t` lehnt sie ab. Die native Streaming-Reihenfolge
+gilt jetzt in jedem Modus. `X-Accel-Buffering` behält seine übliche
+NGINX-Bedeutung und wählt keine besondere Rückhaltung des Connectors aus.
+
+Upstream-Referenzen sind [#464](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/464),
+[#465](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/465) und
+[#466](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/466). Es sind
+offene Vorschläge, keine Garantie einer Upstream-Veröffentlichung. Übernommen
+wird ihr P4-Reihenfolge-/Modusverhalten, keine Gleichheit des gesamten Moduls.
+Die anderen Hosts beschreibt [Phase-4-Ergebnisse](../../docs/phase4-response-result.de.md).
 
 ## Phase-4-Modus und Eigentümerschaft von Response-Body-Limits
 

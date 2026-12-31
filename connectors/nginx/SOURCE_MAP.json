@@ -94,6 +94,21 @@
       "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/460",
       "commit": "ffd7b66cad586e8eb54e8cd010f8c2a0b4a6aa21",
       "reason": "Preserve numbered NGINX regex captures while evaluating modsecurity_transaction_id. The Parent adaptation retains its existing transaction ID validation."
+    },
+    "pr464": {
+      "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/464",
+      "commit": "4eadfb0a48f6f4e2f7eb048c30ec07d4aef82979",
+      "reason": "Open upstream behavior reference, frozen at review: native P4 scheduling without connector-added response holding, native Off behavior, late Safe logging and H2/H3 stream-scoped termination. Selective adapter-owned implementation; not a whole-module import or an upstream merge claim."
+    },
+    "pr465": {
+      "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/465",
+      "commit": "bd85fb14930e470cb6cab3e035664c1a46dc6cae",
+      "reason": "Open upstream behavior reference, frozen at review: native P4 scheduling without connector-added response holding, native Off behavior, late Safe logging and H2/H3 stream-scoped termination. Selective adapter-owned implementation; not a whole-module import or an upstream merge claim."
+    },
+    "pr466": {
+      "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/466",
+      "commit": "0e753c88da1313f76c4794d1cebfeb1a3bac77e1",
+      "reason": "Open upstream behavior reference, frozen at review: native P4 scheduling without connector-added response holding, native Off behavior, late Safe logging and H2/H3 stream-scoped termination. Selective adapter-owned implementation; not a whole-module import or an upstream merge claim."
     }
   },
   "upstream_intake": {

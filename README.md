@@ -74,9 +74,9 @@ native engine failures have their own handling.
 | Request headers, Phase 1 | Native block/redirect | Native block/redirect | Native block/redirect | Native block/redirect |
 | Request body, Phase 2 | Native block/redirect | Native block/redirect | Native block/redirect | Native block/redirect |
 | Response headers, Phase 3 | Native block/redirect | Native block/redirect | Native block/redirect | Native block/redirect |
-| Held ordinary response, healthy P4 in Safe | Log; original response | Log; original response | Log; original response | Log; original response |
-| Held ordinary response, healthy P4 in Strict | Entire connection closes | Entire connection closes | Entire connection closes | Entire connection closes |
-| Held response, healthy P4 in Off | Native status/redirect | Native status/redirect | Native status/redirect | Native status/redirect |
+| Held ordinary response, healthy P4 in Safe | Log; original response | Native scheduling; see NGINX below | Log; original response | Log; original response |
+| Held ordinary response, healthy P4 in Strict | Entire connection closes | Native scheduling; see NGINX below | Entire connection closes | Entire connection closes |
+| Held response, healthy P4 in Off | Native status/redirect | Native scheduling; see NGINX below | Native status/redirect | Native status/redirect |
 | Committed response, healthy late rule in Safe | Log; original continues | Log; original continues | Log; original continues | Log; original continues |
 | Committed response, late rule in Strict | Host/stream abort | Host/stream abort | Host/stream abort | Host/stream abort |
 | HTTP/1.1 | Native path | Native path | Native path | Native path |
@@ -84,7 +84,7 @@ native engine failures have their own handling.
 | HTTP/3 | No native host route | `--with-http_v3_module` and QUIC TLS | QUIC-enabled host build | No native host route |
 | Separate WAF service | Not required | Not required | Not required | Not required |
 
-For a healthy, complete small held response, Safe preserves the original and
+For Apache, HAProxy and lighttpd, Safe preserves a healthy, complete small held original and
 Strict closes the entire client connection, including neighbouring multiplexed
 streams. Off applies the native status/redirect. A late abort cannot recall bytes already
 sent; its connection/stream effect depends on the host and protocol.
@@ -119,7 +119,7 @@ selected configuration and measured run; no universal maximum is claimed here.
 - **Build:** match the source version, distribution patches, configure features
   and module ABI. The manual guide covers a complete build and `make modules`.
 - **Phase 4:** the small-response hold and committed-response policy apply;
-  `modsecurity_phase4_streaming_only` selects the documented streaming route.
+  `modsecurity_phase4_streaming_only` is removed; native streaming scheduling applies in every mode.
 - **Host controls:** `client_max_body_size` is an NGINX request limit. H2 and H3
   require their own build/TLS features and separate traffic checks.
 - **Acceptance:** confirm module loading, real worker access and each selected
@@ -358,14 +358,16 @@ versus ProcessPartial.
 Host request limits, working buffers, file ranges, metadata bounds and timeouts
 remain separate resource controls.
 
+NGINX adds no 64 KiB hold. Before header commitment every mode preserves native decisions; afterwards Safe logs healthy P4 rules, while Off/Strict abort HTTP/1 or reset only the affected H2/H3 stream. Already delivered bytes remain at the client. The [NGINX migration](connectors/nginx/README.md#phase-4-result-by-response-type) explains the change from earlier native revisions.
+
 ### Phase 4: early decisions and late decisions
 
 A deny or redirect can replace the response only before commitment.
-The shared contract holds ordinary finite responses up to 64 KiB for the P4
+Apache, HAProxy and lighttpd hold ordinary finite responses up to 64 KiB for the P4
 decision; this hold is not an engine inspection limit.
 Streaming responses and host-specific exceptions need their documented route.
 
-| Mode | Eligible decision before commitment | Eligible late rule decision after commitment |
+| Mode | Fully held response: Apache/HAProxy/lighttpd | Eligible late rule decision after commitment |
 | --- | --- | --- |
 | `safe` | Preserve a healthy complete held original; log the rule | Preserve the committed response and record the late match |
 | `strict` | Withhold a healthy complete held original and close the entire connection | Use the selected host's supported abort/cut-off action |

@@ -898,62 +898,16 @@ ngx_http_modsecurity_cache_hit(const ngx_http_request_t *r)
 #endif
 }
 
-/* Responses that are delivered piece by piece by intent are never held: the
- * protocol, the media type or the backend (X-Accel-Buffering: no) says so. */
-static ngx_uint_t
-ngx_http_modsecurity_response_streams(const ngx_http_request_t *r)
-{
-    const ngx_http_upstream_t *u = r->upstream;
-
-    if (u != NULL &&
-        (u->upgrade || (u->conf->buffering && !u->buffering))) {
-        return 1;
-    }
-#ifdef NGX_HTTP_CONNECT
-    if (r->method == NGX_HTTP_CONNECT) {
-        return 1;
-    }
-#endif
-    return msconnector_response_hold_exempt_type(
-        (const char *)r->headers_out.content_type.data,
-        r->headers_out.content_type.len);
-}
-
-/* Keep the headers back while the body may still be small enough to be
- * inspected completely before anything reaches the client. */
+/* Phase 4 uses nginx's native header/body scheduling in every mode.
+ * Do not delay headers or collect a small response solely for a WAF decision. */
 static ngx_int_t
 ngx_http_modsecurity_allow_response_headers(ngx_http_request_t *r,
     ngx_http_modsecurity_ctx_t *ctx)
 {
-    const ngx_http_modsecurity_conf_t *mcf = ctx->lifetime.conf;
-
-    if (!ctx->response_body_encoded && r == r->main &&
-        r->method != NGX_HTTP_HEAD && !r->header_only &&
-        !r->header_sent && !r->error_page &&
-        r->headers_out.status >= NGX_HTTP_OK &&
-        r->headers_out.status != NGX_HTTP_NO_CONTENT &&
-        r->headers_out.status != NGX_HTTP_NOT_MODIFIED &&
-        r->headers_out.content_length_n != 0 &&
-        r->headers_out.content_length_n <=
-            (off_t)MSCONNECTOR_RESPONSE_HOLD_LIMIT && mcf != NULL &&
-        !mcf->phase4_streaming_only &&
-        !ngx_http_modsecurity_response_streams(r)) {
-        ctx->response_headers_pending = 1;
-        return NGX_OK;
-    }
     return ngx_http_modsecurity_forward_headers(r, ctx);
 }
 
-ngx_int_t
-ngx_http_modsecurity_release_response_headers(ngx_http_request_t *r,
-    ngx_http_modsecurity_ctx_t *ctx)
-{
-    if (ctx == NULL || !ctx->response_headers_pending) {
-        return NGX_OK;
-    }
-    ctx->response_headers_pending = 0;
-    return ngx_http_modsecurity_forward_headers(r, ctx);
-}
+
 
 /* Replace the prepared response with a redirect to the Location that the
  * connector has installed. The body filter drains the old response. */
@@ -1122,7 +1076,6 @@ ngx_http_modsecurity_header_filter(ngx_http_request_t *r)
     }
 
     if (ctx->intervention_triggered) {
-        ctx->response_headers_pending = 0;
         return ngx_http_next_header_filter(r);
     }
 
@@ -1136,8 +1089,7 @@ ngx_http_modsecurity_header_filter(ngx_http_request_t *r)
     if (ctx && ctx->processed)
     {
         dd("Already processed... going to the next header...");
-        return ctx->response_headers_pending ? NGX_OK
-            : ngx_http_next_header_filter(r);
+        return ngx_http_next_header_filter(r);
     }
 
     /* Keep the response body in memory for the native response inspection

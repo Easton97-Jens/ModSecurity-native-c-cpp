@@ -32,8 +32,13 @@ Aktion wurden mit diesem Protokoll auf einem laufenden Host getestet.
 
 - Jede Anfrage hat ihre eigene ModSecurity-Transaktion. Anfragen auf derselben
   Verbindung teilen keinen Zustand.
-- Eine abgebrochene Antwort setzt nur ihren eigenen Stream zurück. Andere
-  Anfragen auf der Verbindung laufen weiter.
+- NGINX beendet in Off/Strict nativ nur den betroffenen H2/H3-Stream; ein aktiver
+  Nachbar und Folgeanfragen derselben Verbindung bleiben erhalten.
+- Apache, HAProxy und lighttpd behalten ihre begrenzte Rückhaltung. Strict auf
+  einer vollständig gehaltenen gewöhnlichen Antwort schließt die physische
+  Verbindung samt Nachbarn. Nach vorheriger Ausgabe gilt der jeweilige Hostpfad.
+- Frühere NGINX-Held-Strict-Belege beschreiben die frühere physische Schließung;
+  sie qualifizieren den neuen Streamingpfad nicht.
 - Regeln sehen das Protokoll des Clients als `HTTP/2.0` oder `HTTP/3.0`.
 
 ## Nicht abgedeckt

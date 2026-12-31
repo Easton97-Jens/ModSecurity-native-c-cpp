@@ -10,6 +10,9 @@ how far it is, what has to be done, and when it is finished.
 
 ## Current maintenance status (2026-12-30 UTC)
 
+**Unreleased NGINX scheduling change:** [Native PR #23](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/pull/23) removes the connector-added 64 KiB hold and follows native scheduling in every mode. Safe logs healthy late rules; Off/Strict end HTTP/1 or only the affected H2/H3 stream. The candidate passed 26 H1/H2 controls, nine certificate-verified H3 controls and six new ten-minute / 10000-slot H1 profiles. [Complete new load proof](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/pull/23#issuecomment-8227577076): 2095707 correct window responses, zero request errors. Official Framework adoption, final current-head CI and canonical follow-up remain open. The older release/load receipts below retain their original scope. See [migration](README.md#phase-4-result-by-response-type).
+
+
 Qualified release: [v0.1.0](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/tag/v0.1.0), Native `aeff626f387fa9dc577f9f41cc4457329cdf2471`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`. The final integrated product revision is qualified; old `07c5dbe` candidate and pending Framework follow-up descriptions are superseded. The default selection remains 66 executions / 100 cases; this documentation update does not promote capability flags.
 
 This connector passed six additional full 600-second profiles with 10000 continuously active client slots each: Safe/Strict/Off without CRS and with CRS PL1, totaling 1415249 correct requests inside the measurement windows. No request errors, unexpected 5xx, OOM or worker replacement. Actual open backend requests are reported separately from client slots. Whole-test-group RAM including client/backend: tested cap 4 GiB, maximum peak 2.959 GiB. This is not a connector minimum requirement.
@@ -117,6 +120,24 @@ must stay `not_implemented`, although the connector handles these cases.
 no longer say `not_implemented`.
 
 ### 3. Run load tests
+
+**Current streaming candidate — six new profiles complete:** Safe/Strict/Off without CRS and with CRS 4.30.0 PL1 each passed 600 seconds with 10000 continuously renewed client slots. Independent recount: 2095707 correct measurement-window responses, 2247925 including warmup/drain; no request errors, unexpected 5xx, OOM or worker replacement. Pre/post Allow/P1/P4/CRS controls passed and all own cgroups were removed.
+
+| Profile | Mode | Correct window responses | Completed RPS |
+| --- | --- | ---: | ---: |
+| no-crs | safe | 337384 | 562.307 |
+| no-crs | strict | 360143 | 600.238 |
+| no-crs | off | 352347 | 587.245 |
+| crs-pl1 | safe | 335653 | 559.422 |
+| crs-pl1 | strict | 367407 | 612.345 |
+| crs-pl1 | off | 342773 | 571.288 |
+
+NGINX 1.31.11 / ModSecurity 3.0.18 / OpenSSL 3.5.5; H1 GET, small unique bodies, deliberate ten-second backend delay, eight workers without CRS and sixteen with CRS. The whole proxy/client/backend group stayed below its 4 GiB cap; highest peak 4014780416 bytes (3.739 GiB), no swap. An initial backend barrier independently observed 10000 requests; sent-open/backend populations vary during renewal and are recorded separately. P95/P99 include the deliberate delay; this is not a latency SLA or TLS/H2/H3 load test.
+
+[All three proof archives, EN/DE reports and SHA-256 checksums](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/pull/23#issuecomment-8227577076) are public. Extract them into one empty directory and run `python verify_receipts.py .`. Native runtime base `d852267554df9f16052d4ecfc582180665fbe090` and Framework base `447c30be2f1371f5efd098aa299985142881ab1e` retain their actual candidate changes; source binding matches public heads `61362a4f4a2ad17c9aeb489979cc136664a59bbc` and `cfd3ba982dabe02cd67b6a6a11b76538c1ebcccf` over 154 Native and 1742 Framework files. This is not a clean-master run or canonical promotion. These results do not close the historical comparison/recovery conditions below.
+
+- [x] Complete and independently recount all six new streaming-candidate profiles.
+- [x] Publish complete synthetic records, measurements, controls, verifier and source identities with checksums.
 
 **Why:** The six published H1 duration profiles with 10000 continuously renewed slots retain their own scope. The comparison matrix now executed measures different protocols, response sizes and host layouts.
 
