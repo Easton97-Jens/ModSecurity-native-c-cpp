@@ -1290,6 +1290,16 @@ static int hook_log_transaction(request_rec *r)
         ? HTTP_INTERNAL_SERVER_ERROR : DECLINED;
 }
 
+static int hook_log_transaction_locked(request_rec *r)
+{
+    int result;
+
+    msc_log_files_read_lock();
+    result = hook_log_transaction(r);
+    msc_log_files_read_unlock();
+    return result;
+}
+
 
 /**
  * Invoked right before request processing begins. This is
@@ -1622,7 +1632,7 @@ static void msc_register_hooks(apr_pool_t *pool)
      * ap_hook_error_log(hook_error_log, NULL, NULL, APR_HOOK_MIDDLE);
      *
      */
-    ap_hook_log_transaction(hook_log_transaction, NULL, transaction_afterme_list, APR_HOOK_MIDDLE);
+    ap_hook_log_transaction(hook_log_transaction_locked, NULL, transaction_afterme_list, APR_HOOK_MIDDLE);
 
     /* request body */
     ap_register_input_filter("MODSECURITY_IN", input_filter,
