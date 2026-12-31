@@ -78,12 +78,17 @@
     "src/msc_filters.c": {
       "base_path": "src/msc_filters.c",
       "license": "Apache-2.0",
-      "reason": "Migrated Apache input/output filter source without semantic changes."
+      "reason": "Migrated Apache input/output filter source; native calls that can write a log take the log-file lock."
     },
     "src/msc_filters.h": {
       "base_path": "src/msc_filters.h",
       "license": "Apache-2.0",
       "reason": "Migrated Apache filter header without semantic changes."
+    },
+    "src/msc_native_log.h": {
+      "base_path": "connectors/apache/src/msc_native_log.h",
+      "license": "Apache-2.0",
+      "reason": "Repo-owned shared lock around native calls that can write the debug or audit log."
     },
     "src/msc_request_hold.c": {
       "base_path": "connectors/apache/src/msc_request_hold.c",
