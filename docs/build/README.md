@@ -413,7 +413,7 @@ evidence. It is not evidence for this newer source-preservation correction.
 The manual `workflow_dispatch` input `validate_only: true` is a
 non-publishing exact-ref proof/revalidation path with exactly two trusted
 refs in the canonical non-fork Parent repository
-`Easton97-Jens/ModSecurity-conector`: the reviewed repair branch
+`Easton97-Jens/ModSecurity-native-c-cpp`: the reviewed repair branch
 `fix/ci-enforce-readonly-submodule-validation` before merge for its exact-head
 proof, and protected Parent `master` after that repair is merged for
 resulting-master sandbox revalidation; the latter additionally requires GitHub

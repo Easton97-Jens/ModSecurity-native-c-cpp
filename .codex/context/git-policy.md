@@ -29,7 +29,7 @@ Do not:
 
 ## Remote preflight
 
-Before creating a delivery branch, pushing, PR actions, or remote-branch deletion, verify current `origin` fetch/effective-push destination, repository identity, writable non-archived state, and default branch against the expected Parent repository `Easton97-Jens/ModSecurity-conector`.
+Before creating a delivery branch, pushing, PR actions, or remote-branch deletion, verify current `origin` fetch/effective-push destination, repository identity, writable non-archived state, and default branch against the expected Parent repository `Easton97-Jens/ModSecurity-native-c-cpp`.
 
 A mismatch is `blocked_remote_mismatch`; do not rewrite the remote or choose an alternate destination automatically.
 

@@ -328,7 +328,7 @@ Zeitplan `17 6 * * 1` oder `workflow_dispatch` ausgelöst, serialisiert pro
 Repository über
 `modsecurity-conector-python-version-maintenance-${{ github.repository }}`
 ohne einen laufenden Wartungsversuch abzubrechen und lässt Arbeit nur für die
-kanonische Nicht-Fork-Ref `master` von `Easton97-Jens/ModSecurity-conector` zu.
+kanonische Nicht-Fork-Ref `master` von `Easton97-Jens/ModSecurity-native-c-cpp` zu.
 
 Der Resolver verwendet den exakten vertrauenswürdigen Event-SHA, die kanonische
 Projekt-Lockdatei samt geprüfter `.python-version`-Ansicht und `scripts/update-python-version.py --check --json`, um
