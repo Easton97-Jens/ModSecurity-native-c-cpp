@@ -8,7 +8,7 @@
 | --- | --- |
 | Change ID | CR-20261231-remove-unused-apache-paths |
 | Date (UTC) | 2026-12-31 |
-| Base revision | `611ed5cc7d5cddaf4fabdab0b9726c730b41a471` |
+| Base revision | `0bd9d67ec496973b30b3bbf3d90270bcbc344f6e` |
 
 ## Motivation and problem statement
 
@@ -22,7 +22,7 @@ The Apache connector compiles without new warnings, the active request path is u
 
 `hook_request_early` only returned `DECLINED`; its other branches led to `#error`. The full request and response mapper in `msc_apache_mapper.c` had no caller; the target and socket helpers that the module uses stay. Request and response headers are now counted by one function, `msc_apache_header_metrics`, instead of two copies with the same limits.
 
-This change waits for Framework pull request 6 and the separate submodule update. It does not change the Framework pin itself.
+Framework pull request 6 and the submodule update (pull request 32) are merged. This change does not touch the Framework pin itself.
 
 ## Changed files
 
@@ -32,8 +32,8 @@ This change waits for Framework pull request 6 and the separate submodule update
 ## Commands executed
 
 - Compilation of all Apache sources with `-Wall -Wextra`: no warning.
-- `make -i quick-check` with the Framework branch of pull request 6: no failed check.
-- On-demand Framework test modules that read the changed areas, with the same Framework branch: apart from the tests for the removed code, which are skipped, the only new errors are four workflow tests. They need the Framework revision pins that the submodule update will set.
+- `make -i quick-check` with the pinned Framework revision `6ec0a94`: no failed check.
+- On-demand Framework test modules that read the changed areas, run before the submodule update with the branch of Framework pull request 6: apart from the tests for the removed code, which are skipped, the only new errors were four workflow tests that needed the Framework revision pins from that update.
 
 ## Security impact
 
@@ -45,7 +45,7 @@ No runtime evidence was collected or claimed.
 
 ## Known limitations
 
-Until the submodule update is merged, the checks of this pull request fail, because the pinned Framework still requires the removed code.
+No limitation is known.
 
 ## Remaining risks
 
@@ -53,7 +53,7 @@ No further risk is known.
 
 ## Checks not run and rationale
 
-No live host was started locally. The complete check runs again after the submodule update.
+No live host was started locally; the pull request CI runs the Apache host tests.
 
 ## Final diff and review status
 

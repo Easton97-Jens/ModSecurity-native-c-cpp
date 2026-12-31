@@ -8,7 +8,7 @@
 | --- | --- |
 | Change-ID | CR-20261231-remove-unused-apache-paths |
 | Datum (UTC) | 2026-12-31 |
-| Basis-Revision | `611ed5cc7d5cddaf4fabdab0b9726c730b41a471` |
+| Basis-Revision | `0bd9d67ec496973b30b3bbf3d90270bcbc344f6e` |
 
 ## Motivation und Problemstellung
 
@@ -22,7 +22,7 @@ Der Apache-Connector kompiliert ohne neue Warnungen, der aktive Request-Pfad ist
 
 `hook_request_early` gab nur `DECLINED` zurück; seine übrigen Zweige führten zu `#error`. Der vollständige Request- und Response-Mapper in `msc_apache_mapper.c` hatte keinen Aufrufer; die Hilfsfunktionen für Ziel und Socket, die das Modul benutzt, bleiben. Request- und Response-Header zählt jetzt eine Funktion, `msc_apache_header_metrics`, statt zweier Kopien mit denselben Limits.
 
-Diese Änderung wartet auf Framework-Pull-Request 6 und das separate Submodul-Update. Den Framework-Pin ändert sie nicht selbst.
+Framework-Pull-Request 6 und das Submodul-Update (Pull Request 32) sind gemergt. Den Framework-Pin ändert diese Änderung nicht selbst.
 
 ## Geänderte Dateien
 
@@ -32,8 +32,8 @@ Diese Änderung wartet auf Framework-Pull-Request 6 und das separate Submodul-Up
 ## Ausgeführte Befehle
 
 - Übersetzung aller Apache-Quellen mit `-Wall -Wextra`: keine Warnung.
-- `make -i quick-check` mit dem Framework-Branch von Pull Request 6: keine fehlgeschlagene Prüfung.
-- On-Demand-Testmodule des Frameworks, die die geänderten Bereiche lesen, mit demselben Framework-Branch: Abgesehen von den übersprungenen Tests für den entfernten Code sind nur vier Workflow-Tests neu fehlgeschlagen. Sie brauchen die Framework-Revisions-Pins, die das Submodul-Update setzt.
+- `make -i quick-check` mit der gepinnten Framework-Revision `6ec0a94`: keine fehlgeschlagene Prüfung.
+- On-Demand-Testmodule des Frameworks, die die geänderten Bereiche lesen, vor dem Submodul-Update mit dem Branch von Framework-Pull-Request 6: Abgesehen von den übersprungenen Tests für den entfernten Code schlugen nur vier Workflow-Tests neu fehl, die die Framework-Revisions-Pins aus diesem Update brauchten.
 
 ## Security-Auswirkung
 
@@ -45,7 +45,7 @@ Es wurde keine Runtime-Evidence erhoben oder beansprucht.
 
 ## Bekannte Einschränkungen
 
-Bis das Submodul-Update gemergt ist, schlagen die Prüfungen dieses Pull Requests fehl, weil das gepinnte Framework den entfernten Code noch verlangt.
+Es ist keine Einschränkung bekannt.
 
 ## Verbleibende Risiken
 
@@ -53,7 +53,7 @@ Es ist kein weiteres Risiko bekannt.
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-Lokal wurde kein Host gestartet. Die vollständige Prüfung läuft nach dem Submodul-Update erneut.
+Lokal wurde kein Host gestartet; die CI des Pull Requests führt die Apache-Host-Tests aus.
 
 ## Finaler Diff- und Review-Status
 
