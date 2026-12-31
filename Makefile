@@ -76,12 +76,6 @@ endif
 python-env-framework:
 	@PYTHON_ENV_ROOT="$(PYTHON_ENV_ROOT)" $(PYTHON_ENV_HELPER) --role framework --verbose
 
-build-lighttpd:
-	$(MAKE) -C "$(CONNECTOR_ROOT)/connectors/$(patsubst build-%,%,$@)" build-$(patsubst build-%,%,$@)-connector
-
-build-haproxy:
-	$(MAKE) -C "$(CONNECTOR_ROOT)/connectors/haproxy" build-htx-overlay
-
 framework-native-selftest:
 	@$(PYTHON) -P "$(TEST_ROOT)/connector_native_tests/invoke.py"
 

@@ -20,6 +20,15 @@ außerhalb des Checkouts
 Konfigurationsladen. `runtime-smoke-lighttpd-patched` ist ein getrennt
 freigegebener echter Host-Smoke.
 
+## Zwei Schalter
+
+Die Prüfung braucht sowohl `msconnector.enabled = "enable"` in der
+lighttpd-Konfiguration als auch `enabled=on` in der Datei, die
+`msconnector.config-file` nennt. Der Runtime-Schlüssel steht standardmäßig auf
+`off`. Ist nur der Host-Schalter an, startet lighttpd, prüft nichts und
+protokolliert `requests are NOT inspected`; `lighttpd -tt` gibt dieselbe
+Warnung aus und endet trotzdem mit 0.
+
 ## Annahme der Request-URI
 
 Das Modul akzeptiert eine gemappte Request-URI mit bis zu `16383` Byte in den

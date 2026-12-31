@@ -18,6 +18,14 @@ the checkout, run `make -C connectors/lighttpd build-lighttpd-patched-host`.
 configuration load. `runtime-smoke-lighttpd-patched` is a separately gated
 real-host smoke.
 
+## Two switches
+
+Inspection needs both `msconnector.enabled = "enable"` in the lighttpd
+configuration and `enabled=on` in the file named by `msconnector.config-file`.
+The runtime key defaults to `off`. When only the host switch is on, lighttpd
+starts, inspects nothing, and logs `requests are NOT inspected`; `lighttpd -tt`
+prints the same warning and still exits with 0.
+
 ## Request URI admission
 
 The module accepts a mapped request URI of up to `16383` bytes in the Common
