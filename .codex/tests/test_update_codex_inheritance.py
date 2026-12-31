@@ -100,12 +100,12 @@ class UpdateInheritanceTests(unittest.TestCase):
   with self.assertRaises(UPDATER.Refused):self.prepare(target_name='parent-catalog')
  def test_git_identity_rejects_wrong_top_level_or_origin(self):
   self.identity.stop()
-  for outputs in [(str(self.child/'nested'),'https://github.com/Easton97-Jens/ModSecurity-test-Framework.git'),(str(self.child),'https://github.com/other/repository.git')]:
+  for outputs in [(str(self.child/'nested'),'https://github.com/Easton97-Jens/ModSecurity-native-test-framework.git'),(str(self.child),'https://github.com/other/repository.git')]:
    results=[subprocess.CompletedProcess([],0,(text+'\n').encode()) for text in outputs]
    with self.subTest(outputs=outputs),mock.patch.object(UPDATER.subprocess,'run',side_effect=results),self.assertRaises(UPDATER.Refused):UPDATER.git_identity(self.child,'framework')
   self.identity.start()
  def test_git_identity_accepts_expected_origin(self):
-  self.identity.stop();outputs=[str(self.child),'https://github.com/Easton97-Jens/ModSecurity-test-Framework.git'];results=[subprocess.CompletedProcess([],0,(text+'\n').encode()) for text in outputs]
+  self.identity.stop();outputs=[str(self.child),'https://github.com/Easton97-Jens/ModSecurity-native-test-framework.git'];results=[subprocess.CompletedProcess([],0,(text+'\n').encode()) for text in outputs]
   with mock.patch.object(UPDATER.subprocess,'run',side_effect=results) as calls:UPDATER.git_identity(self.child,'framework')
   self.assertEqual(2,calls.call_count);self.identity.start()
 

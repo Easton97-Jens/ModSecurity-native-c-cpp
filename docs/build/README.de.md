@@ -447,7 +447,7 @@ Dies ist keine Evidence für diese neuere Source-Preservation-Korrektur.
 Der manuelle `workflow_dispatch`-Input `validate_only: true` ist ein nicht
 veröffentlichender Exact-Ref-Nachweis-/Revalidierungspfad mit genau zwei
 vertrauenswürdigen Refs im kanonischen Non-fork-Parent-Repository
-`Easton97-Jens/ModSecurity-conector`: dem reviewten Reparatur-Branch
+`Easton97-Jens/ModSecurity-native-c-cpp`: dem reviewten Reparatur-Branch
 `fix/ci-enforce-readonly-submodule-validation` vor dem Merge für seinen
 Exact-Head-Nachweis sowie geschütztem Parent-`master` nach dem Merge dieser
 Reparatur für die Sandbox-Revalidierung des resultierenden `master`; letzterer

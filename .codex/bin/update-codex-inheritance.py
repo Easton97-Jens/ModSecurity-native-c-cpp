@@ -27,7 +27,7 @@ TARGETS = {
  "framework": ("framework", ".codex/inheritance-manifest.toml"),
  "mrts": ("mrts", ".codex/inheritance-manifest.toml"),
 }
-REPOSITORIES = {"parent": "Easton97-Jens/ModSecurity-conector", "framework": "Easton97-Jens/ModSecurity-test-Framework", "mrts": "Easton97-Jens/MRTS"}
+REPOSITORIES = {"parent": "Easton97-Jens/ModSecurity-native-c-cpp", "framework": "Easton97-Jens/ModSecurity-native-test-framework", "mrts": "Easton97-Jens/MRTS"}
 class Refused(ValueError):
  """Review, identity, source or filesystem precondition failed."""
 def digest(data):

@@ -308,7 +308,7 @@ remain owned by the exact selected Framework, and MRTS selection is separate.
 schedule or `workflow_dispatch`, serializes per repository through
 `modsecurity-conector-python-version-maintenance-${{ github.repository }}`
 without cancelling a running maintenance attempt, and admits work only for the
-canonical non-fork `Easton97-Jens/ModSecurity-conector` `master` ref.
+canonical non-fork `Easton97-Jens/ModSecurity-native-c-cpp` `master` ref.
 
 The resolver uses the exact trusted event SHA, the canonical project lock and
 its checked `.python-version` view, and `scripts/update-python-version.py --check --json` to emit the typed

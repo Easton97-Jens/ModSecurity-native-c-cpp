@@ -11,8 +11,8 @@ and the [version pins](reference/version-pins.md).
 ## 2. Clone and initialize
 
 ```sh
-git clone --recurse-submodules https://github.com/Easton97-Jens/ModSecurity-conector.git
-cd ModSecurity-conector
+git clone --recurse-submodules https://github.com/Easton97-Jens/ModSecurity-native-c-cpp.git
+cd ModSecurity-native-c-cpp
 make check-framework
 ```
 
