@@ -212,8 +212,6 @@ typedef struct msconnector_transaction_contract {
  * lifecycle prerequisites/epilogue rather than additional business phases. */
 const char *msconnector_transaction_phase_contract_semantics(
     enum msconnector_phase phase);
-const char *msconnector_transaction_contract_status_name(
-    msconnector_transaction_contract_status status);
 const char *msconnector_transaction_error_class_name(
     msconnector_transaction_error_class error_class);
 const char *msconnector_transaction_transition_name(int transition);

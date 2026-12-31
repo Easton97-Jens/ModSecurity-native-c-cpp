@@ -25,25 +25,6 @@ int msconnector_rule_id_validate(const char *value)
     return 1;
 }
 
-int msconnector_rule_id_copy(const char *value, char *out, size_t out_len)
-{
-    size_t len;
-
-    if (out != 0 && out_len > 0U) {
-        out[0] = '\0';
-    }
-    if (!msconnector_rule_id_validate(value) || out == 0 || out_len == 0U) {
-        return 0;
-    }
-
-    len = strlen(value);
-    if (len >= out_len) {
-        return 0;
-    }
-    memcpy(out, value, len + 1U);
-    return 1;
-}
-
 /* RuleMessage::_details() in the supported libModSecurity C API is a
  * serialized record, not an arbitrary collection of bracketed substrings.
  * The C callback does not expose the C++ RuleMessage metadata selector.

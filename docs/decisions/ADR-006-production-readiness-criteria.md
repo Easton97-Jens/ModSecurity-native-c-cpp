@@ -56,8 +56,10 @@ Two facts of the hosts constrain this:
 
 Today Apache and NGINX switch the general log with
 `modsecurity_use_error_log` and set the own log with `modsecurity_phase4_log`.
-lighttpd sets both in its runtime file with `use_error_log` and `event_path`.
-HAProxy has `events-file` for the own log but no switch for the general log.
+lighttpd sets the own log in its runtime file with `event_path`. The Common
+Runtime also reads `use_error_log` there, but the lighttpd module does not use
+the value yet. HAProxy has `events-file` for the own log. So lighttpd and
+HAProxy have no working switch for the general log.
 
 ## Decision
 
