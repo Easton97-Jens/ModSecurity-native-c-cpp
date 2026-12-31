@@ -47,6 +47,9 @@ Die Readiness-Tabelle behält `NOT EXECUTED`, weil kein kanonischer Lauf vorlieg
 - `lighttpd -tt` ohne `enabled=on`: gibt die Warnung aus, Exit 0.
 - `make check-bilingual-docs`, `make check-doc-links`, `make check-connector-config-reference`, `make check-lighttpd-common-adoption`, `make check-remaining-connectors-host-integration`, `make check-remaining-connectors-build-wiring`: Exit 0.
 - `python3 ci/tools/check-readiness-evidence.py`: Exit 0.
+- `make build-haproxy` und `make build-lighttpd` mit erlaubten Runtime-Builds und Downloads: Exit 0.
+- No-CRS-Workflow-Lauf 52939778203 auf Commit `ea8a56cc`: Apache, HAProxy und lighttpd bestanden; NGINX war blockiert, Exit 77.
+- `make runtime-smoke-nginx` lokal als root: blockiert, Exit 77, mit der unter den bekannten Einschränkungen zitierten Docroot-Meldung.
 
 ## Security-Auswirkung
 
@@ -58,7 +61,7 @@ Es wurde keine kanonische Runtime-Evidence erhoben oder beansprucht. Eine lokale
 
 ## Bekannte Einschränkungen
 
-Die Warnung verhindert den Start nicht, und `lighttpd -tt` endet weiterhin mit 0. Das NGINX-Ergebnis des Laufs 52735468882 (blockiert, Exit 77) ist noch nicht erklärt.
+Die Warnung verhindert den Start nicht, und `lighttpd -tt` endet weiterhin mit 0. NGINX bleibt im No-CRS-Workflow blockiert, wie auf master. Das gepinnte Framework schaltet in `run-no-crs-baseline.sh` die NGINX-Docroot-Projektion ein, übergibt aber keinen Pfad (`NGINX docroot projection requires an explicit safe parent and fresh root`). Der Harness verlangt außerdem Root-Rechte, die dieser Job nicht bereitstellt. Beides erfordert eine Änderung im Framework.
 
 ## Verbleibende Risiken
 
@@ -66,7 +69,7 @@ Automatisierung, die sich darauf verließ, dass `make build-lighttpd` das Stock-
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-Der No-CRS-Workflow lief mit dieser Änderung noch nicht; er wird nach der Veröffentlichung auf dem Branch des Pull Requests gestartet.
+`make lint` und `make quick-check` liefen lokal nicht vollständig; die Checks des Pull Requests decken sie ab. Der No-CRS-Workflow wurde nach dem letzten Commit nicht wiederholt, weil dieser nur diesen Nachweis ändert.
 
 ## Finaler Diff- und Review-Status
 

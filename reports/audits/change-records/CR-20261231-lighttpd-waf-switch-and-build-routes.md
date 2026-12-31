@@ -47,6 +47,9 @@ The readiness table keeps `NOT EXECUTED`, because no canonical run exists. Both 
 - `lighttpd -tt` without `enabled=on`: prints the warning, exit 0.
 - `make check-bilingual-docs`, `make check-doc-links`, `make check-connector-config-reference`, `make check-lighttpd-common-adoption`, `make check-remaining-connectors-host-integration`, `make check-remaining-connectors-build-wiring`: exit 0.
 - `python3 ci/tools/check-readiness-evidence.py`: exit 0.
+- `make build-haproxy` and `make build-lighttpd` with runtime builds and downloads allowed: exit 0.
+- No-CRS workflow run 52939778203 on commit `ea8a56cc`: Apache, HAProxy and lighttpd passed; NGINX was blocked, exit 77.
+- `make runtime-smoke-nginx` locally as root: blocked, exit 77, with the docroot message quoted under known limitations.
 
 ## Security impact
 
@@ -58,7 +61,7 @@ No canonical runtime evidence was collected or claimed. A local loopback check w
 
 ## Known limitations
 
-The warning does not stop startup, and `lighttpd -tt` still exits with 0. The NGINX result of run 52735468882 (blocked, exit 77) is not explained yet.
+The warning does not stop startup, and `lighttpd -tt` still exits with 0. NGINX stays blocked in the No-CRS workflow, as on master. The pinned Framework enables the NGINX docroot projection in `run-no-crs-baseline.sh` without passing a path (`NGINX docroot projection requires an explicit safe parent and fresh root`). The harness also requires root, which that job does not provide. Both need a Framework change.
 
 ## Remaining risks
 
@@ -66,7 +69,7 @@ Automation that relied on `make build-lighttpd` building the stock module must c
 
 ## Checks not run and rationale
 
-The No-CRS workflow has not run on this change yet; it is started on the pull request branch after publication.
+The complete `make lint` and `make quick-check` were not run locally; the pull request checks cover them. The No-CRS workflow was not repeated after the last commit, which changes only this record.
 
 ## Final diff and review status
 
