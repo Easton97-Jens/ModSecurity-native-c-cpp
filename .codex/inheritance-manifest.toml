@@ -73,7 +73,7 @@ inheritable = true
 [[policies]]
 id = "PARENT-GIT-POLICY"
 source = ".codex/context/git-policy.md"
-sha256 = "2fe01fa7920e57110327d4bd37e32134757d6b24539184c3cb2252107a95c89a"
+sha256 = "6cae2fc812c9eeee977f96dda2f629e7a9e8dbfc7aea9ecfdd0480517534d593"
 inheritable = true
 
 [[policies]]
