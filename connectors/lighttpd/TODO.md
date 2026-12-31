@@ -185,17 +185,18 @@ lighttpd, which no longer exists.
 **Why:** Both work in the live test, but `capabilities.json` cannot say so,
 because no flag exists for them.
 
-**State:** Not started. The list of allowed flags belongs to the Framework, so
-the Framework change comes first.
+**State:** Both flags exist in the Framework schema and catalog check, with one
+case each, and all four connectors declare them as `implemented_not_asserted`.
+No canonical run covers either case yet, so neither flag may become `verified`.
 
 **Steps:**
 
-- [ ] Add two flags to the schema and the catalog check of the Framework, for
+- [x] Add two flags to the schema and the catalog check of the Framework, for
   example `audit_log` and `config_reload`.
-- [ ] Add one case for each flag: an audit entry with the rule ID, and a reload
+- [x] Add one case for each flag: an audit entry with the rule ID, and a reload
   under traffic without a failed request.
-- [ ] Update the Framework submodule through the `Update submodules` workflow.
-- [ ] Declare both flags in the `capabilities.json` of all four connectors.
+- [x] Update the Framework submodule through the `Update submodules` workflow.
+- [x] Declare both flags in the `capabilities.json` of all four connectors.
 
 **Files:** [`capabilities.json`](capabilities.json); Framework:
 `tests/schemas/no-crs-baseline/capability-manifest.schema.json`,
