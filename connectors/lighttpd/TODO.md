@@ -187,8 +187,7 @@ because no flag exists for them.
 
 **State:** Both flags exist in the Framework schema and catalog check, with one
 case each, and all four connectors declare them as `implemented_not_asserted`.
-The submodule update is open. It must be merged before this declaration. No
-canonical run covers either case yet, so neither flag may become `verified`.
+No canonical run covers either case yet, so neither flag may become `verified`.
 
 **Steps:**
 
@@ -196,7 +195,7 @@ canonical run covers either case yet, so neither flag may become `verified`.
   example `audit_log` and `config_reload`.
 - [x] Add one case for each flag: an audit entry with the rule ID, and a reload
   under traffic without a failed request.
-- [ ] Update the Framework submodule through the `Update submodules` workflow.
+- [x] Update the Framework submodule through the `Update submodules` workflow.
 - [x] Declare both flags in the `capabilities.json` of all four connectors.
 
 **Files:** [`capabilities.json`](capabilities.json); Framework:

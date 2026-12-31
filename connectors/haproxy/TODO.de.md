@@ -243,9 +243,8 @@ nicht ausdrücken, weil es dafür kein Flag gibt.
 
 **Stand:** Beide Flags stehen im Schema und in der Katalogprüfung des
 Frameworks, mit je einem Testfall. Alle vier Connectoren deklarieren sie als
-`implemented_not_asserted`. Offen ist das Submodul-Update. Es muss vor dieser
-Deklaration gemergt sein. Noch deckt kein kanonischer Lauf einen der beiden
-Fälle ab, deshalb darf keines der Flags `verified` werden.
+`implemented_not_asserted`. Noch deckt kein kanonischer Lauf einen der
+beiden Fälle ab, deshalb darf keines der Flags `verified` werden.
 
 **Schritte:**
 
@@ -253,7 +252,7 @@ Fälle ab, deshalb darf keines der Flags `verified` werden.
   zum Beispiel `audit_log` und `config_reload`.
 - [x] Je Flag einen Testfall ergänzen: einen Audit-Eintrag mit der Regel-ID und
   einen Reload unter Last ohne fehlgeschlagene Anfrage.
-- [ ] Das Framework-Submodul über den Workflow `Update submodules`
+- [x] Das Framework-Submodul über den Workflow `Update submodules`
   aktualisieren.
 - [x] Beide Flags in der `capabilities.json` aller vier Connectoren eintragen.
 

@@ -64,8 +64,8 @@ Der Reload-Fall hat für keinen Connector einen kanonischen Executor.
 
 ## Verbleibende Risiken
 
-Die Manifest-Prüfung schlägt fehl, solange der Framework-Pin beide Namen nicht
-kennt. Das Submodul-Update muss vor dieser Änderung gemergt sein.
+Keine bekannt. Die Framework-Änderung (#5) und das Submodul-Update (#30) sind
+gemergt, das gepinnte Framework kennt also beide Namen.
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 

@@ -63,8 +63,8 @@ The reload case has no canonical executor for any connector.
 
 ## Remaining risks
 
-The manifest check fails while the Framework pin does not know both names. The
-submodule update must be merged before this change.
+None known. The Framework change (#5) and the submodule update (#30) are merged,
+so the pinned Framework knows both names.
 
 ## Checks not run and rationale
 
