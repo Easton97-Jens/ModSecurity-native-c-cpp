@@ -27,7 +27,6 @@ Der veröffentlichte 10000-Slot-Lauf verwendet H1-GET mit kleinen eindeutigen An
 | 1 | [Nachweislauf für Apache aufzeichnen](#1-nachweislauf-für-apache-aufzeichnen) | Hoch |
 | 2 | [Den Live-Test in das Framework übernehmen](#2-den-live-test-in-das-framework-übernehmen) | Mittel |
 | 3 | [Lasttests durchführen](#3-lasttests-durchführen) | Mittel |
-| 4 | [Fehlschlagende Apache-Testmodule reparieren oder entfernen](#4-fehlschlagende-apache-testmodule-reparieren-oder-entfernen) | Mittel |
 | 5 | [Capability-Flags für Audit-Log und Reload ergänzen](#5-capability-flags-für-audit-log-und-reload-ergänzen) | Niedrig |
 
 ## Erledigt
@@ -60,6 +59,8 @@ Alle genannten Prüfungen sind bestanden.
 
 Code und Build:
 
+- [x] Die 4 fehlschlagenden Apache-Testmodule beweisen wieder ihren Vertrag. Sie
+  wurden im [Framework-Pull-Request 9](https://github.com/Easton97-Jens/ModSecurity-native-test-framework/pull/9) repariert.
 - [x] Der Autotools/APXS-Build funktioniert mit den
   Apache-Entwicklungswerkzeugen.
 - [x] Lizenz des übernommenen Codes: Apache-2.0, je Datei in
@@ -142,33 +143,6 @@ Ergebnis bleibt als Artefakt erhalten.
 
 **Erledigt, wenn:** Keine Anfrage bekommt eine falsche Entscheidung, Speicher und Deskriptoren gehen nach der Last auf den Ausgangswert zurück, und die Zahlen sind dokumentiert. Die ausgeführte Matrix allein schließt diese Bedingung nicht.
 
-
-### 4. Fehlschlagende Apache-Testmodule reparieren oder entfernen
-
-**Warum:** Viele dieser Module gehören zu einem früheren Abnahmelauf (`i12`).
-Ein fehlschlagender Test, den niemand beachtet, verdeckt echte Fehler.
-
-**Stand:** Die priorisierten Adoption- und Prozesswächter-Module bestehen nun 27 und 64 Methoden. Pfadverlagerung, geprüfter Prüferfingerabdruck und Deskriptor-Wiederverwendung sind korrigiert; eine Doppelclose-Mutation wird erkannt. Andere historische Module werden nicht als bestanden erklärt.
-
-**Schritte:**
-
-- [ ] Jedes Modul nach Ursache einordnen: Produkt entfernt, Quelltext geändert
-  oder besondere Umgebung nötig.
-- [ ] Mit `test_apache_common_adoption` und `test_apache_process_guard`
-  beginnen, weil sie vorhandenen Code prüfen.
-- [ ] Den HTTP/2-Abnahmelauf reparieren, der nur auf Anforderung startet.
-- [ ] Tests für vorhandenen Code an das heutige Verhalten anpassen, ohne sie
-  abzuschwächen.
-- [ ] Einen Test nur löschen, wenn sein Produkt nicht mehr existiert, und den
-  Grund im Pull Request nennen.
-- [ ] Module, die eine besondere Umgebung brauchen, mit einer klaren Meldung
-  überspringen lassen.
-
-**Dateien:** Framework:
-`connector_suite/modsecurity_connector_tests/test_*apache*.py`
-
-**Erledigt, wenn:** Jedes Apache-Modul besteht oder wird mit Begründung
-übersprungen.
 
 ### 5. Capability-Flags für Audit-Log und Reload ergänzen
 

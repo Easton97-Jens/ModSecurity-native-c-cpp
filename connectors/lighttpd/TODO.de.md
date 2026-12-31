@@ -30,7 +30,6 @@ Der veröffentlichte 10000-Slot-Lauf verwendet H1-GET mit kleinen eindeutigen An
 | 2 | [Den Live-Test in das Framework übernehmen](#2-den-live-test-in-das-framework-übernehmen) | Mittel |
 | 3 | [Veraltete Capability-Einträge korrigieren](#3-veraltete-capability-einträge-korrigieren) | Mittel |
 | 4 | [Lasttests durchführen](#4-lasttests-durchführen) | Mittel |
-| 5 | [Fehlschlagende lighttpd-Testmodule reparieren oder entfernen](#5-fehlschlagende-lighttpd-testmodule-reparieren-oder-entfernen) | Mittel |
 | 6 | [Capability-Flags für Audit-Log und Reload ergänzen](#6-capability-flags-für-audit-log-und-reload-ergänzen) | Niedrig |
 
 ## Erledigt
@@ -64,6 +63,8 @@ erklärt.
 
 Code und Build:
 
+- [x] Die 2 fehlschlagenden lighttpd-Testmodule beweisen wieder ihren Vertrag. Sie
+  wurden im [Framework-Pull-Request 9](https://github.com/Easton97-Jens/ModSecurity-native-test-framework/pull/9) repariert.
 - [x] Der gepatchte Host und das native Modul werden zusammen gebaut und auf
   passende Versionen geprüft.
 - [x] Der Build kann `mod_openssl` für HTTP/2 über TLS enthalten
@@ -159,34 +160,6 @@ Ergebnis bleibt als Artefakt erhalten.
 
 **Erledigt, wenn:** Keine Anfrage bekommt eine falsche Entscheidung, Speicher und Deskriptoren gehen nach der Last auf den Ausgangswert zurück, und die Zahlen sind dokumentiert. Die ausgeführte Matrix allein schließt diese Bedingung nicht.
 
-
-### 5. Fehlschlagende lighttpd-Testmodule reparieren oder entfernen
-
-**Warum:** Die meisten dieser Module testen den eigenen Prozess für ein
-ungepatchtes lighttpd, den es nicht mehr gibt.
-
-**Stand:** Das aktuelle i10-Adapterfehlermodul prüft native Caller. Seine aktuellen Held-Helfer werden extrahiert, und alle neun kontrollierten Methoden bestehen einschließlich negativer Mutationen. Das qualifiziert weder den Live-Host noch jedes übrige historische Modul.
-
-**Schritte:**
-
-- [ ] Jedes Modul nach Ursache einordnen: Produkt entfernt, Quelltext geändert
-  oder besondere Umgebung nötig.
-- [ ] Die Module für den ungepatchten Host löschen, zum Beispiel
-  `test_lighttpd_i12_stock_capture`.
-- [ ] `test_lighttpd_i10_adapter_errors` aufteilen: Vier seiner Tests lesen den
-  entfernten Prozess, die übrigen gelten weiter.
-- [ ] Tests für vorhandenen Code an das heutige Verhalten anpassen, ohne sie
-  abzuschwächen.
-- [ ] Einen Test nur löschen, wenn sein Produkt nicht mehr existiert, und den
-  Grund im Pull Request nennen.
-- [ ] Module, die eine besondere Umgebung brauchen, mit einer klaren Meldung
-  überspringen lassen.
-
-**Dateien:** Framework:
-`connector_suite/modsecurity_connector_tests/test_*lighttpd*.py`
-
-**Erledigt, wenn:** Jedes lighttpd-Modul besteht oder wird mit Begründung
-übersprungen.
 
 ### 6. Capability-Flags für Audit-Log und Reload ergänzen
 

@@ -29,7 +29,6 @@ The published 10000-slot run uses H1 GET with small unique responses and a delib
 | 1 | [Record the evidence run for NGINX](#1-record-the-evidence-run-for-nginx) | High |
 | 2 | [Bring the HTTP/2, HTTP/3, and live tests into the Framework](#2-bring-the-http2-http3-and-live-tests-into-the-framework) | High |
 | 3 | [Run load tests](#3-run-load-tests) | Medium |
-| 4 | [Repair or remove failing NGINX test modules](#4-repair-or-remove-failing-nginx-test-modules) | Medium |
 | 5 | [Add capability flags for audit log and reload](#5-add-capability-flags-for-audit-log-and-reload) | Low |
 
 ## Done
@@ -61,6 +60,8 @@ listed checks passed.
 
 Code and build:
 
+- [x] The 26 failing NGINX test modules prove their contract again. They were
+  repaired in [Framework pull request 9](https://github.com/Easton97-Jens/ModSecurity-native-test-framework/pull/9).
 - [x] The dynamic module is the [supported
   build](../../docs/build/compilers/nginx.md). `config` keeps a static branch
   for the test-only body-buffer fixture.
@@ -163,31 +164,6 @@ NGINX 1.31.11 / ModSecurity 3.0.18 / OpenSSL 3.5.5; H1 GET, small unique bodies,
 
 **Done when:** No request gets a wrong decision, memory and descriptors return to their starting level after the load, and the numbers are documented. Executing the matrix alone does not close this condition.
 
-
-### 4. Repair or remove failing NGINX test modules
-
-**Why:** NGINX has the most test modules. Some expect an older source text,
-others need the protected CI environment.
-
-**State:** The prioritised upstream-security and P3 technical-source modules passed their selected source/compiled checks. This does not qualify every retained historical NGINX module.
-
-**Steps:**
-
-- [ ] Sort each module by cause: product removed, source text changed, or
-  special environment needed.
-- [ ] Start with `test_nginx_upstream_security_contract` and
-  `test_nginx_p3_technical_source`, because they check security-relevant source
-  code.
-- [ ] Adapt tests of code that still exists to the current behavior, without
-  weakening them.
-- [ ] Delete a test only when its product no longer exists, and give the reason
-  in the pull request.
-- [ ] Make modules that need a special environment skip with a clear message.
-
-**Files:** Framework:
-`connector_suite/modsecurity_connector_tests/test_*nginx*.py`
-
-**Done when:** Every NGINX module passes or skips with a stated reason.
 
 ### 5. Add capability flags for audit log and reload
 

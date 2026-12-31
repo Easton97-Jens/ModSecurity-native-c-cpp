@@ -28,7 +28,6 @@ Der veröffentlichte 10000-Slot-Lauf verwendet H1-GET mit kleinen eindeutigen An
 | 2 | [Regeln direkt in der HAProxy-Konfiguration erlauben](#2-regeln-direkt-in-der-haproxy-konfiguration-erlauben) | Mittel |
 | 3 | [Den Live-Test in das Framework übernehmen](#3-den-live-test-in-das-framework-übernehmen) | Mittel |
 | 5 | [Lasttests durchführen](#5-lasttests-durchführen) | Mittel |
-| 6 | [Fehlschlagende HAProxy-Testmodule reparieren oder entfernen](#6-fehlschlagende-haproxy-testmodule-reparieren-oder-entfernen) | Mittel |
 | 7 | [Eine veraltete Capability-Begründung korrigieren](#7-eine-veraltete-capability-begründung-korrigieren) | Niedrig |
 | 8 | [Capability-Flags für Audit-Log und Reload ergänzen](#8-capability-flags-für-audit-log-und-reload-ergänzen) | Niedrig |
 
@@ -61,6 +60,8 @@ Am 25.12.2026 mit laufendem HAProxy 3.2.28 samt HTX-Overlay und libModSecurity
 
 Code und Build:
 
+- [x] Die 5 fehlschlagenden HAProxy-Testmodule beweisen wieder ihren Vertrag. Sie
+  wurden im [Framework-Pull-Request 9](https://github.com/Easton97-Jens/ModSecurity-native-test-framework/pull/9) repariert.
 - [x] Das versionsgeprüfte HTX-Overlay und das libModSecurity-Binding sind der
   einzige Produktpfad im Host.
 - [x] `haproxy -c` lädt die Regeldatei und meldet eine fehlerhafte Regel.
@@ -193,32 +194,6 @@ Ergebnis bleibt als Artefakt erhalten.
 
 **Erledigt, wenn:** Keine Anfrage bekommt eine falsche Entscheidung, Speicher und Deskriptoren gehen nach der Last auf den Ausgangswert zurück, und die Zahlen sind dokumentiert. Die ausgeführte Matrix allein schließt diese Bedingung nicht.
 
-
-### 6. Fehlschlagende HAProxy-Testmodule reparieren oder entfernen
-
-**Warum:** Viele dieser Module testen den externen SPOP-Agenten, den es nicht
-mehr gibt. Sie verdecken die Fehlschläge, auf die es ankommt.
-
-**Stand:** Native H2-Observer-/Reader-Verträge sind korrigiert; das P4-Modul behält alle elf nativen Methoden und entfernt die ausgemusterten SPOP-/Companion-Zweige. Für andere historische Module fehlt noch eine ausdrückliche Zuordnung.
-
-**Schritte:**
-
-- [ ] Jedes Modul nach Ursache einordnen: Produkt entfernt, Quelltext geändert
-  oder besondere Umgebung nötig.
-- [ ] Die SPOP-Module löschen, zum Beispiel `test_haproxy_spop_h1_dispatch`,
-  zusammen mit ihren Testdaten.
-- [ ] Tests für vorhandenen Code an das heutige Verhalten anpassen, ohne sie
-  abzuschwächen.
-- [ ] Einen Test nur löschen, wenn sein Produkt nicht mehr existiert, und den
-  Grund im Pull Request nennen.
-- [ ] Module, die eine besondere Umgebung brauchen, mit einer klaren Meldung
-  überspringen lassen.
-
-**Dateien:** Framework:
-`connector_suite/modsecurity_connector_tests/test_*haproxy*.py`
-
-**Erledigt, wenn:** Jedes HAProxy-Modul besteht oder wird mit Begründung
-übersprungen.
 
 ### 7. Eine veraltete Capability-Begründung korrigieren
 

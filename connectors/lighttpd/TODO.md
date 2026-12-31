@@ -29,7 +29,6 @@ The published 10000-slot run uses H1 GET with small unique responses and a delib
 | 2 | [Move the live test into the Framework](#2-move-the-live-test-into-the-framework) | Medium |
 | 3 | [Correct outdated capability entries](#3-correct-outdated-capability-entries) | Medium |
 | 4 | [Run load tests](#4-run-load-tests) | Medium |
-| 5 | [Repair or remove failing lighttpd test modules](#5-repair-or-remove-failing-lighttpd-test-modules) | Medium |
 | 6 | [Add capability flags for audit log and reload](#6-add-capability-flags-for-audit-log-and-reload) | Low |
 
 ## Done
@@ -62,6 +61,8 @@ responses stay uncompressed, as the table explains.
 
 Code and build:
 
+- [x] The 2 failing lighttpd test modules prove their contract again. They were
+  repaired in [Framework pull request 9](https://github.com/Easton97-Jens/ModSecurity-native-test-framework/pull/9).
 - [x] The patched host and the native module are built together and checked for
   a matching version.
 - [x] The build can include `mod_openssl` for HTTP/2 over TLS
@@ -153,32 +154,6 @@ as an artifact.
 
 **Done when:** No request gets a wrong decision, memory and descriptors return to their starting level after the load, and the numbers are documented. Executing the matrix alone does not close this condition.
 
-
-### 5. Repair or remove failing lighttpd test modules
-
-**Why:** Most of these modules test the separate process for an unpatched
-lighttpd, which no longer exists.
-
-**State:** The current i10 adapter-error module covers native callers. Its current held helpers are extracted and all nine controlled methods pass, including negative mutations. This does not qualify the live host or every remaining historical module.
-
-**Steps:**
-
-- [ ] Sort each module by cause: product removed, source text changed, or
-  special environment needed.
-- [ ] Delete the modules for the unpatched host, for example
-  `test_lighttpd_i12_stock_capture`.
-- [ ] Split `test_lighttpd_i10_adapter_errors`: four of its tests read the
-  removed process, the others are still valid.
-- [ ] Adapt tests of code that still exists to the current behavior, without
-  weakening them.
-- [ ] Delete a test only when its product no longer exists, and give the reason
-  in the pull request.
-- [ ] Make modules that need a special environment skip with a clear message.
-
-**Files:** Framework:
-`connector_suite/modsecurity_connector_tests/test_*lighttpd*.py`
-
-**Done when:** Every lighttpd module passes or skips with a stated reason.
 
 ### 6. Add capability flags for audit log and reload
 

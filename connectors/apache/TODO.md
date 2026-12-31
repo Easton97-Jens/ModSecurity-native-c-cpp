@@ -26,7 +26,6 @@ The published 10000-slot run uses H1 GET with small unique responses and a delib
 | 1 | [Record the evidence run for Apache](#1-record-the-evidence-run-for-apache) | High |
 | 2 | [Move the live test into the Framework](#2-move-the-live-test-into-the-framework) | Medium |
 | 3 | [Run load tests](#3-run-load-tests) | Medium |
-| 4 | [Repair or remove failing Apache test modules](#4-repair-or-remove-failing-apache-test-modules) | Medium |
 | 5 | [Add capability flags for audit log and reload](#5-add-capability-flags-for-audit-log-and-reload) | Low |
 
 ## Done
@@ -59,6 +58,8 @@ listed checks passed.
 
 Code and build:
 
+- [x] The 4 failing Apache test modules prove their contract again. They were
+  repaired in [Framework pull request 9](https://github.com/Easton97-Jens/ModSecurity-native-test-framework/pull/9).
 - [x] The Autotools/APXS build works with Apache development tools.
 - [x] License of the imported code: Apache-2.0, recorded per file in
   [ORIGIN.md](ORIGIN.md) and `SOURCE_MAP.json`. Check each further import.
@@ -134,31 +135,6 @@ as an artifact.
 
 **Done when:** No request gets a wrong decision, memory and descriptors return to their starting level after the load, and the numbers are documented. Executing the matrix alone does not close this condition.
 
-
-### 4. Repair or remove failing Apache test modules
-
-**Why:** Many of these modules belong to an earlier acceptance run (`i12`). A
-failing test that nobody looks at hides real errors.
-
-**State:** The prioritised adoption and process-guard modules now pass 27 and 64 methods. Path relocation, the reviewed checker fingerprint and descriptor reuse are repaired; a double-close mutation is rejected. Other historical modules are not declared passed.
-
-**Steps:**
-
-- [ ] Sort each module by cause: product removed, source text changed, or
-  special environment needed.
-- [ ] Start with `test_apache_common_adoption` and `test_apache_process_guard`,
-  because they check code that still exists.
-- [ ] Repair the opt-in HTTP/2 acceptance run.
-- [ ] Adapt tests of code that still exists to the current behavior, without
-  weakening them.
-- [ ] Delete a test only when its product no longer exists, and give the reason
-  in the pull request.
-- [ ] Make modules that need a special environment skip with a clear message.
-
-**Files:** Framework:
-`connector_suite/modsecurity_connector_tests/test_*apache*.py`
-
-**Done when:** Every Apache module passes or skips with a stated reason.
 
 ### 5. Add capability flags for audit log and reload
 
