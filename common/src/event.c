@@ -506,9 +506,6 @@ int msconnector_event_uri_redact_query_ex(
     return redacted;
 }
 
-int msconnector_event_uri_redact_query(const char *uri, char *dst, size_t dst_size) {
-    return msconnector_event_uri_redact_query_ex(uri, dst, dst_size, NULL);
-}
 
 int msconnector_event_uri_bound(
     const char *uri,

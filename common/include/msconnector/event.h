@@ -233,7 +233,6 @@ int msconnector_event_transport_case_id_is_valid(const char *value);
 /* Return non-zero when URI serialization must replace a non-empty query. */
 int msconnector_event_uri_query_redacted(const char *uri);
 /* Copy a URI's safe serialized representation without decoding or re-encoding it. */
-int msconnector_event_uri_redact_query(const char *uri, char *dst, size_t dst_size);
 /* As above, and report when the complete safe representation did not fit. */
 int msconnector_event_uri_redact_query_ex(
     const char *uri,

@@ -394,15 +394,8 @@ void modsecurity_log_cb(void *log, const void* data)
         }
     }
 
-#if AP_SERVER_MAJORVERSION_NUMBER > 1 && AP_SERVER_MINORVERSION_NUMBER > 2
     ap_log_rerror(APLOG_MARK, APLOG_ERR | APLOG_NOERRNO, 0, r,
         "%s", msg);
-
-#else
-    ap_log_error(APLOG_MARK, APLOG_ERR | APLOG_NOERRNO, 0, r->server,
-        "%s", msg);
-#endif
-
 }
 
 
@@ -1060,18 +1053,6 @@ static int hook_connection_early(conn_rec *conn)
 }
 
 
-#if AP_SERVER_MAJORVERSION_NUMBER > 1 && AP_SERVER_MINORVERSION_NUMBER < 3
-static const char *msc_apache_client_ip(const request_rec *r)
-{
-    return r->connection->remote_ip;
-}
-
-
-static int msc_apache_client_port(const request_rec *r)
-{
-    return r->connection->remote_addr->port;
-}
-#else
 static const char *msc_apache_client_ip(const request_rec *r)
 {
     if (r->useragent_ip != NULL) {
@@ -1094,7 +1075,6 @@ static int msc_apache_client_port(const request_rec *r)
 
     return 0;
 }
-#endif
 
 
 /**
@@ -1352,13 +1332,10 @@ static void hook_insert_filter(request_rec *r)
         return;
     }
 
-#if 1
     /* An internal redirect, including a local ErrorDocument, inherits the
      * primary transaction but must never re-enter its already terminal P2
      * input filter. Attach MODSECURITY_IN only after redirect exclusion. */
     ap_add_input_filter("MODSECURITY_IN", msr, r, r->connection);
-#endif
-
 
     /* Keep a terminal Phase-4 guard in the protocol chain as well as the
      * body filter in the content chain. Apache discards resource filters when

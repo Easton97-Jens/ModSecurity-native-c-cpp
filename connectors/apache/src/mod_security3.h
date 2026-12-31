@@ -55,7 +55,6 @@
 #ifndef _SRC_APACHE_HTTP_MODSECURITY__
 #define _SRC_APACHE_HTTP_MODSECURITY__
 
-#define NOTE_MSR "modsecurity3-tx-context"
 #define MSC_APACHE_CONNECTOR "ModSecurity-Apache v0.1.1-beta"
 #define LATE_CONNECTION_PROCESS
 
@@ -195,7 +194,6 @@ typedef struct
  * connector's internal state by lifecycle responsibility. */
 #define request_body_bytes_seen request.body_bytes_seen
 #define request_body_bytes_inspected request.body_bytes_inspected
-#define request_body_truncated request.body_truncated
 #define request_body_processed request.body_processed
 #define request_body_intervention_sent request.body_intervention_sent
 #define request_body_eos_released request.body_eos_released

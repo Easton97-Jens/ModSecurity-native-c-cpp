@@ -6,7 +6,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-int msconnector_rule_id_copy(const char *value, char *out, size_t out_len);
 /* Parse the complete native libModSecurity RuleMessage metadata record.
  * Returns 1 for an unambiguous ID, 0 when no record is present, and -1 for
  * malformed/ambiguous records or insufficient output capacity. Every
