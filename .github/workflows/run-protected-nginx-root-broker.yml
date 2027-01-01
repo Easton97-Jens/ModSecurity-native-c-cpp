@@ -1,6 +1,6 @@
 # Generated from Framework; edit the canonical source and regenerate.
 # framework-caller-source: .github/workflows/connector-protected-nginx-root-broker-caller.yml
-# framework-caller-revision: 02376bffaa025b4913f7bc167efebc649b19a7f4
+# framework-caller-revision: ae873730d90e5af18bea497f4250984a1e33e4d7
 # framework-caller-source-sha256: 1b10ee42ed0fd135d2c05622b5690ddbc8a83f62ab5f6234a37c813b348424b0
 name: Protected NGINX Root Broker Lifecycle
 
