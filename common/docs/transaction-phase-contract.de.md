@@ -151,8 +151,8 @@ neu bauen.
 | Block | deny | <code>rule_block</code> | erforderlich | fail closed | terminal, dann Cleanup |
 | Redirect | redirect | <code>rule_redirect</code> | erforderlich | fail closed | terminal, dann Cleanup |
 | Rate limit | rate-limit | <code>rule_rate_limit</code> | erforderlich | fail closed | terminal, dann Cleanup |
-| Explizites Log-only / validierte committete oder gehaltene Safe-P4-Regel | log-only mit erhaltenem Originalstatus, Headern und Body | <code>log_only</code> | für die Safe-Regel erforderlich | optionaler Ereignisfehler bleibt Warnung; echte Fehler bleiben terminal | natives Audit und Cleanup bleiben erforderlich |
-| Enforce / Strict | Runtime-gestützter Adapter: Start ohne bewiesene Post-Commit-Aktion ablehnen; vor Commit native Ablehnung außer bei einer gesunden vollständigen kleinen gehaltenen P4-Regel, die die gesamte Verbindung schließt; nach Commit nur bewiesene Aktion verwenden | <code>enforce</code>; die Startablehnung hat kein Transaktions-Event | erforderlich | fail closed | terminal, dann Cleanup |
+| Explizites Log-only / validierte committete Safe-P4-Regel | log-only mit erhaltenem Originalstatus, Headern und Body | <code>log_only</code> | für die Safe-Regel erforderlich | optionaler Ereignisfehler bleibt Warnung; echte Fehler bleiben terminal | natives Audit und Cleanup bleiben erforderlich |
+| Enforce / Strict | Runtime-gestützter Adapter: Start ohne bewiesene Post-Commit-Aktion ablehnen; vor Commit native Ablehnung; nach Commit nur bewiesene Aktion verwenden | <code>enforce</code>; die Startablehnung hat kein Transaktions-Event | erforderlich | fail closed | terminal, dann Cleanup |
 | Engine timeout oder unavailable | deny vor Commit; I/O nach Commit stoppen | <code>engine_timeout</code> / <code>engine_unavailable</code> | keine | fail closed / I/O-Stopp in jedem Modus | terminal, dann Cleanup |
 | Invalid engine response | deny vor Commit; I/O nach Commit stoppen | <code>invalid_engine_response</code> | keine | fail closed / I/O-Stopp in jedem Modus | terminal, dann Cleanup |
 | Natives Body-Limit-Reject | nativen Status vor Commit erhalten; I/O nach Commit stoppen | <code>body_limit</code> | keine | fail closed in jedem Modus | terminal, dann Cleanup |
@@ -160,8 +160,8 @@ neu bauen.
 | Client cancel / upstream disconnect | betroffene Verbindung oder Stream abbrechen | <code>client_cancel</code> / <code>upstream_disconnect</code> | keine | stop I/O | terminal, dann Cleanup |
 
 Engine-Entscheidung und beobachtete Hostaktion bleiben getrennt. Die unten
-beschriebene gesunde Held-P4-Policy übersteuert die Basis-Regelaktion, niemals
-natives Reject oder einen technischen Fehler.
+beschriebene Safe-Policy für eine committete Antwort ersetzt die
+Basis-Regelaktion, niemals natives Reject oder einen technischen Fehler.
 
 Eine disruptive Regelentscheidung ohne begrenzte Regel-ID wird zu
 <code>invalid_engine_response</code>, niemals zu Allow. Ein Host nach Commit
@@ -171,10 +171,8 @@ darf keinen neuen Status erfinden oder Safe still zu Enforcement hochstufen.
 
 Nur eine gesunde, erfolgreich abgeschlossene P4 mit validierter, ursächlich
 zugeordneter disruptiver Regelentscheidung qualifiziert sich. Die Antwort muss
-bereits committet oder eine gewöhnliche vollständige gehaltene Antwort mit
-höchstens 64 KiB sein: echtes EOS, alle vier Phasen abgeschlossen, keine aktive
-Phase und kein früherer Fehler. Held Safe erhält Originalheader und Body; Held
-Strict schließt die gesamte physische Verbindung vor deren Übertragung. Natives Reject, Engine-/API-/Verarbeitungsfehler, frühere
+bereits committet sein: echtes EOS, alle vier Phasen abgeschlossen, keine aktive
+Phase und kein früherer Fehler. Natives Reject, Engine-/API-/Verarbeitungsfehler, frühere
 verpflichtende Ereignisfehler und native Auditfehler qualifizieren sich nie.
 Fehler am Sink, kurze Schreibvorgänge, Serialisierung oder ausschließlich für
 dieses optionale Ereignis nötige Allokationen werden als Warnung diagnostiziert;
@@ -221,19 +219,16 @@ Alle vier Adapter gehen gleich vor:
 
 1. Jeder Body-Block geht genau einmal an die Engine, bevor er weitergeleitet
    wird.
-2. Der Adapter hält eine Antwort bis 64 KiB zurück, bis Phase 4 entschieden
-   ist. Die Grenze ist `MSCONNECTOR_RESPONSE_HOLD_LIMIT` in
-   `msconnector/response_hold.h`. Streaming-Medientypen werden nie
-   zurückgehalten.
+2. Der Adapter hält nichts zurück. Apache und lighttpd geben eine Antwort, die der
+   Host auf einmal liefert, erst nach der Entscheidung weiter; HAProxy leitet die
+   Header immer nach Phase 3 weiter.
 3. Das echte Ende der Antwort schließt Phase 4 genau einmal ab. Eine
    Längengrenze, ein Timeout oder ein Verbindungsabbruch des Clients ist kein
    Ende der Antwort.
-4. Bei einer gesunden gewöhnlichen vollständigen gehaltenen P4-Regel
-   protokolliert Safe und gibt die Originalantwort frei. Strict hält sie zurück
-   und schließt die gesamte Verbindung samt benachbarter multiplexter Streams.
-   Off verwendet nativen Status oder Redirect. Andere native Fehler vor Commit
-   behalten ihre verbindliche Behandlung. Nach dem Commit wählt der
-   dokumentierte späte Modus zwischen Protokollieren und Abbruch.
+4. Vor dem Commit verwendet jeder Modus nativen Status oder Redirect. Danach
+   protokolliert Safe eine gesunde Regel und lässt die Antwort weiterlaufen. Off
+   und Strict beenden die HTTP/1-Verbindung oder nur den betroffenen HTTP/2- oder
+   HTTP/3-Stream.
 
 NGINX liest Puffer, die nur in einer Datei liegen, in einen wiederverwendeten
 Bereich von 32 KiB. Schlägt das Lesen fehl oder ist es zu kurz, wird nichts aus

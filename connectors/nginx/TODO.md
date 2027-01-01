@@ -51,7 +51,7 @@ listed checks passed.
 | --- | --- |
 | Phases 1 to 4 | 221 checks in each of the modes `safe`, `strict`, and `off`: allow, deny with `403`, and redirect |
 | Protocols | HTTP/1.1 and HTTP/2, each with and without TLS, and HTTP/3 (268 checks with HTTP/3) |
-| Response sizes | Responses from 0 bytes to 16 MB; up to 64 KiB the client always sees the decision, above that the selected mode applies |
+| Response sizes | Responses from 0 bytes to 16 MB, measured with the earlier response hold; repeat this for the current behavior |
 | Request bodies | `Content-Length` and chunked, slow clients, bodies over the limit, broken chunks, and both headers at once |
 | Compression by the host | 63 checks. Phase 4 sees the uncompressed text, also when the gzip filter compresses the response. |
 | OWASP CRS 4.30.0 | 24 checks: normal requests pass, attacks are blocked |
@@ -98,7 +98,7 @@ Code and build:
 **Why:** The behavior was tested with a local script only. Five protocol flags
 must stay `not_implemented`, although the connector handles these cases.
 
-**State:** Partly migrated: maintained held H1/H2 and transport-cancellation routes are present. Full canonical H2/H3 protocol receipts and promotion of all five flags are still required.
+**State:** Partly migrated: maintained late-response H1/H2 and transport-cancellation routes are present. Full canonical H2/H3 protocol receipts and promotion of all five flags are still required.
 
 **Steps:**
 

@@ -65,8 +65,7 @@ bleiben getrennt. Nach vorherigem FLUSH-/Body-Commit versiegelt Apache die
 Ausgabe und bricht in jedem Modus einschließlich Safe ab; nativer Status und
 erste Ursache bleiben erhalten, ohne eine zweite HTTP-Antwort zu behaupten.
 Nur eine gesunde abgeschlossene P4-Regelintervention mit bereits committeter
-oder gewöhnlicher vollständig gehaltener kleiner Antwort
-qualifiziert sich für die Ausnahme optionaler Ereignisse im
+Antwort qualifiziert sich für die Ausnahme optionaler Ereignisse im
 [gemeinsamen Transaktionsvertrag](../common/docs/transaction-phase-contract.de.md#optionale-späte-safe-regelereignisse).
 
 Builds und Komponentencontracts belegen keine vollständige gehostete

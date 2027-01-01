@@ -15,7 +15,7 @@
     "ci/runtime/lifecycle/run-apache-phase4-response-regression.sh"
   ],
   "host_model_constraints": [
-    "Apache passes a response through the output filters in brigades. The connector holds up to 64 KiB until Phase 4 is decided and forwards a larger response while it is inspected.",
+    "Apache passes a response through the output filters in brigades. The connector forwards each brigade once it was inspected and holds no response back.",
     "ModSecurity owns response MIME inspection through SecResponseBodyMimeType and SecResponseBodyAccess. The connector-owned modsecurity_phase4_content_types_file option has been removed; Apache offers every response through the bounded P4 input path. Complete chunks are passed with checked counters and no connector inspection-size policy.",
     "Normal r->prev and pre-output ErrorDocument redirects fail closed because the connector cannot safely rebind a source transaction to a target URI/ruleset. During terminal output EMITTING, exactly one Apache-core-marked local ErrorDocument hop is allowed with no_local_copy plus matching immediate predecessor status and REDIRECT_STATUS.",
     "The connector JSONL writer also emits request-phase decision metadata; source wiring alone does not prove canonical event coverage for every phase.",
@@ -45,11 +45,11 @@
     },
     "response_body_buffered": {
       "state": "not_implemented",
-      "reason": "The output filter holds at most 64 KiB and never collects a larger response, so it offers no buffer for the full response."
+      "reason": "The output filter never collects a response, so it offers no buffer for the full response."
     },
     "response_body_streaming": {
       "state": "implemented_not_asserted",
-      "reason": "Each response-data bucket is appended once. A response is held up to 64 KiB; a larger one is forwarded while it is inspected (progressive pre-EOS output). A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
+      "reason": "Each response-data bucket is appended once and then forwarded (progressive pre-EOS output). A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "phase1": {
       "state": "implemented_not_asserted",
@@ -73,7 +73,7 @@
     },
     "phase4_pre_commit_deny": {
       "state": "implemented_not_asserted",
-      "reason": "A response of up to 64 KiB is held until Phase 4 is decided, so the status or redirect of the rule replaces it before commitment. Streaming media types are exempt. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
+      "reason": "Nothing is held back for the decision. The status or redirect of the rule replaces the response only when Apache passes the whole response before any of it was forwarded, for example a static file. Canonical evidence for this revision is pending."
     },
     "late_intervention": {
       "state": "implemented_not_asserted",
@@ -145,7 +145,7 @@
     },
     "phase4_end_of_stream_evaluation": {
       "state": "implemented_not_asserted",
-      "reason": "The output filter finishes Phase 4 exactly once at the end of the response, before a held response is released. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
+      "reason": "The output filter finishes Phase 4 exactly once at the end of the response. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "content_type_scope": {
       "state": "implemented_not_asserted",
@@ -165,11 +165,11 @@
     },
     "no_full_response_buffering": {
       "state": "implemented_not_asserted",
-      "reason": "The connector holds at most 64 KiB until Phase 4 is decided and forwards a larger response while it is inspected. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
+      "reason": "The output filter forwards every brigade once it was inspected and keeps no response. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "first_byte_before_response_end": {
       "state": "implemented_not_asserted",
-      "reason": "A response larger than 64 KiB and an event stream reach the client before the backend has ended them. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
+      "reason": "A response that the backend sends in parts reaches the client before the backend has ended it. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "http1_content_length": {
       "state": "implemented_not_asserted",
@@ -253,11 +253,11 @@
     },
     "client_abort": {
       "state": "implemented_not_asserted",
-      "reason": "When the client disconnects during a request body, a held response, or a large response, the transaction ends and its descriptors are released. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
+      "reason": "When the client disconnects during a request body or a response, the transaction ends and its descriptors are released. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
     },
     "upstream_abort": {
       "state": "implemented_not_asserted",
-      "reason": "When the backend ends a held response too early, the client receives 502. A local live test on Apache 2.4.72 passed; no canonical run evidence is attached."
+      "reason": "When the backend ends a response too early, the client receives 502 while nothing was sent, and the started response is cut off otherwise. Canonical evidence for this revision is pending."
     },
     "response_body_decompression": {
       "state": "not_implemented",

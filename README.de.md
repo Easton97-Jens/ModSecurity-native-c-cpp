@@ -59,7 +59,7 @@ die aufgezeichneten Referenzprofile nicht abgedeckt.
 | --- | --- | --- | --- |
 | `apache` | HTTPD-Modul | Request-/Response-Phasen über die Apache-Filterkette | Sechs Dauerprofile und beide Leistungsgates; Ziel-ABI/TLS-Konfiguration prüfen |
 | `nginx` | NGINX-HTTP-Modul | Request-/Response-Phasen mit passendem Host-/Modulbuild | Sechs Dauerprofile und beide Leistungsgates; Ziel-ABI/TLS-Konfiguration prüfen |
-| `haproxy-htx` | In HAProxy einkompilierter Filter | Native HTX-Phasen und Precommit-/Late-Response-Behandlung | Held-/Request-Spool- und H2/H3-Kontrollen, sechs Dauerprofile und Leistungsgates |
+| `haproxy-htx` | In HAProxy einkompilierter Filter | Native HTX-Phasen und Late-Response-Behandlung | Request-Spool- und H2/H3-Kontrollen, sechs Dauerprofile und Leistungsgates |
 | `lighttpd-patched` | Modul mit gepatchtem Core | Native Stream-Hooks und gemeinsame Runtime | Vollständiges H1/H2/TLS, präventives P2, sechs Dauerprofile und Leistungsgates |
 
 <a id="was-jeder-connector-kann"></a>
@@ -67,30 +67,26 @@ die aufgezeichneten Referenzprofile nicht abgedeckt.
 ### Vergleich <a id="status-comparison"></a>
 
 Dies ist ein Vertrags-/Buildvergleich, keine Tabelle neuer Benchmark-Ergebnisse.
-Der [Phase-4-Ergebnisvertrag](docs/phase4-response-result.de.md) beschreibt eine
-gehaltene gewöhnliche Antwort mit höchstens 64 KiB Bodydaten. Streaming-Ausnahmen
-und native Engine-Fehler haben eigene Behandlungspfade.
+Der [Phase-4-Ergebnisvertrag](docs/phase4-response-result.de.md) beschreibt das
+Ergebnis für eine noch nicht begonnene und für eine begonnene Antwort. Native
+Engine-Fehler haben eigene Behandlungspfade.
 
 | Verhalten oder Voraussetzung | Apache | NGINX | HAProxy HTX | Gepatchtes lighttpd |
 | --- | --- | --- | --- | --- |
 | Request-Header, Phase 1 | Nativer Block/Redirect | Nativer Block/Redirect | Nativer Block/Redirect | Nativer Block/Redirect |
 | Request-Body, Phase 2 | Nativer Block/Redirect | Nativer Block/Redirect | Nativer Block/Redirect | Nativer Block/Redirect |
 | Response-Header, Phase 3 | Nativer Block/Redirect | Nativer Block/Redirect | Nativer Block/Redirect | Nativer Block/Redirect |
-| Gewöhnliche gehaltene Antwort, gesunde P4 in Safe | Loggen; Originalantwort | Loggen; Originalantwort | Loggen; Originalantwort | Loggen; Originalantwort |
-| Gewöhnliche gehaltene Antwort, gesunde P4 in Strict | Gesamte Verbindung schließen | Gesamte Verbindung schließen | Gesamte Verbindung schließen | Gesamte Verbindung schließen |
-| Gehaltene Antwort, gesunde P4 in Off | Nativer Status/Redirect | Native Reihenfolge; siehe NGINX unten | Nativer Status/Redirect | Nativer Status/Redirect |
+| Antwort noch nicht begonnen, Phase 4 in jedem Modus | Nativer Status/Redirect | Nativer Status/Redirect | Kommt nicht vor; Header gehen nach P3 hinaus | Nativer Status/Redirect |
 | Bereits begonnene Antwort, gesunde späte Regel in Safe | Loggen; Original läuft weiter | Loggen; Original läuft weiter | Loggen; Original läuft weiter | Loggen; Original läuft weiter |
-| Bereits begonnene Antwort, späte Regel in Strict | Host-/Stream-Abbruch | Host-/Stream-Abbruch | Host-/Stream-Abbruch | Host-/Stream-Abbruch |
+| Bereits begonnene Antwort, späte Regel in Strict oder Off | Host-/Stream-Abbruch | Host-/Stream-Abbruch | Host-/Stream-Abbruch | Host-/Stream-Abbruch |
 | HTTP/1.1 | Nativer Pfad | Nativer Pfad | Nativer Pfad | Nativer Pfad |
 | HTTP/2 | `mod_http2` | `--with-http_v2_module` | Passender Hostbuild | `mod_h2` |
 | HTTP/3 | Kein nativer Hostpfad | `--with-http_v3_module` und QUIC-TLS | QUIC-fähiger Hostbuild | Kein nativer Hostpfad |
 | Separater WAF-Dienst | Nicht erforderlich | Nicht erforderlich | Nicht erforderlich | Nicht erforderlich |
 
-Bei Apache, HAProxy und lighttpd erhält Safe bei einer gesunden vollständigen kleinen gehaltenen Antwort das
-Original; Strict schließt die gesamte Clientverbindung einschließlich
-benachbarter multiplexter Streams. Off setzt nativen Status/Redirect um. Ein später Abbruch kann bereits
-gesendete Bytes nicht zurückholen; seine Verbindungs-/Streamwirkung hängt von
-Host und Protokoll ab. Native Reject-Ergebnisse und echte Verarbeitungsfehler
+Kein Connector hält eine Antwort für Phase 4 zurück. Ein später Abbruch kann
+bereits gesendete Bytes nicht zurückholen; er schließt eine HTTP/1-Verbindung und
+setzt nur den betroffenen HTTP/2- oder HTTP/3-Stream zurück. Native Reject-Ergebnisse und echte Verarbeitungsfehler
 werden getrennt vom Loggen gesunder Safe-Regeltreffer durchgesetzt. Requestgröße
 und Parallelität gehören zur gewählten Konfiguration und zum gemessenen Lauf;
 ein allgemeiner Höchstwert wird hier nicht behauptet.
@@ -103,8 +99,7 @@ ein allgemeiner Höchstwert wird hier nicht behauptet.
   1–4 an libModSecurity und setzen zulässige Deny-/Redirect-Entscheidungen um.
 - **Build:** Autotools und das APXS der Ziel-HTTPD-Installation mit passenden
   APR-Eingaben und libModSecurity-Headern/-Bibliotheken verwenden.
-- **Phase 4:** Gewöhnliche kleine Antworten warten auf das Regelergebnis.
-  Größere oder bewusst gestreamte Antworten folgen der oben beschriebenen Policy.
+- **Phase 4:** Die Antwort wird nicht zurückgehalten; es gilt die Regelung oben.
 - **Hostkontrollen:** HTTPD-Request-/Headergrenzen, Filterreihenfolge und
   `mod_http2` gehören zur Deployment-Konfiguration. HTTPD bietet hier keinen nativen H3-Pfad.
 - **Abnahme:** Tatsächliches Modul, Worker-Identität, TLS-/Protokolloptionen und
@@ -121,7 +116,7 @@ ein allgemeiner Höchstwert wird hier nicht behauptet.
   Request-Mapping, Bodypuffer und Output-Commit folgen der NGINX-Eigentümerschaft.
 - **Build:** Quellversion, Distributionspatches, Configure-Features und Modul-ABI
   abstimmen. Der manuelle Guide erklärt vollständigen Build und `make modules`.
-- **Phase 4:** Small-Response-Hold und die Policy begonnener Antworten gelten;
+- **Phase 4:** Die Antwort wird nicht zurückgehalten; es gilt die Regelung oben;
   `modsecurity_phase4_streaming_only` entfällt; die native Streaming-Reihenfolge gilt in jedem Modus.
 - **Hostkontrollen:** `client_max_body_size` ist eine NGINX-Requestgrenze. H2 und
   H3 brauchen eigene Build-/TLS-Features und getrennte Verkehrsprüfungen.
@@ -139,11 +134,10 @@ ein allgemeiner Höchstwert wird hier nicht behauptet.
   Request-Header/-Body sowie Response-Header/-Body an die native Transaktion.
 - **Build:** Versionspassendes Source-Overlay anwenden und ein separates
   Hostbinary linken. Ein vorhandenes Distributionsbinary lädt diesen Filter nicht als `.so`.
-- **Phase 4:** Der veröffentlichte vollständige 64-KiB-Response-Hold braucht
-  `tune.bufsize` von mindestens `81920`. Größere/gestreamte Antworten nutzen die Late-Action-Policy.
+- **Phase 4:** Die Antwort wird nicht zurückgehalten; es gilt die Regelung oben.
 - **Hostkontrollen:** Request-Isolation bis Phase 2 benötigt
-  `option http-buffer-request` und `request-body-mode buffered`. Kanalkapazität,
-  Request-Body-Policy und Response-Hold sind getrennte Konfigurationsfragen.
+  `option http-buffer-request` und `request-body-mode buffered`. Kanalkapazität
+  und Request-Body-Policy sind getrennte Konfigurationsfragen.
 - **Abnahme:** Aufgezeichnete große Requests, H2/H3 und Lastkontrollen bestehen
   für das ausgewählte Tupel. Andere Deployments brauchen passenden QUIC-Build/Client und eigene Prüfungen.
 
@@ -158,8 +152,8 @@ ein allgemeiner Höchstwert wird hier nicht behauptet.
   native Modul und die gemeinsame Runtime im Hostprozess.
 - **Build:** Gepatchten Core und Modul als kompatibles Paar bauen; der manuelle
   Guide nennt direkte Compiler-/Linker- und Runtime-Loader-Eingaben.
-- **Phase 4:** Small-Response-Hold und die Policy begonnener Antworten gelten.
-  `server.stream-response-body` beeinflusst zusätzlich die Hostausgabe.
+- **Phase 4:** Die Antwort wird nicht zurückgehalten; es gilt die Regelung oben.
+  `server.stream-response-body` bestimmt, ob der Host sie zuerst sammelt.
 - **Hostkontrollen:** Requestgrenzen bleiben lighttpd-Konfiguration. HTTP/2 braucht
   `mod_h2`; TLS braucht das ausgewählte TLS-Modul/-Build. Kein nativer H3-Pfad wird behauptet.
 - **Abnahme:** Freigegebene Non-root-Isolation, vollständiges H1/H2/TLS, sechs
@@ -363,20 +357,19 @@ zwischen Reject und ProcessPartial.
 Host-Request-Limits, Arbeitsbuffer, Dateibereiche, Metadatengrenzen und Timeouts
 bleiben getrennte Ressourcenkontrollen.
 
-NGINX verwendet keine zusätzliche 64-KiB-Rückhaltung. Vor der Headerfreigabe gilt in allen Modi die native Entscheidung; danach protokolliert Safe gesunde P4-Regeln, Off/Strict brechen HTTP/1 ab oder resetten nur den betroffenen H2/H3-Stream. Bereits gelieferte Bytes bleiben beim Client. Die [NGINX-Migration](connectors/nginx/README.de.md#phase-4-ergebnis-je-antworttyp) beschreibt die Änderung gegenüber den bisherigen nativen Revisionen.
+Kein Connector hält eine Response für Phase 4 zurück. Vor der Headerfreigabe gilt in allen Modi die native Entscheidung; danach protokolliert Safe gesunde P4-Regeln, Off/Strict brechen HTTP/1 ab oder resetten nur den betroffenen H2/H3-Stream. Bereits gelieferte Bytes bleiben beim Client. Die [NGINX-Migration](connectors/nginx/README.de.md#phase-4-ergebnis-je-antworttyp) beschreibt die Änderung gegenüber den bisherigen nativen Revisionen.
 
 ### Phase 4: frühe und späte Entscheidungen
 
 Ein Deny oder Redirect kann die Response nur vor dem Commitment ersetzen.
-Apache, HAProxy und lighttpd halten gewöhnliche endliche Responses bis 64 KiB für die
-P4-Entscheidung zurück; dieses Hold ist kein Engine-Inspection-Limit.
-Streaming-Responses und hostspezifische Ausnahmen brauchen ihre dokumentierte Route.
+Phase 4 wird am Ende des Bodys entschieden, also meist nach diesem Zeitpunkt. Bei
+HAProxy immer, weil die Header nach Phase 3 weitergeleitet werden.
 
-| Modus | Vollständig gehaltene Antwort: Apache/HAProxy/lighttpd | Zulässige späte Regelentscheidung nach Commitment |
+| Modus | Response noch nicht begonnen | Regelentscheidung nach Commitment |
 | --- | --- | --- |
-| `safe` | Gesunde vollständige gehaltene Originalantwort erhalten; Regel protokollieren | Bereits begonnene Response erhalten und späten Treffer protokollieren |
-| `strict` | Gesunde vollständige gehaltene Originalantwort zurückhalten und gesamte Verbindung schließen | Unterstützte Abbruchaktion des ausgewählten Hosts verwenden |
-| `off` | Native Interventionsbehandlung anwenden | Nativen Interventions-/Fehlerpfad einschließlich seines Abbruchverhaltens erhalten |
+| `safe` | Nativer Status oder Redirect | Bereits begonnene Response erhalten und späten Treffer protokollieren |
+| `strict` | Nativer Status oder Redirect | Unterstützte Abbruchaktion des ausgewählten Hosts verwenden |
+| `off` | Nativer Status oder Redirect | Response wie bei `strict` abbrechen |
 
 `off` schaltet weder Regeln noch Response-Inspection ab.
 `safe` entschuldigt keine Engine-Fehler, ungültigen Eingaben oder nativen Reject-Ergebnisse.
@@ -385,8 +378,7 @@ Bereits übertragene Bytes lassen sich nicht zurückholen; nach Commitment darf
 der Connector keine zweite HTTP-Response erfinden.
 Protokollspezifischer Stream-Abbruch braucht weiterhin Live-Nachweise am jeweiligen Host.
 
-HAProxys dokumentiertes Hold kleiner Responses benötigt `tune.bufsize` von
-mindestens `81920`. Request-Isolation bis P2 braucht zusätzlich
+Bei HAProxy braucht die Request-Isolation bis P2
 `option http-buffer-request` und `request-body-mode buffered` am Filter.
 Eine Buffereinstellung belegt keine allgemeine Body-Größen- oder Nebenläufigkeitszusage.
 Siehe [P4-Response-Ergebnisse](docs/phase4-response-result.de.md),

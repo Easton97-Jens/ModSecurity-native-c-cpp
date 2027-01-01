@@ -52,7 +52,7 @@ Alle genannten Prüfungen sind bestanden.
 | --- | --- |
 | Phasen 1 bis 4 | 221 Prüfungen in jedem der Modi `safe`, `strict` und `off`: erlauben, mit `403` sperren und umleiten |
 | Protokolle | HTTP/1.1 und HTTP/2, jeweils mit und ohne TLS, sowie HTTP/3 (268 Prüfungen mit HTTP/3) |
-| Antwortgrößen | Antworten von 0 Byte bis 16 MB; bis 64 KiB sieht der Client immer die Entscheidung, darüber gilt der gewählte Modus |
+| Antwortgrößen | Antworten von 0 Byte bis 16 MB, gemessen mit dem früheren Zurückhalten; für das heutige Verhalten wiederholen |
 | Anfrage-Bodys | `Content-Length` und Chunked, langsame Clients, Bodys über dem Limit, fehlerhafte Chunks und beide Header zugleich |
 | Kompression durch den Host | 63 Prüfungen. Phase 4 sieht den unkomprimierten Text, auch wenn der gzip-Filter die Antwort komprimiert. |
 | OWASP CRS 4.30.0 | 24 Prüfungen: normale Anfragen gehen durch, Angriffe werden gesperrt |
@@ -101,7 +101,7 @@ Code und Build:
 Protokoll-Flags müssen auf `not_implemented` bleiben, obwohl der Connector
 diese Fälle beherrscht.
 
-**Stand:** Teilweise übernommen: Gepflegte Held-H1/H2- und Transportabbruchrouten sind vorhanden. Vollständige kanonische H2/H3-Protokollbelege und die Promotion aller fünf Flags sind weiterhin erforderlich.
+**Stand:** Teilweise übernommen: Gepflegte Late-Response-H1/H2- und Transportabbruchrouten sind vorhanden. Vollständige kanonische H2/H3-Protokollbelege und die Promotion aller fünf Flags sind weiterhin erforderlich.
 
 **Schritte:**
 

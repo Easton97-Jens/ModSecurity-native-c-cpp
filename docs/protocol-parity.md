@@ -31,13 +31,11 @@ tested on a running host with this protocol.
 
 - Each request has its own ModSecurity transaction. Requests on the same
   connection do not share state.
-- NGINX uses native stream termination in Off/Strict: only the matching H2/H3
-  stream ends; an active neighbour and follow-up on the same connection survive.
-- Apache, HAProxy and lighttpd retain their bounded-hold policy. Strict on a
-  completely held ordinary response closes the physical connection, including
-  neighbours. After prior output, use the specific host's supported termination.
-- Earlier NGINX held-Strict receipts describe the earlier physical-close policy;
-  they do not qualify the new streaming path.
+- In Off and Strict a late Phase-4 match ends an HTTP/1 connection, and on HTTP/2
+  and HTTP/3 only the affected stream. An active neighbour and later requests on
+  the same connection continue. This applies to all four hosts.
+- Older results with a held response describe a physical connection close; they
+  do not qualify the present behavior.
 - Rules see the protocol of the client as `HTTP/2.0` or `HTTP/3.0`.
 
 ## Not covered

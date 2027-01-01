@@ -32,13 +32,11 @@ Aktion wurden mit diesem Protokoll auf einem laufenden Host getestet.
 
 - Jede Anfrage hat ihre eigene ModSecurity-Transaktion. Anfragen auf derselben
   Verbindung teilen keinen Zustand.
-- NGINX beendet in Off/Strict nativ nur den betroffenen H2/H3-Stream; ein aktiver
-  Nachbar und Folgeanfragen derselben Verbindung bleiben erhalten.
-- Apache, HAProxy und lighttpd behalten ihre begrenzte Rückhaltung. Strict auf
-  einer vollständig gehaltenen gewöhnlichen Antwort schließt die physische
-  Verbindung samt Nachbarn. Nach vorheriger Ausgabe gilt der jeweilige Hostpfad.
-- Frühere NGINX-Held-Strict-Belege beschreiben die frühere physische Schließung;
-  sie qualifizieren den neuen Streamingpfad nicht.
+- In Off und Strict beendet ein später Phase-4-Treffer eine HTTP/1-Verbindung und
+  bei HTTP/2 und HTTP/3 nur den betroffenen Stream. Ein aktiver Nachbar und
+  Folgeanfragen derselben Verbindung laufen weiter. Das gilt für alle vier Hosts.
+- Ältere Ergebnisse mit zurückgehaltener Antwort beschreiben eine physische
+  Schließung; sie qualifizieren das heutige Verhalten nicht.
 - Regeln sehen das Protokoll des Clients als `HTTP/2.0` oder `HTTP/3.0`.
 
 ## Nicht abgedeckt

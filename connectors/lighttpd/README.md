@@ -22,22 +22,23 @@ The module is repository-owned. Host provenance is in
 
 ## Phase-4 result by response type
 
-An ordinary response of up to 64 KiB waits for a successful Phase-4 EOS
-decision. For a healthy rule match, Safe logs the match and delivers the original
-response; Strict withholds the original and closes the entire client connection,
-including neighbouring HTTP/2 streams on this host. Off applies the native status
-or redirect. Native Reject and processing failures remain mandatory failures in
-every mode. Larger or exempt streaming responses retain their documented late
-handling. The table, exceptions, and error statuses are in
+The connector holds no response back. Headers and body go to the client as the
+host delivers them, and Phase 4 is decided at the end of the body. If
+nothing was sent by then, the client gets the status or redirect of the rule in
+every mode. Otherwise the response has started.
+Safe then delivers the original response and logs the match. Off and Strict cut
+the response off: HTTP/1 closes the connection, and HTTP/2 resets only
+the affected stream. Native Reject and processing failures are enforced in every
+mode. The table and the error cases are in
 [What the client sees when a Phase-4 rule matches](../../docs/phase4-response-result.md).
 
 On lighttpd:
 
-- The hold works with every value of `server.stream-response-body`. With `0`,
-  the lighttpd default, the host collects the whole response, so a larger
-  response also gets the status of the rule.
-- With `2` the module uses the buffering of value `1` for an inspected
-  response, unless the backend asks for incremental delivery.
+- With `server.stream-response-body = 0`, the lighttpd default, the host
+  collects the whole response first. A Phase-4 rule then still sets the status.
+- With `1` or `2` the response starts before Phase 4 is decided. With `2` the
+  module uses the buffering of value `1` for an inspected response, unless the
+  backend asks for incremental delivery.
 - lighttpd offers HTTP/1.1 and, with `mod_h2`, HTTP/2. It has no HTTP/3.
 - For HTTPS and HTTP/2 over TLS, build with `LIGHTTPD_PATCHED_OPENSSL=1`. The
   build then places `mod_openssl` next to the connector module. The default is
@@ -46,8 +47,7 @@ On lighttpd:
 ## Redirect rules
 
 A rule with `redirect:` answers with the redirect status and the `Location`
-header before commitment in Phases 1–3 and in Off. A healthy complete small
-held Phase-4 rule follows Safe/Strict as described above; Safe preserves the
-original headers and Strict closes the connection. A
+header while no part of the response has been sent. A later Phase-4 match
+follows the modes described above. A
 target that contains a line break is rejected, and the client receives `400`
 without a `Location` header.

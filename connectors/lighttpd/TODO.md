@@ -52,7 +52,7 @@ responses stay uncompressed, as the table explains.
 | --- | --- |
 | Phases 1 to 4 | 227 checks in each of the modes `safe`, `strict`, and `off`: allow, deny with `403`, and redirect |
 | Protocols | HTTP/1.1 and HTTP/2, each with and without TLS |
-| Response sizes | Responses from 0 bytes to 16 MB; up to 64 KiB the client always sees the decision, above that the selected mode applies |
+| Response sizes | Responses from 0 bytes to 16 MB, measured with the earlier response hold; repeat this for the current behavior |
 | Request bodies | `Content-Length` and chunked, slow clients, bodies over the limit, broken chunks, and both headers at once |
 | Compression by the host | Content and decisions are correct. lighttpd compresses only a response that is already complete, so a backend response over 64 KiB can reach the client uncompressed. |
 | OWASP CRS 4.30.0 | 24 checks: normal requests pass, attacks are blocked |
@@ -95,7 +95,7 @@ Code and build:
 **Why:** The 227 checks per mode ran with a local script that is not part of
 the repository. A later change can break this behavior without a failing test.
 
-**State:** The shared held runner currently supports the other three hosts. lighttpd integration and real execution still need the trusted non-root namespace prerequisite on the approved host.
+**State:** The shared late-response runner currently supports the other three hosts. lighttpd integration and real execution still need the trusted non-root namespace prerequisite on the approved host.
 
 **Steps:**
 

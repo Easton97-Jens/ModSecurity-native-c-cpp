@@ -49,7 +49,7 @@ Alle genannten Prüfungen sind bestanden.
 | --- | --- |
 | Phasen 1 bis 4 | 239 Prüfungen in jedem der Modi `safe`, `strict` und `off`: erlauben, mit `403` sperren und umleiten |
 | Protokolle | HTTP/1.1 und HTTP/2, jeweils mit und ohne TLS |
-| Antwortgrößen | Antworten von 0 Byte bis 16 MB; bis 64 KiB sieht der Client immer die Entscheidung, darüber gilt der gewählte Modus |
+| Antwortgrößen | Antworten von 0 Byte bis 16 MB, gemessen mit dem früheren Zurückhalten; für das heutige Verhalten wiederholen |
 | Anfrage-Bodys | `Content-Length` und Chunked, langsame Clients, Bodys über dem Limit, fehlerhafte Chunks und beide Header zugleich |
 | Zurückhalten des Anfrage-Bodys | 126 Prüfungen mit eigenem Backend und eigenem Handler: Eine von Phase 2 gesperrte Anfrage erreicht weder ein Backend noch ein Skript. Ein erlaubter Body kommt unverändert an. Siehe die [README](README.de.md#request-body-zurückhalten). |
 | Kompression durch den Host | 63 Prüfungen. Phase 4 sieht den unkomprimierten Text, auch wenn `mod_deflate` die Antwort komprimiert. |
@@ -96,7 +96,7 @@ des Anfrage-Bodys liefen mit lokalen Skripten, die nicht zum Repository
 gehören. Eine spätere Änderung kann dieses Verhalten brechen, ohne dass ein
 Test fehlschlägt.
 
-**Stand:** Teilweise übernommen: Der gepflegte Held-Response-Runner deckt Apache, NGINX und HAProxy in allen drei Modi ab. Gepflegte Routen für alle vier nativen Hosts sind vorhanden; das vollständige historische Skript bleibt separat zu übernehmen.
+**Stand:** Teilweise übernommen: Der gepflegte Late-Response-Runner deckt Apache, NGINX und HAProxy in allen drei Modi ab. Gepflegte Routen für alle vier nativen Hosts sind vorhanden; das vollständige historische Skript bleibt separat zu übernehmen.
 
 **Schritte:**
 

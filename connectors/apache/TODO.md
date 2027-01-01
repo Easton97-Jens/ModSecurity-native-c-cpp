@@ -48,7 +48,7 @@ listed checks passed.
 | --- | --- |
 | Phases 1 to 4 | 239 checks in each of the modes `safe`, `strict`, and `off`: allow, deny with `403`, and redirect |
 | Protocols | HTTP/1.1 and HTTP/2, each with and without TLS |
-| Response sizes | Responses from 0 bytes to 16 MB; up to 64 KiB the client always sees the decision, above that the selected mode applies |
+| Response sizes | Responses from 0 bytes to 16 MB, measured with the earlier response hold; repeat this for the current behavior |
 | Request bodies | `Content-Length` and chunked, slow clients, bodies over the limit, broken chunks, and both headers at once |
 | Hold of the request body | 126 checks with an own backend and an own handler: a request that Phase 2 denies reaches neither a backend nor a script. An allowed body arrives unchanged. See the [README](README.md#request-body-hold). |
 | Compression by the host | 63 checks. Phase 4 sees the uncompressed text, also when `mod_deflate` compresses the response. |
@@ -91,7 +91,7 @@ Code and build:
 **Why:** The 239 checks per mode and the 126 checks of the request body hold ran
 with local scripts that are not part of the repository. A later change can break this behavior without a failing test.
 
-**State:** Partly migrated: the maintained held-response runner covers Apache, NGINX and HAProxy in all three modes. The entire historical script and the lighttpd route are still outstanding.
+**State:** Partly migrated: the maintained late-response runner covers Apache, NGINX and HAProxy in all three modes. The entire historical script and the lighttpd route are still outstanding.
 
 **Steps:**
 

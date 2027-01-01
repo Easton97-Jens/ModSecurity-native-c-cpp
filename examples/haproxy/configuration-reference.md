@@ -17,7 +17,7 @@ Compatibility entries are explicitly labelled and are not part of the selected c
 | [`log`](#log) | Host | host-owned configuration field | no | No connector default; this host field is explicit in the example. | The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts. | Host-owned setting appearing in the checked-in example; it is not a connector directive. |
 | [`mode`](#mode) | Host | host-owned configuration field | no | No connector default; this host field is explicit in the example. | The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts. | Host-owned setting appearing in the checked-in example; it is not a connector directive. |
 | [`option`](#option) | Host | host-owned configuration field | no | No connector default; this host field is explicit in the example. | The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts. | Host-owned setting appearing in the checked-in example; it is not a connector directive. |
-| [`phase4-mode`](#phase4-mode) | Host / Connector | enum | no | off | The selected and checked-in native use is a HAProxy frontend. The local parser does not assert additional host scopes. | The HTX filter holds a response of up to 64 KiB until P4 has decided, so a denial or a redirect replaces it completely in every mode. The mode applies to a larger response, whose first bytes have already left: safe delivers it and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 or HTTP/3 stream reset. |
+| [`phase4-mode`](#phase4-mode) | Host / Connector | enum | no | off | The selected and checked-in native use is a HAProxy frontend. The local parser does not assert additional host scopes. | The HTX filter holds no response back. It forwards the headers after P3 and each part of the body once it was inspected, so a P4 decision always falls after the response has started. The mode decides: safe delivers the complete response and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 or HTTP/3 stream reset. |
 | [`rules-file`](#rules-file) | Host / Connector | path | yes | none; required | The selected and checked-in native use is a HAProxy frontend. The local parser does not assert additional host scopes. | Required native HTX rule-file argument. |
 | [`server`](#server) | Host | host-owned configuration field | no | No connector default; this host field is explicit in the example. | The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts. | Host-owned setting appearing in the checked-in example; it is not a connector directive. |
 | [`timeout client`](#timeout-client) | Host | host-owned configuration field | no | No connector default; this host field is explicit in the example. | The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts. | Host-owned setting appearing in the checked-in example; it is not a connector directive. |
@@ -411,7 +411,7 @@ Network addresses, paths, and logging destinations must be selected and access-c
 
 ### Short description
 
-The HTX filter holds a response of up to 64 KiB until P4 has decided, so a denial or a redirect replaces it completely in every mode. The mode applies to a larger response, whose first bytes have already left: safe delivers it and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 or HTTP/3 stream reset.
+The HTX filter holds no response back. It forwards the headers after P3 and each part of the body once it was inspected, so a P4 decision always falls after the response has started. The mode decides: safe delivers the complete response and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 or HTTP/3 stream reset.
 
 ### Syntax
 
@@ -443,9 +443,9 @@ Merge: No connector-local merge; filter arguments initialise a per-filter common
 
 ### Phases and runtime effect
 
-P4 only. The mode neither turns response inspection off nor changes the result of a held response. SecResponseBodyMimeType selects the inspected media types.
+P4 only. The mode does not turn response inspection off. SecResponseBodyMimeType selects the inspected media types.
 
-The HTX filter holds a response of up to 64 KiB until P4 has decided, so a denial or a redirect replaces it completely in every mode. The mode applies to a larger response, whose first bytes have already left: safe delivers it and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 or HTTP/3 stream reset.
+The HTX filter holds no response back. It forwards the headers after P3 and each part of the body once it was inspected, so a P4 decision always falls after the response has started. The mode decides: safe delivers the complete response and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 or HTTP/3 stream reset.
 
 ### Validation and errors
 
@@ -459,7 +459,7 @@ Source-backed example: [examples/haproxy/safe/haproxy-htx.cfg](../../examples/ha
 
 ### Safety and operations
 
-A larger response can already have sent matching data, and its status can no longer change. Event streams, gRPC, multipart/x-mixed-replace and upgraded connections are never held. Set tune.bufsize to at least 81920; a smaller buffer releases a response before 64 KiB, and HAProxy warns about it at startup.
+Matching data can already have reached the client, and the status of a started response can no longer change. Only rules of P1 to P3 always act before the response starts.
 
 <a id="rules-file"></a>
 ## `rules-file`

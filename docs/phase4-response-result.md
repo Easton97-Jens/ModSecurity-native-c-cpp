@@ -2,80 +2,72 @@
 
 **Language:** English | [Deutsch](phase4-response-result.de.md)
 
-Phase 4 inspects the response body. A rule such as `phase:4,deny,status:403`
-can change the status only while no part of the response has been forwarded.
-Apache, HAProxy, and lighttpd follow this bounded-hold rule: **a
-response of up to 64 KiB (65536 bytes) waits until Phase 4 is decided.**
+Phase 4 inspects the response body and is decided at its end. A rule such as
+`phase:4,deny,status:403` can change the status only while no part of the
+response has been sent. **No connector holds a response back for this
+decision.** The behavior follows the upstream ModSecurity-nginx pull requests
+#464–#466 on all four hosts.
 
-## Apache, HAProxy and lighttpd: result by response size
+## Result by mode
 
-| Response | `safe` | `strict` | `off` (default) |
+| State when Phase 4 is decided | `safe` | `strict` | `off` (default) |
 | --- | --- | --- | --- |
-| Ordinary, complete body up to 64 KiB | Log the healthy rule match; deliver original status, headers and body | Withhold the original response and close the entire connection | Status or redirect of the rule |
-| Larger, a part was already forwarded | Complete response with its original status; the match is logged | The response is cut off | The response is cut off |
+| Nothing was sent yet | Status or redirect of the rule | Status or redirect of the rule | Status or redirect of the rule |
+| The response has started | Complete response with its original status; the match is logged | The response is cut off | The response is cut off |
 
-- The size counts body bytes, whether the backend sends a `Content-Length`,
-  chunks, or closes the connection at the end.
-- Held Strict means a physical connection close, including neighbouring
-  HTTP/2 or HTTP/3 streams; a reset of only the matching stream is insufficient.
-  The host-action event has `visible_http_status=0` when no response was sent.
-- For a larger response already forwarded, "cut off" uses the supported host
-  connection/stream termination. Bytes already sent cannot be recalled.
-- Without a `Content-Length`, the client may already have every body byte when
-  the decision falls, because the end of the response is not known earlier. It
-  can still tell that the response is invalid: the final chunk is missing, the
-  HTTP/2 or HTTP/3 stream is reset, or HAProxy resets the TCP connection of a
-  response that ends with the connection.
-- A larger response can still receive the status of the rule when the host has
-  the whole response before it forwards the first byte. Examples are a static
-  file on Apache and `server.stream-response-body = 0` on lighttpd. Do not
-  rely on it.
+- "Cut off" means: HTTP/1 closes the connection. HTTP/2 and HTTP/3 reset only
+  the affected stream; the other streams and later requests continue.
+- Bytes already sent cannot be recalled. The client may already have the whole
+  body when the decision falls. It can still tell that the response is invalid:
+  the final chunk or the last announced byte is missing, the stream is reset,
+  or HAProxy resets the TCP connection of a response that ends with the
+  connection.
 - `off` does not switch inspection off. It adds no softer handling to the
   decision of the engine.
+- To keep data from the client reliably, use a rule of Phase 1 to 3. These
+  phases are decided before the response starts.
 
-The wait delays the first byte of a small response until the response is
-complete. It does not limit what the engine inspects; that remains the job of
-`SecResponseBodyLimit` and `SecResponseBodyLimitAction`, see
-[Body-limit ownership](phase4-mode-budget.md).
+## When the decision still changes the status
 
-## Responses that are never held
+Do not rely on the first table row. It depends on the host and on the backend.
 
-These responses can stay open for a long time and are forwarded at once. A
-late match gets the result of the second table row.
+| Host | Nothing was sent yet, when |
+| --- | --- |
+| Apache | the host passes the whole response at once, for example a static file or a short backend response with a `Content-Length` |
+| NGINX | another host filter has not released the headers yet |
+| HAProxy | never; the headers are forwarded after Phase 3 |
+| lighttpd | `server.stream-response-body` is `0`, the lighttpd default; the host then collects the whole response |
 
-- Media types `text/event-stream`, `application/grpc` and its variants, and
-  `multipart/x-mixed-replace`
-- Interim responses (`1xx`), protocol upgrades, and `CONNECT`
-- lighttpd: a backend response that asks for incremental delivery
-
-## Errors while a response is held
+## Errors
 
 The Safe exception applies only to a healthy, correlated rule decision after
-all four phases and real engine EOS complete. Native body-limit Reject, engine
-errors, transport failures and earlier mandatory event failures remain errors.
-Optional Safe event-write failures produce a warning; native audit and cleanup
-still execute exactly once. A missing event does not prove a successful write.
+all four phases and the real end of the response. Native body-limit Reject,
+engine errors, transport failures and earlier mandatory event failures remain
+errors in every mode. An optional Safe event that cannot be written produces a
+warning; native audit and cleanup still run exactly once. A missing event does
+not prove a successful write.
 
-| Event | Status for the client |
-| --- | --- |
-| The backend ends its response too early | `502` |
-| The connector or the engine fails | `500` |
+| Event | Nothing was sent yet | The response has started |
+| --- | --- | --- |
+| The backend ends its response too early | `502` | The response is cut off |
+| The connector or the engine fails | `500` | The response is cut off |
 
-After the first byte was forwarded, both cases cut off the response.
+On NGINX an incomplete backend response follows the native scheduling, see
+below. What the engine inspects is set by `SecResponseBodyLimit` and
+`SecResponseBodyLimitAction`, see [Body-limit ownership](phase4-mode-budget.md).
 
 ## Host settings
 
 | Host | Setting |
 | --- | --- |
 | Apache | None |
-| NGINX | Native scheduling in all modes; remove the obsolete `modsecurity_phase4_streaming_only` directive |
-| HAProxy | Set `tune.bufsize` to at least `81920`. The held response waits in this buffer. With a smaller value HAProxy starts with a warning and releases every response that does not fit |
-| lighttpd | None; the hold works with every value of `server.stream-response-body` |
+| NGINX | Remove the obsolete `modsecurity_phase4_streaming_only` directive |
+| HAProxy | None; Phase 4 no longer needs a minimum `tune.bufsize` |
+| lighttpd | `server.stream-response-body` decides whether the host collects the response first, see above |
 
 ## NGINX: native streaming scheduling
 
-NGINX follows the P4 behavior of upstream PRs #464–#466 and adds no 64 KiB
-hold. `off` preserves the native decision. A healthy late P4 rule is only
+`off` preserves the native decision. A healthy late P4 rule is only
 logged in `safe`; `strict` and `off` terminate HTTP/1 or reset only the affected
 H2/H3 stream. Other streams and follow-up requests on the connection survive.
 Before header commitment all modes keep native status/redirect handling.
@@ -113,4 +105,4 @@ Build requirements are in the README of each connector:
 [HAProxy](../connectors/haproxy/README.md),
 [lighttpd](../connectors/lighttpd/README.md).
 
-With the matched patched lighttpd core and module, response-header producers and Phase 3 finish before entity-body inspection starts. A completely held chunked upstream entity may be sent with its exact Content-Length; this changes transfer framing, not the inspected entity bytes.
+With the matched patched lighttpd core and module, response-header producers and Phase 3 finish before entity-body inspection starts. A chunked upstream entity that the host has collected completely may be sent with its exact Content-Length; this changes transfer framing, not the inspected entity bytes.

@@ -50,7 +50,7 @@ libModSecurity 3.0.18. All listed checks passed.
 | --- | --- |
 | Phases 1 to 4 | 171 checks in each of the modes `safe`, `strict`, and `off`: allow, deny with `403`, and redirect |
 | Protocols | HTTP/1.1 and HTTP/2, each with and without TLS, and HTTP/3 (216 checks with HTTP/3) |
-| Response sizes | Responses from 0 bytes to 16 MB; up to 64 KiB the client always sees the decision, above that the selected mode applies |
+| Response sizes | Responses from 0 bytes to 16 MB, measured with the earlier response hold; repeat this for the current behavior |
 | Request bodies | `Content-Length` and chunked, slow clients, bodies over the limit, broken chunks, and both headers at once |
 | Compression by the host | 40 checks. Phase 4 sees the uncompressed text when the filter stands before `filter compression`. |
 | OWASP CRS 4.30.0 | 24 checks: normal requests pass, attacks are blocked |
@@ -142,7 +142,7 @@ a broken rule stops `haproxy -c`.
 **Why:** The 171 checks per mode ran with a local script that is not part of
 the repository. A later change can break this behavior without a failing test.
 
-**State:** Partly migrated: maintained held H1/H2 and the 37-control native request-spool runner exist. The full historical live script and the fourth host remain outstanding.
+**State:** Partly migrated: maintained late-response H1/H2 and the 37-control native request-spool runner exist. The full historical live script and the fourth host remain outstanding.
 
 **Steps:**
 
