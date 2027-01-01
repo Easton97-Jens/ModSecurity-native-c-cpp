@@ -10,9 +10,38 @@ Framework-Skripte aus einem PR-Checkout, Caller-Shellfragmente,
 Konfigurations-/Regeldateien, CRS-Pfade, Binaries, Module und generierte
 Umgebungsdateien laufen niemals als Host-root.
 
+## Aktuelle Bindung
+
+Der Caller dieses Repositorys pinnt dieses Paar:
+
+```text
+uses                 = Easton97-Jens/ModSecurity-native-c-cpp/.github/workflows/nginx-root-broker.yml@1651a59a82f08d76aafc8e818828b052dab2485c
+protected_broker_sha = 1651a59a82f08d76aafc8e818828b052dab2485c
+framework_sha        = dcc62efb5015d3d38032e925068a5f6e6445b3a2
+```
+
+- `nginx-root-broker.yml` in diesem Repository ist ein kleiner Einstieg. Root-Job und
+  Broker-Programm gehören dem Framework. Der Job verlangt, dass der Gitlink des
+  Broker-Commits und der Einstieg beide `framework_sha` auswählen.
+- Root startet den Broker nur über `ci/run-trusted-framework.py`. Dieses Skript
+  authentifiziert das Programm und führt es aus einer versiegelten Kopie aus.
+- Der geschützte Build bindet das PCRE2 der Distribution und setzt keinen
+  Laufzeitpfad. Der Broker lehnt Laufzeitpfade in der NGINX-Binärdatei, im Modul und in
+  libModSecurity ab.
+- Das Basisverzeichnis des Brokers und das Laufverzeichnis haben den Modus `0711`. Der
+  NGINX-Worker kann hindurch, sie aber nicht auflisten. Jedes Verzeichnis darunter
+  verweigert anderen Benutzern jeden Zugriff.
+- Eine neue Broker-Version braucht zwei Schritte: zuerst einen Commit auf `master`,
+  dessen Gitlink die Framework-Revision mit dem neuen Broker auswählt, dann einen
+  Caller, der diesen Commit pinnt.
+
+Die folgenden Abschnitte beschreiben den Vertrag und seine Geschichte. Commits, Pull
+Requests, Läufe und der Repository-Name `ModSecurity-conector` darin gehören zum
+abgelösten Repository.
+
 ## Unveränderliche Aufrufgrenze
 
-Dieser getrennte Caller-Repin-Patch aktualisiert den Caller auf den
+Ein früherer Caller-Repin-Patch stellte den Caller um auf den
 wiederverwendbaren Workflow mit dem exakten 40-stelligen Broker-Commit-SHA,
 der bereits vom geschützten Parent-`master` erreichbar ist:
 
