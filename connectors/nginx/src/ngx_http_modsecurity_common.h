@@ -304,6 +304,12 @@ typedef struct {
      * These are separate from successful P2 and the native audit-log state. */
     unsigned request_error_event_attempted:1;
     ngx_int_t request_error_status;
+    /* Status this connector ended the request with, 0 while it has not.
+     * NGINX can run the phases again for the same request (error_page,
+     * post_action); see ngx_http_modsecurity_served_again(). */
+    ngx_int_t ended_status;
+    /* The ended request has entered a named location since. */
+    unsigned ended_named:1;
     unsigned phase4_headers_checked:1;
     /* A terminal P3 processing error must remain terminal if NGINX invokes
      * the header filter again; intervention_triggered alone intentionally
@@ -340,6 +346,9 @@ typedef struct {
     unsigned native_response_body_eos:1;
     unsigned native_response_body_append_active:1;
     unsigned replacement_body_terminal_sent:1;
+    /* The page that answers an intervention went downstream with last_buf.
+     * Data that follows it is past the end of the response. */
+    unsigned intervention_page_sent:1;
     /* Calls into the native Engine; body buffers remain producer-owned. */
     uint64_t response_body_append_calls;
     /* Native P2 evidence for the optional completion event. bytes_retained
@@ -470,6 +479,15 @@ ngx_http_modsecurity_intervention_disposition(int ret, ngx_flag_t error_page)
 }
 
 
+/* A post_action pass keeps r->header_sent from the response before it, but
+ * sends nothing to the client: a status still ends that pass. */
+static ngx_inline ngx_uint_t
+ngx_http_modsecurity_response_sent(const ngx_http_request_t *r)
+{
+    return r->header_sent && !r->post_action;
+}
+
+
 typedef struct {
     void                      *pool;
     ModSecurity               *modsec;
@@ -506,6 +524,9 @@ struct ngx_http_modsecurity_conf_s {
     unsigned                   rules_configured:1;
 
     ngx_flag_t                 enable;
+    /* "modsecurity" is set in this location or an enclosing one, not only
+     * at the server or http level. */
+    ngx_flag_t                 enable_in_location;
     ngx_flag_t                 use_error_log;
     ngx_uint_t                 early_hints;
 #if defined(MODSECURITY_SANITY_CHECKS) && (MODSECURITY_SANITY_CHECKS)
@@ -541,6 +562,7 @@ int ngx_http_modsecurity_process_intervention (Transaction *transaction, ngx_htt
 ngx_int_t ngx_http_modsecurity_capture_request_body_intervention(ngx_http_request_t *r);
 ngx_http_modsecurity_ctx_t *ngx_http_modsecurity_create_ctx(ngx_http_request_t *r);
 ngx_http_modsecurity_ctx_t *ngx_http_modsecurity_get_module_ctx(ngx_http_request_t *r);
+void ngx_http_modsecurity_cleanup(void *data);
 ngx_int_t ngx_http_modsecurity_prepare_location(ngx_http_request_t *r,
     const ngx_http_modsecurity_conf_t *mcf);
 char *ngx_str_to_char(ngx_str_t a, ngx_pool_t *p);
@@ -772,6 +794,7 @@ ngx_int_t ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *i
 /* ngx_http_modsecurity_header_filter.c */
 ngx_int_t ngx_http_modsecurity_header_filter_init(void);
 ngx_int_t ngx_http_modsecurity_header_filter(ngx_http_request_t *r);
+ngx_uint_t ngx_http_modsecurity_cache_hit(const ngx_http_request_t *r);
 ngx_int_t ngx_http_modsecurity_send_redirect(ngx_http_request_t *r,
     ngx_http_modsecurity_ctx_t *ctx, ngx_int_t status);
 #if defined(MODSECURITY_SANITY_CHECKS) && (MODSECURITY_SANITY_CHECKS)
@@ -788,6 +811,7 @@ ngx_int_t ngx_http_modsecurity_log_request_contexts(ngx_http_request_t *r);
 
 /* ngx_http_modsecurity_access.c */
 ngx_int_t ngx_http_modsecurity_access_handler(ngx_http_request_t *r);
+ngx_int_t ngx_http_modsecurity_rewrite_handler(ngx_http_request_t *r);
 #if defined(nginx_version) && nginx_version >= 1013004
 ngx_int_t ngx_http_modsecurity_precontent_handler(ngx_http_request_t *r);
 #endif

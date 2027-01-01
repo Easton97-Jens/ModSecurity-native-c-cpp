@@ -891,3 +891,24 @@ Die fokussierte optionale C-Fixture ist
 produktive Funktionen mit simuliertem Hostzustand. Vollständiger nativer
 Hostbuild, H1/H2/H3-Verhalten und CI sind separate, noch nicht nachgewiesene
 Evidenz.
+
+## Selektive Sicherheitsübernahme v1.0.6
+
+Die beiden Sicherheitsänderungen von [Upstream v1.0.6](https://github.com/owasp-modsecurity/ModSecurity-nginx/releases/tag/v1.0.6)
+sind an den Parent-Transaktionsvertrag angepasst.
+
+- Eine vom Connector beendete Anfrage bleibt beendet, wenn NGINX die Phasen für
+  sie erneut ausführt. In einer benannten `error_page`-Location, in jeder
+  Location, zu der sie führt, und in einer `post_action`-Location wird die
+  Anfrage mit demselben Status und der eigenen Seite von NGINX erneut beendet.
+  Ein `error_page` auf eine URI liefert weiterhin die konfigurierte Seite, aber
+  ohne den Request-Body.
+- Für eine eigene Seite zu einem WAF-Block aus einer benannten Location muss
+  `modsecurity off` in dieser Location und in jeder Location stehen, zu der die
+  Anfrage weitergeht. `modsecurity off` auf Server- oder http-Ebene zählt nicht.
+  `return` in der benannten Location funktioniert ebenfalls weiterhin.
+- Daten nach dem Ende einer Antwort werden nicht mehr gesendet.
+- Ein `post_action`-Durchlauf sieht die HTTP-Version des Clients.
+- Eine Anfrage ohne Body, die durch einen internen Redirect aus einer Location
+  ohne Prüfung in eine geprüfte Location gelangt, wird nicht mehr mit 400
+  abgewiesen.

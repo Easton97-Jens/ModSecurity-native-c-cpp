@@ -876,7 +876,7 @@ ngx_http_modsecurity_prepare_response_encoding(ngx_http_request_t *r,
 
 /* A cached response is safe to continue after filter finalization only for
  * the current upstream, not an earlier cached X-Accel-Redirect. */
-static ngx_uint_t
+ngx_uint_t
 ngx_http_modsecurity_cache_hit(const ngx_http_request_t *r)
 {
 #if (NGX_HTTP_CACHE)

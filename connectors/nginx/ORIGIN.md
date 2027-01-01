@@ -395,3 +395,17 @@ The Parent port preserves numbered NGINX regex captures when a configured
 `modsecurity_transaction_id` evaluates a regex-backed variable. The import
 base and Parent transaction ID validation remain in effect. The source map
 records this individual port. [Upstream PR #460](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/460)
+
+## v1.0.6 advisory intake (2027-01-01)
+
+Source: [v1.0.6](https://github.com/owasp-modsecurity/ModSecurity-nginx/releases/tag/v1.0.6) at
+`a09a58221eff802d6afd61665fa248cc20a74152`, and the later `master` at
+`dee4cd8b291a3167e4578ae3f51e1e6a0541a74f`. The original import base remains
+unchanged. The source map records the individual ports.
+
+| Change | Parent disposition |
+| --- | --- |
+| GHSA-9mwg-4g8r-7jrf (`6554f54`) | Ported. An ended request is recognized by request, not by policy, in a rewrite, access or precontent handler, and is ended again. |
+| GHSA-9f3j-c4wv-h6jg (`88a312f`) | Ported. Data after the end of the response is dropped. |
+| PR #384, #456, #460 | Already present; the upstream tests of these changes pass. |
+| PR #395 (`modsecurity_response_body`, after v1.0.6) | Not imported: a feature, not a security change. |

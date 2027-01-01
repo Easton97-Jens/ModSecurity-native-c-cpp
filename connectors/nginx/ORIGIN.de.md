@@ -416,3 +416,17 @@ Die Parent-Übernahme erhält die nummerierten NGINX-Regex-Captures, wenn
 `modsecurity_transaction_id` eine Regex-basierte Variable auswertet.
 Die Importbasis und die Parent-Prüfung der Transaktions-ID gelten weiter.
 Die Herkunftsdatei dokumentiert diese einzelne Übernahme. [Upstream-PR #460](https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/460)
+
+## v1.0.6-Advisory-Übernahme (2027-01-01)
+
+Quelle: [v1.0.6](https://github.com/owasp-modsecurity/ModSecurity-nginx/releases/tag/v1.0.6) bei
+`a09a58221eff802d6afd61665fa248cc20a74152` und der spätere `master` bei
+`dee4cd8b291a3167e4578ae3f51e1e6a0541a74f`. Die ursprüngliche Importbasis
+bleibt unverändert. Die Herkunftsdatei dokumentiert die einzelnen Übernahmen.
+
+| Änderung | Parent-Disposition |
+| --- | --- |
+| GHSA-9mwg-4g8r-7jrf (`6554f54`) | Übernommen. Eine beendete Anfrage wird anhand der Anfrage statt der Policy in einem Rewrite-, Access- oder Precontent-Handler erkannt und erneut beendet. |
+| GHSA-9f3j-c4wv-h6jg (`88a312f`) | Übernommen. Daten nach dem Ende der Antwort werden verworfen. |
+| PR #384, #456, #460 | Bereits vorhanden; die Upstream-Tests dieser Änderungen bestehen. |
+| PR #395 (`modsecurity_response_body`, nach v1.0.6) | Nicht übernommen: eine Funktion, keine Sicherheitsänderung. |

@@ -597,6 +597,7 @@ ngx_http_modsecurity_phase4_fail_control(ngx_http_request_t *r,
         status = ctx->contract.error_class == MSCONNECTOR_TRANSACTION_ERROR_BODY_LIMIT
             ? NGX_HTTP_REQUEST_ENTITY_TOO_LARGE : NGX_HTTP_INTERNAL_SERVER_ERROR;
     }
+    ctx->ended_status = status;
     if (r->header_sent) {
         r->connection->error = 1;
     }
@@ -823,6 +824,63 @@ ngx_http_modsecurity_run_response_header_sanity_checks(
 }
 #endif
 
+/* Data after the end of the response. NGINX sends it when a header filter that
+ * runs before this connector replaced the response with a page of its own (a
+ * 412 for a failed If-Match or If-Unmodified-Since), the page could not be
+ * written at once, and the content handler goes on with the replaced body. No
+ * rule can see that data any more: drop it, and let the rest of the page go
+ * out. */
+static ngx_int_t
+ngx_http_modsecurity_drop_body_after_end(ngx_http_request_t *r, ngx_chain_t *in)
+{
+    ngx_log_debug0(NGX_LOG_DEBUG_HTTP, r->connection->log, 0,
+        "ModSecurity: dropping response body data");
+    for (ngx_chain_t *chain = in; chain != NULL; chain = chain->next) {
+        chain->buf->pos = chain->buf->last;
+        chain->buf->file_pos = chain->buf->file_last;
+    }
+    if (r->connection->buffered) {
+        return ngx_http_next_body_filter(r, NULL);
+    }
+    return NGX_OK;
+}
+
+/* The 412 page above has ended, but the content handler still waits in
+ * ngx_http_send_header(). Let it stop there, as for HEAD, instead of reading
+ * the replaced body. Only NGINX's own content phase handlers and a cache hit
+ * are known to stop on r->header_only. */
+static void
+ngx_http_modsecurity_header_only_after_page(ngx_http_request_t *r)
+{
+    if (r->filter_finalize &&
+        r->headers_out.status == NGX_HTTP_PRECONDITION_FAILED &&
+        (r->content_handler == NULL || ngx_http_modsecurity_cache_hit(r))) {
+        ngx_log_debug0(NGX_LOG_DEBUG_HTTP, r->connection->log, 0,
+            "ModSecurity: replaced response ended, header only");
+        r->header_only = 1;
+    }
+}
+
+/* The page that answers an intervention is not inspected. */
+static ngx_int_t
+ngx_http_modsecurity_forward_intervention_page(ngx_http_request_t *r,
+    ngx_http_modsecurity_ctx_t *ctx, ngx_chain_t *in)
+{
+    ngx_int_t rc;
+
+    for (const ngx_chain_t *chain = in; chain != NULL; chain = chain->next) {
+        if (chain->buf->last_buf) {
+            ctx->intervention_page_sent = 1;
+            break;
+        }
+    }
+    rc = ngx_http_next_body_filter(r, in);
+    if (ctx->intervention_page_sent) {
+        ngx_http_modsecurity_header_only_after_page(r);
+    }
+    return rc;
+}
+
 static ngx_int_t
 ngx_http_modsecurity_prepare_response_body_filter(ngx_http_request_t *r,
     const ngx_chain_t *in, ngx_http_modsecurity_ctx_t **context)
@@ -853,7 +911,8 @@ ngx_http_modsecurity_prepare_response_body_filter(ngx_http_request_t *r,
         return NGX_DECLINED;
     }
     if (ctx->intervention_triggered || ctx->phase4_processed) {
-        return NGX_DECLINED;
+        *context = ctx;
+        return NGX_ABORT;
     }
     if (ngx_http_modsecurity_validate_response_mapper_once(r, ctx) != NGX_OK) {
         return NGX_ERROR;
@@ -962,10 +1021,18 @@ ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
     if (status == NGX_DECLINED) {
         return ngx_http_next_body_filter(r, in);
     }
+    if (status == NGX_ABORT) {
+        return ctx->intervention_triggered && !ctx->intervention_page_sent
+            ? ngx_http_modsecurity_forward_intervention_page(r, ctx, in)
+            : ngx_http_modsecurity_drop_body_after_end(r, in);
+    }
     if (status != NGX_OK) {
         return status;
     }
     status = ngx_http_modsecurity_process_response_body_chain(r, in, ctx);
+    if (ctx->phase4_processed) {
+        ngx_http_modsecurity_header_only_after_page(r);
+    }
     if (status > NGX_OK && !r->header_sent) {
         /* A later header filter may delay commitment. In that case the
          * native rule can still replace the response in every P4 mode. */
