@@ -30,7 +30,6 @@ Der veröffentlichte 10000-Slot-Lauf verwendet H1-GET mit kleinen eindeutigen An
 | 1 | [Nachweislauf für NGINX aufzeichnen](#1-nachweislauf-für-nginx-aufzeichnen) | Hoch |
 | 2 | [Tests für HTTP/2, HTTP/3 und den Live-Betrieb in das Framework bringen](#2-tests-für-http2-http3-und-den-live-betrieb-in-das-framework-bringen) | Hoch |
 | 3 | [Lasttests durchführen](#3-lasttests-durchführen) | Mittel |
-| 4 | [Fehlschlagende NGINX-Testmodule reparieren oder entfernen](#4-fehlschlagende-nginx-testmodule-reparieren-oder-entfernen) | Mittel |
 | 5 | [Capability-Flags für Audit-Log und Reload ergänzen](#5-capability-flags-für-audit-log-und-reload-ergänzen) | Niedrig |
 
 ## Erledigt
@@ -62,6 +61,8 @@ Alle genannten Prüfungen sind bestanden.
 
 Code und Build:
 
+- [x] Die 26 fehlschlagenden NGINX-Testmodule beweisen wieder ihren Vertrag. Sie
+  wurden im [Framework-Pull-Request 9](https://github.com/Easton97-Jens/ModSecurity-native-test-framework/pull/9) repariert.
 - [x] Das dynamische Modul ist der [unterstützte
   Build](../../docs/build/compilers/nginx.de.md). `config` behält einen
   statischen Zweig für die Body-Puffer-Testhilfe.
@@ -166,33 +167,6 @@ NGINX 1.31.11 / ModSecurity 3.0.18 / OpenSSL 3.5.5; H1-GET, kleine eindeutige Bo
 
 **Erledigt, wenn:** Keine Anfrage bekommt eine falsche Entscheidung, Speicher und Deskriptoren gehen nach der Last auf den Ausgangswert zurück, und die Zahlen sind dokumentiert. Die ausgeführte Matrix allein schließt diese Bedingung nicht.
 
-
-### 4. Fehlschlagende NGINX-Testmodule reparieren oder entfernen
-
-**Warum:** NGINX hat die meisten Testmodule. Einige erwarten einen älteren
-Quelltext, andere brauchen die geschützte CI-Umgebung.
-
-**Stand:** Die priorisierten Module für Upstream-Sicherheit und technische P3-Quellen bestanden ihre ausgewählten Quell-/Kompilationsprüfungen. Dies qualifiziert nicht jedes aufbewahrte historische NGINX-Modul.
-
-**Schritte:**
-
-- [ ] Jedes Modul nach Ursache einordnen: Produkt entfernt, Quelltext geändert
-  oder besondere Umgebung nötig.
-- [ ] Mit `test_nginx_upstream_security_contract` und
-  `test_nginx_p3_technical_source` beginnen, weil sie sicherheitsrelevanten
-  Quellcode prüfen.
-- [ ] Tests für vorhandenen Code an das heutige Verhalten anpassen, ohne sie
-  abzuschwächen.
-- [ ] Einen Test nur löschen, wenn sein Produkt nicht mehr existiert, und den
-  Grund im Pull Request nennen.
-- [ ] Module, die eine besondere Umgebung brauchen, mit einer klaren Meldung
-  überspringen lassen.
-
-**Dateien:** Framework:
-`connector_suite/modsecurity_connector_tests/test_*nginx*.py`
-
-**Erledigt, wenn:** Jedes NGINX-Modul besteht oder wird mit Begründung
-übersprungen.
 
 ### 5. Capability-Flags für Audit-Log und Reload ergänzen
 

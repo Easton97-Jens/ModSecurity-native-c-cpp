@@ -27,7 +27,6 @@ The published 10000-slot run uses H1 GET with small unique responses and a delib
 | 2 | [Accept rules directly in the HAProxy configuration](#2-accept-rules-directly-in-the-haproxy-configuration) | Medium |
 | 3 | [Move the live test into the Framework](#3-move-the-live-test-into-the-framework) | Medium |
 | 5 | [Run load tests](#5-run-load-tests) | Medium |
-| 6 | [Repair or remove failing HAProxy test modules](#6-repair-or-remove-failing-haproxy-test-modules) | Medium |
 | 7 | [Correct an outdated capability reason](#7-correct-an-outdated-capability-reason) | Low |
 | 8 | [Add capability flags for audit log and reload](#8-add-capability-flags-for-audit-log-and-reload) | Low |
 
@@ -60,6 +59,8 @@ libModSecurity 3.0.18. All listed checks passed.
 
 Code and build:
 
+- [x] The 5 failing HAProxy test modules prove their contract again. They were
+  repaired in [Framework pull request 9](https://github.com/Easton97-Jens/ModSecurity-native-test-framework/pull/9).
 - [x] The version-checked HTX overlay and the libModSecurity binding are the
   only product path in the host.
 - [x] `haproxy -c` loads the rules file and reports a broken rule.
@@ -184,30 +185,6 @@ as an artifact.
 
 **Done when:** No request gets a wrong decision, memory and descriptors return to their starting level after the load, and the numbers are documented. Executing the matrix alone does not close this condition.
 
-
-### 6. Repair or remove failing HAProxy test modules
-
-**Why:** Many of these modules test the external SPOP agent, which no longer
-exists. They hide the failures that matter.
-
-**State:** Native H2 observer/reader contracts are repaired; the P4-mode module retains all eleven native methods while removing retired SPOP/companion branches. Other historical modules still need an explicit disposition.
-
-**Steps:**
-
-- [ ] Sort each module by cause: product removed, source text changed, or
-  special environment needed.
-- [ ] Delete the SPOP modules, for example `test_haproxy_spop_h1_dispatch`,
-  together with their fixtures.
-- [ ] Adapt tests of code that still exists to the current behavior, without
-  weakening them.
-- [ ] Delete a test only when its product no longer exists, and give the reason
-  in the pull request.
-- [ ] Make modules that need a special environment skip with a clear message.
-
-**Files:** Framework:
-`connector_suite/modsecurity_connector_tests/test_*haproxy*.py`
-
-**Done when:** Every HAProxy module passes or skips with a stated reason.
 
 ### 7. Correct an outdated capability reason
 
