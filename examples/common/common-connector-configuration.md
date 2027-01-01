@@ -19,7 +19,7 @@ This is the complete current `key=value` parser surface of `common/runtime/mscon
 | [`max_header_value_size`](#max-header-value-size) | Common Runtime | positive decimal bytes | no | 8192 | Common Runtime key=value file | Bounds each header-value size. |
 | [`max_total_header_bytes`](#max-total-header-bytes) | Common Runtime | positive decimal bytes | no | 65536 | Common Runtime key=value file | Bounds total header bytes. |
 | [`phase4_event_log`](#phase4-event-log) | Common Runtime | path alias | no | none | Common Runtime key=value file | Alias for event_path. |
-| [`phase4_mode`](#phase4-mode) | Common Runtime | enum | no | off | Common Runtime key=value file | Stores the P4 policy for a response above 64 KiB. The native lighttpd plugin holds a smaller response until P4 has decided, so the mode does not change its result. Common alone owns no host abort primitive. |
+| [`phase4_mode`](#phase4-mode) | Common Runtime | enum | no | off | Common Runtime key=value file | Stores the late P4 policy. Common alone owns no host abort primitive. |
 | [`request_body_mode`](#request-body-mode) | Common Runtime | enum | no | buffered | Common Runtime key=value file | Selects the Common request-body handling mode; a particular host may support only a subset. |
 | [`response_body_mode`](#response-body-mode) | Common Runtime | enum | no | none | Common Runtime key=value file | Selects the Common response-body handling mode; a particular host may support only a subset. |
 | [`rules_file`](#rules-file) | Common Runtime | path | no | none | Common Runtime key=value file | Loads rules from a local file. |
@@ -642,7 +642,7 @@ Limits bound resource use. Alias for event_path.
 
 ### Short description
 
-Stores the P4 policy for a response above 64 KiB. The native lighttpd plugin holds a smaller response until P4 has decided, so the mode does not change its result. Common alone owns no host abort primitive.
+Stores the late P4 policy. Common alone owns no host abort primitive.
 
 ### Syntax
 
@@ -676,7 +676,7 @@ Merge: When a host uses msconnector_config, scalar child values override parent 
 
 See runtime effect; body modes affect P2 and P4, header limits affect P1 and P3.
 
-Stores the P4 policy for a response above 64 KiB. The native lighttpd plugin holds a smaller response until P4 has decided, so the mode does not change its result. Common alone owns no host abort primitive.
+Stores the late P4 policy. Common alone owns no host abort primitive.
 
 ### Validation and errors
 
@@ -690,7 +690,7 @@ Source-backed example: [examples/lighttpd/patched/safe/msconnector-runtime.conf]
 
 ### Safety and operations
 
-Limits bound resource use. Stores the P4 policy for a response above 64 KiB. The native lighttpd plugin holds a smaller response until P4 has decided, so the mode does not change its result. Common alone owns no host abort primitive.
+Limits bound resource use. Stores the late P4 policy. Common alone owns no host abort primitive.
 
 <a id="request-body-mode"></a>
 ## `request_body_mode`

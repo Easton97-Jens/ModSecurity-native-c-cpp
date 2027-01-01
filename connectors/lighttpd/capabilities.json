@@ -51,11 +51,11 @@
     },
     "response_body_buffered": {
       "state": "not_implemented",
-      "reason": "The native module accepts response_body_mode=none or streaming and rejects buffered. Borrowed entity ranges and a bounded 64 KiB hold do not implement Common BUFFERED whole-response mode; response inspection is available through the streaming path."
+      "reason": "The native module accepts response_body_mode=none or streaming and rejects buffered. Borrowed entity ranges do not implement Common BUFFERED whole-response mode; response inspection is available through the streaming path."
     },
     "response_body_streaming": {
       "state": "implemented_not_asserted",
-      "reason": "The patched core passes each range of the response body before transfer framing. A response is held up to 64 KiB; a larger one is forwarded while it is inspected. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
+      "reason": "The patched core passes each range of the response body before transfer framing. Each range is forwarded once it was inspected. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "phase1": {
       "state": "implemented_not_asserted",
@@ -79,7 +79,7 @@
     },
     "phase4_pre_commit_deny": {
       "state": "implemented_not_asserted",
-      "reason": "A response of up to 64 KiB is held until Phase 4 is decided, so the status or redirect of the rule replaces it before commitment. Streaming media types are exempt. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
+      "reason": "Nothing is held back for the decision. With server.stream-response-body = 0, the lighttpd default, the host collects the response and the status or redirect of the rule replaces it. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "late_intervention": {
       "state": "implemented_not_asserted",
@@ -151,7 +151,7 @@
     },
     "phase4_end_of_stream_evaluation": {
       "state": "implemented_not_asserted",
-      "reason": "Phase 4 finishes exactly once at the end of the response, before a held response is released. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
+      "reason": "Phase 4 finishes exactly once at the end of the response. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "content_type_scope": {
       "state": "implemented_not_asserted",
@@ -171,11 +171,11 @@
     },
     "no_full_response_buffering": {
       "state": "implemented_not_asserted",
-      "reason": "The connector holds at most 64 KiB until Phase 4 is decided and forwards a larger response while it is inspected. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
+      "reason": "The connector adds no response buffer. With server.stream-response-body = 0 the host itself collects the response. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "first_byte_before_response_end": {
       "state": "implemented_not_asserted",
-      "reason": "A response larger than 64 KiB and an event stream reach the client before the backend has ended them. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
+      "reason": "A response that the backend sends in parts reaches the client before the backend has ended it. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "http1_content_length": {
       "state": "implemented_not_asserted",
@@ -255,15 +255,15 @@
     },
     "protocol_no_full_response_buffering": {
       "state": "not_implemented",
-      "reason": "The patched HTTP/2 entity hook exists, but no maintained negotiated-HTTP/2 no-full-buffer witness is implemented. The bounded 64 KiB hold and focused H1 prefix evidence do not replace that protocol-scoped proof; lighttpd offers no HTTP/3 host path."
+      "reason": "The patched HTTP/2 entity hook exists, but no maintained negotiated-HTTP/2 no-full-buffer witness is implemented. Focused H1 prefix evidence does not replace that protocol-scoped proof; lighttpd offers no HTTP/3 host path."
     },
     "client_abort": {
       "state": "implemented_not_asserted",
-      "reason": "When the client disconnects during a request body, a held response, or a large response, the transaction ends and its descriptors are released. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
+      "reason": "When the client disconnects during a request body or a response, the transaction ends and its descriptors are released. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
     },
     "upstream_abort": {
       "state": "implemented_not_asserted",
-      "reason": "When the backend ends a held response too early, the client receives 502. A local live test on lighttpd 1.4.85 passed; no canonical run evidence is attached."
+      "reason": "When the backend ends a response too early, the client receives 502 while nothing was sent, and the started response is cut off otherwise. Canonical evidence for this revision is pending."
     },
     "response_body_decompression": {
       "state": "not_implemented",

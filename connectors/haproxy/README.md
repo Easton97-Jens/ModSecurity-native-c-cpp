@@ -24,20 +24,17 @@ in [ORIGIN](ORIGIN.md) and
 
 ## Phase-4 result by response type
 
-An ordinary response of up to 64 KiB waits for a successful Phase-4 EOS
-decision. For a healthy rule match, Safe logs the match and delivers the original
-response; Strict withholds the original and closes the entire client connection,
-including neighbouring HTTP/2 or HTTP/3 streams. Off applies the native status
-or redirect. Native Reject and processing failures remain mandatory failures in
-every mode. Larger or exempt streaming responses retain their documented late
-handling. The table, exceptions, and error statuses are in
+The connector holds no response back. Headers and body go to the client as the
+host delivers them, and Phase 4 is decided at the end of the body. The
+headers are forwarded after Phase 3, so the response has always started by then.
+Safe then delivers the original response and logs the match. Off and Strict cut
+the response off: HTTP/1 closes the connection, and HTTP/2 or HTTP/3 resets only
+the affected stream. Native Reject and processing failures are enforced in every
+mode. The table and the error cases are in
 [What the client sees when a Phase-4 rule matches](../../docs/phase4-response-result.md).
 
 On HAProxy:
 
-- Set `tune.bufsize` to at least `81920`. The held response waits in this
-  buffer together with its headers. HAProxy prints a warning at startup when
-  the value is smaller, and then releases every response that does not fit.
 - To keep a request away from the backend until Phase 2 is decided, set
   `option http-buffer-request` in the proxy and `request-body-mode buffered` on
   the filter. The example configurations do this. Complete requests that fit

@@ -26,6 +26,5 @@
 
 
 apr_status_t msc_cleanup_request_transaction(void *data);
-void msc_discard_response_brigade(msc_t *msr);
 
 #endif  /* _SRC_MSC_UTILS__ */

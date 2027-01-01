@@ -60,8 +60,8 @@ status 403, a raw NULL redirect URL and no rule ID; log prose is not a signal.
 `ProcessPartial`, a rule intervention at EOS and an engine error remain distinct.
 After prior FLUSH/body commitment Apache seals the output and aborts in every
 mode, including Safe; it retains the native status and first cause without
-claiming a second HTTP response. Only a healthy, completed P4 rule intervention with an already committed or
-ordinary complete small held response qualifies for the optional-event exception in the
+claiming a second HTTP response. Only a healthy, completed P4 rule intervention with an already committed
+response qualifies for the optional-event exception in the
 [shared transaction contract](../common/docs/transaction-phase-contract.md#optional-late-safe-rule-events).
 
 Builds and component contracts do not establish complete hosted HTTP/1–HTTP/3,
