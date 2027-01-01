@@ -713,11 +713,8 @@ ngx_http_modsecurity_process_intervention (Transaction *transaction, ngx_http_re
 
     dd("processing intervention");
 
-    if (r == NULL) {
-        result = NGX_ERROR;
-        goto cleanup;
-    }
-    ctx = ngx_http_modsecurity_get_module_ctx(r);
+    /* Without a context the collection fails, and nothing below uses r. */
+    ctx = r != NULL ? ngx_http_modsecurity_get_module_ctx(r) : NULL;
     native_result = ngx_http_modsecurity_collect_native_intervention(transaction,
         ctx, &intervention);
     if (native_result == NGX_ERROR) {

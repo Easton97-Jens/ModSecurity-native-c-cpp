@@ -303,11 +303,13 @@ typedef struct {
     /* Request failures retain their first host result and one event attempt.
      * These are separate from successful P2 and the native audit-log state. */
     unsigned request_error_event_attempted:1;
-    ngx_int_t request_error_status;
-    /* Status this connector ended the request with, 0 while it has not.
-     * NGINX can run the phases again for the same request (error_page,
-     * post_action); see ngx_http_modsecurity_served_again(). */
-    ngx_int_t ended_status;
+    struct {
+        ngx_int_t request_error_status;
+        /* Status this connector ended the request with, 0 while it has not.
+         * NGINX can run the phases again for the same request (error_page,
+         * post_action); see ngx_http_modsecurity_served_again(). */
+        ngx_int_t ended_status;
+    };
     /* The ended request has entered a named location since. */
     unsigned ended_named:1;
     unsigned phase4_headers_checked:1;
