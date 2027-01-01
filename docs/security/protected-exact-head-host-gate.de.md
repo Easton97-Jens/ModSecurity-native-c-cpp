@@ -80,11 +80,11 @@ Framework-Workflow `connector-protected-nginx-exact-head.yml`. Der Parent
 behält den kleinen Dispatch-Entrypoint
 `run-protected-nginx-exact-head.yml` mit exaktem Framework-Commit-Pin.
 Prüfungen für geschützten Branch, Akteur, Environment, Runner, Manifeste und
-Artefakte bleiben im aufgerufenen Workflow erhalten. Historische
-NGINX-Root-Broker-Aufrufer behalten ihre unveränderlichen Verträge für Parent
-`8ae707d72f1a8acb25d239e55e28a73cbc7522b1` und Framework
-`99a7985c1be92a2297b1b59208f64df6768f2cbf`. Diese historischen Aufrufe
-qualifizieren die migrierte Quellrevision nicht.
+Artefakte bleiben im aufgerufenen Workflow erhalten. Der
+NGINX-Root-Broker-Aufrufer pinnt ein eigenes Paar aus Connector- und
+Framework-Commit, siehe
+[Vertrauenswürdiger NGINX-Root-Broker](trusted-nginx-root-broker.de.md). Dieser
+Aufruf qualifiziert diese Quellrevision nicht.
 
 Die Installation und das Verhalten des Host-Bootstraps können aus einem
 normalen Checkout nicht nachgewiesen werden. Ein geschützter Exact-Head-Lauf

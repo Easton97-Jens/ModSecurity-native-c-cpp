@@ -9,9 +9,35 @@ command runner: PR #240 code, Framework scripts from a PR checkout, caller
 shell fragments, configuration/rule files, CRS paths, binaries, modules, and
 generated environment files never run as host root.
 
+## Current binding
+
+The caller of this repository pins the following pair:
+
+```text
+uses                 = Easton97-Jens/ModSecurity-native-c-cpp/.github/workflows/nginx-root-broker.yml@1651a59a82f08d76aafc8e818828b052dab2485c
+protected_broker_sha = 1651a59a82f08d76aafc8e818828b052dab2485c
+framework_sha        = dcc62efb5015d3d38032e925068a5f6e6445b3a2
+```
+
+- `nginx-root-broker.yml` in this repository is a small entrypoint. The root job and
+  the broker program belong to the Framework. The job requires that the gitlink of the
+  broker commit and the entrypoint both select `framework_sha`.
+- Root starts the broker only through `ci/run-trusted-framework.py`, which
+  authenticates the program and runs it from a sealed copy.
+- The protected build links the PCRE2 of the distribution and sets no run path. The
+  broker rejects run paths in the NGINX binary, the module and libModSecurity.
+- The broker base directory and the run directory have mode `0711`, so the NGINX worker
+  can pass through them without listing them. Every directory below denies other users
+  any access.
+- A new broker version needs two steps: first a commit on `master` whose gitlink selects
+  the Framework revision with the new broker, then a caller that pins this commit.
+
+The sections below describe the contract and its history. Commits, pull requests, runs
+and the repository name `ModSecurity-conector` in them belong to the retired repository.
+
 ## Immutable invocation boundary
 
-This separate caller-repin patch updates the caller to use the
+An earlier caller-repin patch updated the caller to use the
 reusable workflow at the exact 40-character broker commit SHA already reachable
 from protected Parent `master`:
 

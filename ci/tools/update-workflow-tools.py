@@ -84,11 +84,6 @@ REMOTE_WORKFLOW_USE = re.compile(
     re.ASCII,
 )
 PARENT_REPOSITORY = "Easton97-Jens/ModSecurity-native-c-cpp"
-LEGACY_PROTECTED_NGINX_BROKER_REPOSITORY = "Easton97-Jens/ModSecurity-conector"
-LEGACY_PROTECTED_NGINX_BROKER_REFERENCE = (
-    "Easton97-Jens/ModSecurity-conector/.github/workflows/"
-    "nginx-root-broker.yml@8ae707d72f1a8acb25d239e55e28a73cbc7522b1"
-)
 FRAMEWORK_REPOSITORY = "Easton97-Jens/ModSecurity-native-test-framework"
 LEGACY_FRAMEWORK_REPOSITORY = "Easton97-Jens/ModSecurity-test-Framework"
 FRAMEWORK_RELATIVE_PATH = "modules/ModSecurity-test-Framework"
@@ -636,13 +631,6 @@ def managed_workflow_action_name(
         raise UpdateError(
             f"{description} uses a non-immutable remote Action reference: {value!r}"
         )
-    if name == LEGACY_PROTECTED_NGINX_BROKER_REPOSITORY:
-        if value != LEGACY_PROTECTED_NGINX_BROKER_REFERENCE:
-            raise UpdateError(
-                f"{description} uses an unsupported legacy protected broker target: {value!r}"
-            )
-        # This immutable historical broker is not an ordinary managed Action.
-        return None
     if name == PARENT_REPOSITORY:
         if not suffix.startswith(PARENT_REUSABLE_WORKFLOW_PREFIX):
             raise UpdateError(
@@ -1758,9 +1746,6 @@ def action_reference_patterns(
     name: str, baseline: dict[str, Any]
 ) -> tuple[re.Pattern[str], re.Pattern[str], re.Pattern[str]]:
     """Build reviewed source and replacement patterns for one Action record."""
-
-    if name == LEGACY_PROTECTED_NGINX_BROKER_REPOSITORY:
-        raise UpdateError("protected legacy broker references are not managed Action pins")
 
     accepted_comment = action_comment_pattern(name, baseline)
     prefix = (

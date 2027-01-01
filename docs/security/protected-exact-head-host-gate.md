@@ -72,10 +72,10 @@ Current workflow orchestration lives in the Framework reusable workflow
 `connector-protected-nginx-exact-head.yml`; the Parent retains its small
 `run-protected-nginx-exact-head.yml` dispatch entrypoint with an exact Framework
 commit pin. Protected branch, actor, environment, runner, manifest and artifact
-guards remain in the called workflow. Historical NGINX root-broker callers
-retain their immutable Parent `8ae707d72f1a8acb25d239e55e28a73cbc7522b1` and
-Framework `99a7985c1be92a2297b1b59208f64df6768f2cbf` contracts. These historical
-calls do not qualify the migrated source revision.
+guards remain in the called workflow. The NGINX root-broker caller pins
+its own pair of Connector and Framework commits, see
+[Trusted NGINX root broker](trusted-nginx-root-broker.md). That call does not
+qualify this source revision.
 
 This repository cannot prove installation or behavior of the host bootstrap
 from a normal checkout. A protected exact-head run therefore requires a
