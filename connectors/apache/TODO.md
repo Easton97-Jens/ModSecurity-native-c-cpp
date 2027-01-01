@@ -8,7 +8,21 @@ The [README table](../../README.md#what-each-connector-can-do) compares all
 four connectors. This page describes each open task for Apache: why it matters,
 how far it is, what has to be done, and when it is finished.
 
-## Current maintenance status (2026-12-30 UTC)
+<!-- release-retest-metrics -->
+## Retest qualification (2027-01-01 UTC)
+
+**Current load evidence:** All six profiles for this connector pass independent recounting: `safe`, `strict`, `off`, without CRS and with CRS PL1; each 600 real seconds with 10000 continuously renewed client slots. There are 1651647 correct measured requests, no request errors, unexpected 5xx, OOM or worker changes. Tested quota for the complete group including client, backend and proof processing: 6 GiB; highest peak 4.018 GiB. This is not a minimum connector requirement.
+
+**Source binding and scope:** Load measurements retain Native `3670f849d775b8f8b73074aa295b15ba2c86966c` and Framework `f4437881f8b539a1892f92154a00518d5ae35d65` as the actual tested tuple. [SOURCE-LOCK.json](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.2.0/SOURCE-LOCK.json) records applicability to the released product code. The [common readiness report](../../reports/current/readiness.md) records current selected-core qualification and its actual run ID; the steps below define its completion conditions.
+
+**Interpretation:** H1 GET with unique small responses, an intentional ten-second backend delay and continuously renewed slots. P95/P99 include that delay and are not pure connector latency. Open backend requests are observed separately from slots. Earlier unsuccessful or aborted attempts remain unqualified; their verdicts are not replaced. Raw receipts stay private.
+
+**Resource recovery:** After 60 idle seconds the combined cold-start condition is observed in 0/6 profiles: descriptors 6/6, RSS sum 0/6. RSS sums can count shared pages more than once. These observations are separate from passed 600-second profiles; the original broader recovery condition and historical comparison matrix are not marked complete by implication.
+
+[Verified load summary](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.2.0/LOADTEST-10000-600s.md), [JSON values](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.2.0/LOADTEST-10000-600s.json), [CSV](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.2.0/LOADTEST-10000-600s.csv) and [checksums](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.2.0/SHA256SUMS) belong to qualification of `v0.2.0`. v0.1.0 remains an unchanged historical release.
+
+<a id="current-maintenance-status-2026-12-30-utc"></a>
+## Historical v0.1.0 qualification (2026-12-30 UTC)
 
 Qualified release: [v0.1.0](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/tag/v0.1.0), Native `aeff626f387fa9dc577f9f41cc4457329cdf2471`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`. The final integrated product revision is qualified; old `07c5dbe` candidate and pending Framework follow-up descriptions are superseded. The default selection remains 66 executions / 100 cases; this documentation update does not promote capability flags.
 
@@ -19,7 +33,7 @@ The [qualification report](https://github.com/Easton97-Jens/ModSecurity-native-c
 The published 10000-slot run uses H1 GET with small unique responses and a deliberate ten-second backend delay. The additional H1/H2c comparison matrix has now executed; its actual scope, remaining unqualified cells, resource recovery and publication are recorded in the load-test section below. Canonical promotion and remaining functional tasks stay separate.
 
 
-## Overview of open work
+## Task overview
 
 | No. | Task | Priority |
 | --- | --- | --- |
@@ -64,27 +78,28 @@ Code and build:
 - [x] License of the imported code: Apache-2.0, recorded per file in
   [ORIGIN.md](ORIGIN.md) and `SOURCE_MAP.json`. Check each further import.
 
-## Open tasks in detail
+## Tasks in detail
 
 ### 1. Record the evidence run for Apache
 
-**Why:** Canonical runtime evidence must identify the actual native host profile, selected cases, source revisions and run. A valid failure report is not a passed host qualification.
+**Why:** Evidence must name the actual native host profile, selected cases, source revisions and run. A valid failure report is not a passed host qualification.
 
-**State:** The maintained native H1 run `native-master038-h1-v1` passes 21/21 selected cases and verifies 22 capability names; `full-lifecycle-apache` and the same-run `evidence-check-apache` both exit 0. No selected case failed or was blocked. The aggregate evidence report awaits the other connectors. Native source `038077dc24774dbd3a331b83dddde1b851c18609`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`.
+**Completion status:** The [current readiness report](../../reports/current/readiness.md) is the common status source for the selected core of all four connectors. It names the revision and run ID actually checked. A `status=none` or `status=stale` stamp is not a current runtime promotion. This keeps the outcome from depending on four separately maintained copies of the same result counts.
 
-**Compatibility history and claim boundary:** `make no-crs-baseline-apache` was executed with `NO_CRS_RUN_ID=canonical-master038-v1`; this generic compatibility attempt is not the selected native host qualification. `NOT_EXECUTED` (NOT EXECUTED) means an obligation was not executed in the recorded selection. The source state `implemented_not_asserted` means implementation without a matching runtime assertion. Neither status counts as PASS; only the recorded verified cases may support a runtime claim.
+**Profile and procedure:** The selected integration is `native-httpd-module`. Prerequisites are clean pinned sources, managed build requirements and explicitly selected external test storage (`TEST_STORAGE_ROOT`, build/cache/runtime/evidence roots).
 
-**Steps:**
+1. Run `ON_DEMAND_TESTS=1 NO_CRS_RUN_ID=<run-id> make full-lifecycle-apache`. Missing prerequisites and exit code 77 do not count as passing.
+2. Run `NO_CRS_RUN_ID=<run-id> make evidence-check-apache` for the same run. Retain the complete artifacts under `EVIDENCE_ROOT`. A successful validator alone cannot turn failed or blocked cases into PASS.
+3. Use the same explicit run ID for all four connectors and pass `make check-four-native-core-completion`.
+4. Generate `make capabilities-all-connectors-evidence` with `CAPABILITY_REPORT_RUN_ID=<run-id>` and `CAPABILITY_REPORT_EVIDENCE_ROOT`. Only `capabilities_verified` actually supported by that run may be promoted in this disposable report view. The checked-in capability catalog stays unchanged.
 
-- [x] Retain the actual generic attempt and its failure/blocker instead of labeling it not executed or passed.
-- [x] Complete the pinned native build and profile prerequisites in clean sources and explicitly selected external test storage (`TEST_STORAGE_ROOT`, build/cache/runtime/evidence roots).
-- [x] Run `ON_DEMAND_TESTS=1 NO_CRS_RUN_ID=native-master038-h1-v1 make full-lifecycle-apache`. Missing prerequisites and exit code 77 do not count as a pass.
-- [x] Run `NO_CRS_RUN_ID=native-master038-h1-v1 make evidence-check-apache` and retain the complete artifacts under `EVIDENCE_ROOT`. Validator success alone does not turn failed/blocked cases into PASS.
-- [ ] After all four matching runs validate, generate `make capabilities-all-connectors-evidence` with explicit `CAPABILITY_REPORT_RUN_ID` and `CAPABILITY_REPORT_EVIDENCE_ROOT`. Promote only the run's actual `capabilities_verified` in this disposable report view.
+**Compatibility route:** `make no-crs-baseline-apache` remains a compatibility/smoke route and does not replace the selected full-lifecycle run. `NOT EXECUTED` and `NOT_EXECUTED` mean not run and never count as PASS.
+
+**Historical attempts:** The generic compatibility attempt `canonical-master038-v1` was not selected native host qualification. The previously documented native run `native-master038-h1-v1` (Native `038077dc24774dbd3a331b83dddde1b851c18609`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`): 21/21 selected cases passed. Earlier failures and partial reports remain retained; a fresh run does not rewrite their verdicts. `NOT_EXECUTED` means not run, and `implemented_not_asserted` means implemented without a matching runtime assertion. Neither status counts as PASS.
 
 **Files:** [`capabilities.json`](capabilities.json); Framework: `connector_suite/connector.mk`, `ci/checks/catalog/no_crs_baseline.py`, `connector_suite/modsecurity_connector_ci/evidence/collectors/connector_capabilities.py`.
 
-**Done when:** The selected native H1 obligations pass for the recorded revision, the same-run full artifact validation passes, and every promoted report flag names that run. The checked-in capability catalog remains source-contract-only; broader protocols, audit and reload require their own evidence.
+**Done when:** The selected native H1 obligations and complete artifact validation pass for the same run, the joint core check passes, and every promoted report flag names that run. Extended catalog cases, other protocols, audit and reload need their own evidence. Raw receipts remain private; published summaries name their actual scope.
 
 ### 2. Move the live test into the Framework
 
@@ -111,9 +126,11 @@ as an artifact.
 
 ### 3. Run load tests
 
+**Fresh 600-second qualification (2027-01-01):** The six current 10000-slot profiles pass independent verification (1651647 correct measured requests). Their [individual values](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.2.0/LOADTEST-10000-600s.json) belong to a separate source tuple and do not replace the older 288-cell comparison matrix. The combined cold-start condition is observed after 60 seconds in 0/6 profiles; descriptors 6/6, RSS sum 0/6. The broader task remains open where its conditions lack evidence.
+
 **Why:** The six published H1 duration profiles with 10000 continuously renewed slots retain their own scope. The comparison matrix now executed measures different protocols, response sizes and host layouts.
 
-**State:** All 108 planned comparison cells for this connector have executed: 108 PASS, 0 not qualified. The 6485689 correct window receipts of passing cells have been independently recounted. Overall matrix: 285/288 PASS, three unqualified cells. Original attempts are retained. The original memory/descriptor return-to-baseline condition is not yet fully established; this task remains open. The reviewed comparison report and sanitized original evidence are published with explicit INCOMPLETE qualification.
+**Historical comparison:** All 108 planned comparison cells for this connector have executed: 108 PASS, 0 not qualified. The 6485689 correct window receipts of passing cells have been independently recounted. Overall matrix: 285/288 PASS, three unqualified cells. Original attempts are retained. The original memory/descriptor return-to-baseline condition is not yet fully established; this task remains open. The reviewed comparison report and sanitized original evidence are published with explicit INCOMPLETE qualification.
 
 **Published comparison:** [English report](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE.md), [JSON](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE.json), [CSV](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE.csv), [original evidence and offline verifier](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE-EVIDENCE.tar.gz), and [SHA-256 checksums](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/SHA256SUMS-COMPARISON-288). The archive retains unsuccessful cells and earlier attempts; it does not close the remaining acceptance conditions.
 
