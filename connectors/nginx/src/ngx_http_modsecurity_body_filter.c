@@ -83,6 +83,8 @@ static ngx_int_t ngx_http_modsecurity_append_file_response_body(
 static ngx_int_t ngx_http_modsecurity_append_response_body_buffer(
     ngx_http_request_t *r, ngx_http_modsecurity_ctx_t *ctx,
     const ngx_http_modsecurity_conf_t *mcf, const ngx_buf_t *buffer);
+static ngx_int_t ngx_http_modsecurity_response_end_filter(
+    ngx_http_request_t *r, ngx_chain_t *in);
 static ngx_int_t ngx_http_modsecurity_prepare_response_body_filter(
     ngx_http_request_t *r, const ngx_chain_t *in,
     ngx_http_modsecurity_ctx_t **context);
@@ -130,7 +132,7 @@ ngx_int_t
 ngx_http_modsecurity_body_filter_init(void)
 {
     ngx_http_next_body_filter = ngx_http_top_body_filter;
-    ngx_http_top_body_filter = ngx_http_modsecurity_body_filter;
+    ngx_http_top_body_filter = ngx_http_modsecurity_response_end_filter;
 
     return NGX_OK;
 }
@@ -881,6 +883,29 @@ ngx_http_modsecurity_forward_intervention_page(ngx_http_request_t *r,
     return rc;
 }
 
+/* Runs in front of the inspecting body filter and owns what comes after it:
+ * the page of an intervention and data past the end of the response. */
+static ngx_int_t
+ngx_http_modsecurity_response_end_filter(ngx_http_request_t *r, ngx_chain_t *in)
+{
+    ngx_http_modsecurity_ctx_t *ctx;
+    ngx_int_t rc;
+
+    ctx = ngx_http_modsecurity_get_module_ctx(r);
+    if (ctx != NULL && in != NULL && !ctx->response_replaced &&
+        (ctx->intervention_triggered || ctx->phase4_processed) &&
+        ngx_http_modsecurity_phase4_error_gate(r, ctx) == NGX_OK) {
+        return ctx->intervention_triggered && !ctx->intervention_page_sent
+            ? ngx_http_modsecurity_forward_intervention_page(r, ctx, in)
+            : ngx_http_modsecurity_drop_body_after_end(r, in);
+    }
+    rc = ngx_http_modsecurity_body_filter(r, in);
+    if (ctx != NULL && ctx->phase4_processed) {
+        ngx_http_modsecurity_header_only_after_page(r);
+    }
+    return rc;
+}
+
 static ngx_int_t
 ngx_http_modsecurity_prepare_response_body_filter(ngx_http_request_t *r,
     const ngx_chain_t *in, ngx_http_modsecurity_ctx_t **context)
@@ -911,8 +936,7 @@ ngx_http_modsecurity_prepare_response_body_filter(ngx_http_request_t *r,
         return NGX_DECLINED;
     }
     if (ctx->intervention_triggered || ctx->phase4_processed) {
-        *context = ctx;
-        return NGX_ABORT;
+        return NGX_DECLINED;
     }
     if (ngx_http_modsecurity_validate_response_mapper_once(r, ctx) != NGX_OK) {
         return NGX_ERROR;
@@ -1021,18 +1045,10 @@ ngx_http_modsecurity_body_filter(ngx_http_request_t *r, ngx_chain_t *in)
     if (status == NGX_DECLINED) {
         return ngx_http_next_body_filter(r, in);
     }
-    if (status == NGX_ABORT) {
-        return ctx->intervention_triggered && !ctx->intervention_page_sent
-            ? ngx_http_modsecurity_forward_intervention_page(r, ctx, in)
-            : ngx_http_modsecurity_drop_body_after_end(r, in);
-    }
     if (status != NGX_OK) {
         return status;
     }
     status = ngx_http_modsecurity_process_response_body_chain(r, in, ctx);
-    if (ctx->phase4_processed) {
-        ngx_http_modsecurity_header_only_after_page(r);
-    }
     if (status > NGX_OK && !r->header_sent) {
         /* A later header filter may delay commitment. In that case the
          * native rule can still replace the response in every P4 mode. */

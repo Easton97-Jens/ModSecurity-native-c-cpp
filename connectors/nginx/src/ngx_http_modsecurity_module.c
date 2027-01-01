@@ -806,18 +806,19 @@ ngx_http_modsecurity_process_intervention (Transaction *transaction, ngx_http_re
     {
         result = ngx_http_modsecurity_process_redirect_intervention(r, ctx,
             &intervention);
+        goto cleanup;
     }
-    else if (intervention.status != 200)
+
+    if (intervention.status != 200)
     {
         result = ngx_http_modsecurity_process_status_intervention(r, ctx,
             &intervention, early_log);
     }
 
+cleanup:
     if (result > 0) {
         ctx->ended_status = result;
     }
-
-cleanup:
     msc_intervention_cleanup(&intervention);
     return result;
 }
