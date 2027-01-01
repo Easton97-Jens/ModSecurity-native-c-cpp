@@ -95,6 +95,16 @@
       "commit": "ffd7b66cad586e8eb54e8cd010f8c2a0b4a6aa21",
       "reason": "Preserve numbered NGINX regex captures while evaluating modsecurity_transaction_id. The Parent adaptation retains its existing transaction ID validation."
     },
+    "ghsa-9mwg-4g8r-7jrf": {
+      "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/commit/6554f54d0baf8bff04754ec2f9d2e7435e9ab7bc",
+      "commit": "6554f54d0baf8bff04754ec2f9d2e7435e9ab7bc",
+      "reason": "End a request again that the connector has ended when error_page to a named location or post_action serves it, and drop the request body for error_page to a URI. Adapted to the per-policy Parent contexts."
+    },
+    "ghsa-9f3j-c4wv-h6jg": {
+      "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/commit/88a312fbfdd93f49891c1e0cf45096cea7c776bc",
+      "commit": "88a312fbfdd93f49891c1e0cf45096cea7c776bc",
+      "reason": "Drop response data that follows the end of the response, and stop the content handler after a replacement page."
+    },
     "pr464": {
       "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/pull/464",
       "commit": "4eadfb0a48f6f4e2f7eb048c30ec07d4aef82979",
@@ -169,6 +179,18 @@
       "commit": "a09a58221eff802d6afd61665fa248cc20a74152",
       "selection": "Selected PR #460 from upstream master to preserve numbered regex captures during transaction ID evaluation.",
       "affected_files": [
+        "src/ngx_http_modsecurity_module.c"
+      ]
+    },
+    "upstream_sync_20270101": {
+      "url": "https://github.com/owasp-modsecurity/ModSecurity-nginx/tree/dee4cd8b291a3167e4578ae3f51e1e6a0541a74f",
+      "commit": "dee4cd8b291a3167e4578ae3f51e1e6a0541a74f",
+      "selection": "Both advisories of v1.0.6. PRs #384, #456 and #460 were already present. The modsecurity_response_body feature (#395) is not imported.",
+      "affected_files": [
+        "src/ngx_http_modsecurity_access.c",
+        "src/ngx_http_modsecurity_body_filter.c",
+        "src/ngx_http_modsecurity_common.h",
+        "src/ngx_http_modsecurity_header_filter.c",
         "src/ngx_http_modsecurity_module.c"
       ]
     }
@@ -337,7 +359,8 @@
         "pr410",
         "pr411",
         "pr442",
-        "pr452"
+        "pr452",
+        "ghsa-9mwg-4g8r-7jrf"
       ],
       "reason": "Migrated upstream access-phase integration with selected fail-closed final-processing/intervention handling, ProcessPartial-compatible append/from-file behavior, and empty-address/header-registration hardening. PR #410 finalizes access-phase interventions under \"satisfy any\"; PR #411 adds the defensive request-body post-handler context check."
     },
@@ -349,7 +372,9 @@
         "pr384",
         "pr385",
         "pr386",
-        "pr452"
+        "pr452",
+        "ghsa-9mwg-4g8r-7jrf",
+        "ghsa-9f3j-c4wv-h6jg"
       ],
       "reason": "Migrated upstream body filter with PR #377 phase-4 handling plus selected final-processing, redirect-body replacement, and terminal-loop changes from PRs #384--#386. Parent hardening permits response replacement only after connector-owned Location provenance, not a retained upstream Location. It also restores the Parent pre-task content-type ingestion behavior: bounded response bytes reach ModSecurity irrespective of connector scope, while scope maps a detected intervention to log_only/content_type_not_in_scope."
     },
@@ -361,7 +386,9 @@
         "pr385",
         "pr442",
         "pr452",
-        "pr439"
+        "pr439",
+        "ghsa-9mwg-4g8r-7jrf",
+        "ghsa-9f3j-c4wv-h6jg"
       ],
       "reason": "Migrated shared NGINX declarations with PR #377 phase-4 fields and the PR #385 response-replacement state, plus Parent connector-owned Location provenance state."
     },
@@ -378,7 +405,8 @@
         "pr416",
         "pr417",
         "pr452",
-        "pr439"
+        "pr439",
+        "ghsa-9f3j-c4wv-h6jg"
       ],
       "reason": "Migrated upstream header-filter integration with selected intervention, response-header/protocol, redirect-replacement, and header-registration hardening. Parent hardening requires connector-owned Location provenance before replacement and finalizes a status-only intervention with an upstream Location; task-local HTTP/3 hop-by-hop suppression is recorded in the paired origin documentation. PRs #421 and #423 make the synthetic Transfer-Encoding/Connection/Content-Length values and the inspected Location match what NGINX sends."
     },
@@ -417,7 +445,9 @@
         "pr452",
         "pr439",
         "pr398",
-        "pr460"
+        "pr460",
+        "ghsa-9mwg-4g8r-7jrf",
+        "ghsa-9f3j-c4wv-h6jg"
       ],
       "reason": "Migrated module/config entrypoint with PR #377 phase-4 directives plus selected transaction-lifecycle and redirect-response hardening from PRs #384--#385, with Parent CR/LF redirect URL rejection before allocation or Location installation."
     }

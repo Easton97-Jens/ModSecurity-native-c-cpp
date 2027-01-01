@@ -821,3 +821,22 @@ The focused opt-in C fixture is
 `python3 ci/tools/test-nginx-upstream-v105.py`. It compiles actual selected
 functions with stubbed host state. Full native host build, H1/H2/H3 behavior
 and CI are separate evidence and not established by this intake.
+
+## Selective v1.0.6 security intake
+
+The two security changes of [upstream v1.0.6](https://github.com/owasp-modsecurity/ModSecurity-nginx/releases/tag/v1.0.6)
+are adapted to the Parent transaction contract.
+
+- A request that the connector has ended stays ended when NGINX runs the phases
+  again for it. In a named `error_page` location, in every location it leads to,
+  and in a `post_action` location, the request is ended again with the same
+  status and NGINX's own page. An `error_page` to a URI still serves the
+  configured page, but without the request body.
+- To serve a custom page for a WAF block from a named location, set
+  `modsecurity off` in that location and in every location the request goes on
+  to. `modsecurity off` at the server or http level does not count. `return` in
+  the named location also still works.
+- Data that follows the end of a response is no longer sent.
+- A `post_action` pass sees the HTTP version of the client.
+- A request without a body that reaches an inspected location through an internal
+  redirect from a location without inspection is no longer rejected with 400.

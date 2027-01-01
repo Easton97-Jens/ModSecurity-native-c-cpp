@@ -435,7 +435,7 @@ ngx_http_modsecurity_process_redirect_intervention(ngx_http_request_t *r,
     const u_char *redirect_url;
     u_char location_name[] = "Location";
 
-    if (r->header_sent) {
+    if (ngx_http_modsecurity_response_sent(r)) {
         dd("Headers are already sent. Cannot perform the redirection at this point.");
         return -1;
     }
@@ -585,7 +585,7 @@ ngx_http_modsecurity_process_status_intervention(ngx_http_request_t *r,
         ctx->logged = 1;
     }
 
-    if (r->header_sent) {
+    if (ngx_http_modsecurity_response_sent(r)) {
         dd("Headers are already sent. Cannot perform the redirection at this point.");
         return -1;
     }
@@ -713,11 +713,8 @@ ngx_http_modsecurity_process_intervention (Transaction *transaction, ngx_http_re
 
     dd("processing intervention");
 
-    if (r == NULL) {
-        result = NGX_ERROR;
-        goto cleanup;
-    }
-    ctx = ngx_http_modsecurity_get_module_ctx(r);
+    /* Without a context the collection fails, and nothing below uses r. */
+    ctx = r != NULL ? ngx_http_modsecurity_get_module_ctx(r) : NULL;
     native_result = ngx_http_modsecurity_collect_native_intervention(transaction,
         ctx, &intervention);
     if (native_result == NGX_ERROR) {
@@ -816,6 +813,9 @@ ngx_http_modsecurity_process_intervention (Transaction *transaction, ngx_http_re
     }
 
 cleanup:
+    if (result > 0) {
+        ctx->ended_status = result;
+    }
     msc_intervention_cleanup(&intervention);
     return result;
 }
@@ -1218,6 +1218,9 @@ ngx_http_modsecurity_same_policy(const ngx_http_modsecurity_conf_t *left,
         ;
 }
 
+/* A header filter that replaces the error page with a page of its own (a 412
+ * for a failed If-Match) changes r->err_status. The location is still the one
+ * that answers the intervention. */
 static int
 ngx_http_modsecurity_is_block_error_page(const ngx_http_request_t *r,
     const ngx_http_modsecurity_ctx_t *ctx)
@@ -1228,7 +1231,8 @@ ngx_http_modsecurity_is_block_error_page(const ngx_http_request_t *r,
     if (!r->internal || ctx->r != r || !ctx->intervention_triggered ||
         ctx->contract.error_class != MSCONNECTOR_TRANSACTION_ERROR_NONE ||
         ctx->error_page.target.len == 0U ||
-        ctx->error_page.response_status != (ngx_int_t)r->err_status ||
+        (ctx->error_page.response_status != (ngx_int_t)r->err_status &&
+         !r->filter_finalize) ||
         ctx->error_page.status != ctx->last_intervention_status ||
         (ctx->contract.engine_decision != MSCONNECTOR_TRANSACTION_DECISION_BLOCK &&
          ctx->contract.engine_decision != MSCONNECTOR_TRANSACTION_DECISION_RATE_LIMIT)) {
@@ -1564,6 +1568,9 @@ ngx_conf_set_common_flag_slot(ngx_conf_t *cf, ngx_command_t *cmd, void *conf)
     }
     if (cmd->offset == offsetof(ngx_http_modsecurity_conf_t, enable)) {
         mcf->common_config.enable = parsed;
+        if (cf->cmd_type == NGX_HTTP_LOC_CONF) {
+            mcf->enable_in_location = 1;
+        }
     } else if (cmd->offset == offsetof(ngx_http_modsecurity_conf_t, use_error_log)) {
         mcf->common_config.use_error_log = parsed;
     }
@@ -1741,6 +1748,15 @@ ngx_http_modsecurity_init(ngx_conf_t *cf)
     }
     *h_access = ngx_http_modsecurity_access_handler;
 
+    /* Runs before the handler of ngx_http_rewrite_module, so a named location
+     * is seen before its "rewrite", "if" or "return" can leave it. */
+    ngx_http_handler_pt *h_rewrite =
+        ngx_array_push(&cmcf->phases[NGX_HTTP_REWRITE_PHASE].handlers);
+    if (h_rewrite == NULL) {
+        return NGX_ERROR;
+    }
+    *h_rewrite = ngx_http_modsecurity_rewrite_handler;
+
 #if defined(nginx_version) && nginx_version >= 1013004
     /* Another access module can complete satisfy-any before our handler runs. */
     ngx_http_handler_pt *h_precontent =
@@ -1866,6 +1882,7 @@ ngx_http_modsecurity_create_conf(ngx_conf_t *cf)
 
     msconnector_config_init(&conf->common_config);
     conf->enable = NGX_CONF_UNSET;
+    conf->enable_in_location = NGX_CONF_UNSET;
     conf->rules_set = msc_create_rules_set();
     conf->rules_identity = conf;
     conf->pool = cf->pool;
@@ -1929,6 +1946,7 @@ ngx_http_modsecurity_merge_conf(ngx_conf_t *cf, void *parent, void *child)
     }
 
     ngx_conf_merge_value(c->enable, p->enable, c->common_config.enable);
+    ngx_conf_merge_value(c->enable_in_location, p->enable_in_location, 0);
     ngx_conf_merge_ptr_value(c->transaction_id, p->transaction_id, NULL);
     ngx_conf_merge_value(c->use_error_log, p->use_error_log, c->common_config.use_error_log);
     ngx_conf_merge_uint_value(c->early_hints, p->early_hints,

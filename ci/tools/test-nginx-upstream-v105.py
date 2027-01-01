@@ -73,7 +73,7 @@ typedef struct req ngx_http_request_t;
 struct req {
     ngx_http_request_t *main;
     int count, internal, http_version, discard_body, expect_tested;
-    int keepalive, lingering_close, header_sent, error_page, header_only;
+    int keepalive, lingering_close, header_sent, error_page, header_only, post_action;
     unsigned err_status;
     int request_body_in_single_buf, request_body_in_persistent_file;
     int request_body_in_file_only, request_body_in_clean_file;
@@ -190,6 +190,21 @@ int main(void) {
     r.request_body = &partial;
     assert(ngx_http_modsecurity_process_request_body(&r, &conf) == NGX_HTTP_BAD_REQUEST);
     assert(inspect_count == 2);
+    /* NGINX leaves rest at -1 for a request without a body. */
+    partial.rest = -1;
+    r.headers_in.content_length_n = -1;
+    state.body_requested = 0;
+    assert(ngx_http_modsecurity_process_request_body(&r, &conf) != NGX_HTTP_BAD_REQUEST);
+    memset(&state, 0, sizeof(state));
+    r.headers_in.chunked = 1;
+    assert(ngx_http_modsecurity_process_request_body(&r, &conf) == NGX_HTTP_BAD_REQUEST);
+    r.headers_in.chunked = 0;
+    r.header_sent = 1;
+    r.post_action = 1;
+    assert(ngx_http_modsecurity_request_terminal_status(&r, 403) == 403 && !connection.error);
+    r.post_action = 0;
+    r.header_sent = 0;
+    r.error_page = 0;
     assert(ngx_http_modsecurity_request_terminal_status(&r, 500) == 500 && r.error_page);
     r.header_sent = 1;
     assert(ngx_http_modsecurity_request_terminal_status(&r, 500) == NGX_ERROR && connection.error);
@@ -258,6 +273,7 @@ def main():
     header = src / "ngx_http_modsecurity_header_filter.c"
     body = src / "ngx_http_modsecurity_body_filter.c"
     selected = [
+        (common, "ngx_http_modsecurity_response_sent"),
         (common, "ngx_http_modsecurity_next_header"),
         (common, "ngx_http_modsecurity_original_method"),
         (access, "ngx_http_modsecurity_request_read"),
