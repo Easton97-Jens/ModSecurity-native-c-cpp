@@ -59,7 +59,6 @@ typedef struct haproxy_modsecurity_request {
     unsigned int header_count;
     const unsigned char *body;
     unsigned int body_len;
-    const char *rules_file;
 } haproxy_modsecurity_request;
 
 typedef struct haproxy_modsecurity_response {
@@ -83,35 +82,14 @@ typedef struct haproxy_modsecurity_engine_config {
 typedef struct haproxy_modsecurity_engine haproxy_modsecurity_engine;
 typedef struct haproxy_modsecurity_transaction haproxy_modsecurity_transaction;
 
-const char *haproxy_modsecurity_binding_scope(void);
 int haproxy_modsecurity_engine_create(
     const haproxy_modsecurity_engine_config *config,
     haproxy_modsecurity_engine **engine,
     haproxy_modsecurity_decision *decision);
 void haproxy_modsecurity_engine_destroy(haproxy_modsecurity_engine *engine);
-int haproxy_modsecurity_transaction_begin(
-    haproxy_modsecurity_engine *engine,
-    const haproxy_modsecurity_request *request,
-    haproxy_modsecurity_decision *decision,
-    haproxy_modsecurity_transaction **transaction);
-/* Compatibility entry point for the removed request-only mode.
- * HTX requires the complete P1-P4 lifecycle, so this call fails without a transaction. */
-int haproxy_modsecurity_transaction_begin_request_authorization(
-    haproxy_modsecurity_engine *engine,
-    const haproxy_modsecurity_request *request,
-    haproxy_modsecurity_decision *decision,
-    haproxy_modsecurity_transaction **transaction);
-/* Start a transaction through Phase 1 only.  Hosts that receive request data
- * incrementally must use this entry point followed by append_request_body_chunk
- * for each borrowed chunk and finish_request_body exactly once at request EOS.
- * The transaction_begin() wrapper remains atomic for the HTX path. */
-int haproxy_modsecurity_transaction_begin_request(
-    haproxy_modsecurity_engine *engine,
-    const haproxy_modsecurity_request *request,
-    haproxy_modsecurity_decision *decision,
-    haproxy_modsecurity_transaction **transaction);
-/* Selects one explicit HAProxy host profile for a streaming transaction.
- * The generic begin_request() entry point uses the native HTX profile. */
+/* Start a transaction through Phase 1 for one explicit HAProxy host profile.
+ * Follow it with append_request_body_chunk for each borrowed chunk and
+ * finish_request_body exactly once at request EOS. */
 int haproxy_modsecurity_transaction_begin_request_with_profile(
     haproxy_modsecurity_engine *engine,
     const haproxy_modsecurity_request *request,
@@ -203,21 +181,6 @@ int haproxy_modsecurity_transaction_error_event_write(
     haproxy_modsecurity_decision *decision, char *line, size_t line_size);
 void haproxy_modsecurity_transaction_abort(
     haproxy_modsecurity_transaction *transaction);
-int haproxy_modsecurity_eval_request(
-    const haproxy_modsecurity_request *request,
-    haproxy_modsecurity_decision *decision);
-int haproxy_modsecurity_phase1_header_eval(
-    const char *method,
-    const char *uri,
-    const char *host,
-    const char *test_header_value,
-    haproxy_modsecurity_decision *decision);
-int haproxy_modsecurity_crs_sqli_eval(
-    const char *method,
-    const char *uri,
-    const char *host,
-    const char *crs_preamble_file,
-    haproxy_modsecurity_decision *decision);
 
 #ifdef __cplusplus
 }
