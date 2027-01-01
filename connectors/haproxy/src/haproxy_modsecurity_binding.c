@@ -151,7 +151,6 @@ struct haproxy_modsecurity_transaction {
     char request_id[128];
     msconnector_transaction_contract contract;
     int contract_initialized;
-    int request_authorization_only;
 };
 
 msconnector_transaction_error_class haproxy_modsecurity_transaction_error(
@@ -856,28 +855,6 @@ static int load_rules_file(
     return 0;
 }
 
-static int load_rules_text(
-        RulesSet *rules,
-        const char *rules_text,
-        haproxy_modsecurity_decision *decision) {
-    const char *rules_error = 0;
-    int rc;
-
-    rules_error = 0;
-    if (rules_text != 0 && rules_text[0] != '\0') {
-        rc = msc_rules_add(rules, rules_text, &rules_error);
-        if (rc < 0) {
-            copy_message(decision->log_message, sizeof(decision->log_message),
-                rules_error != 0 ? rules_error : "failed to load rules text");
-            if (rules_error != 0) {
-                msc_rules_error_cleanup(rules_error);
-            }
-            return -1;
-        }
-    }
-    return 0;
-}
-
 static int load_rules_dir(
         RulesSet *rules,
         const char *rules_dir,
@@ -978,7 +955,6 @@ static int load_crs_rules(
 static int load_configured_rules(
         RulesSet *rules,
         const haproxy_modsecurity_engine_config *config,
-        const char *rules_text,
         haproxy_modsecurity_decision *decision) {
     int loaded = 0;
 
@@ -1003,12 +979,6 @@ static int load_configured_rules(
         }
         loaded = 1;
     }
-    if (rules_text != 0 && rules_text[0] != '\0') {
-        if (load_rules_text(rules, rules_text, decision) != 0) {
-            return -1;
-        }
-        loaded = 1;
-    }
     if (!loaded) {
         copy_message(decision->log_message, sizeof(decision->log_message),
             "no ModSecurity rules or configuration loaded");
@@ -1021,18 +991,6 @@ static const char *request_text_or_default(const char *value, const char *fallba
     return value != 0 && value[0] != '\0' ? value : fallback;
 }
 
-static int load_request_rules(
-        RulesSet *rules,
-        const haproxy_modsecurity_request *request,
-        const char *rules_text,
-        haproxy_modsecurity_decision *decision) {
-    haproxy_modsecurity_engine_config config;
-
-    memset(&config, 0, sizeof(config));
-    config.rules_file = request->rules_file;
-    return load_configured_rules(rules, &config, rules_text, decision);
-}
-
 static Transaction *create_request_transaction_with_id(
         ModSecurity *modsec,
         RulesSet *rules,
@@ -1041,14 +999,6 @@ static Transaction *create_request_transaction_with_id(
         return msc_new_transaction_with_id(modsec, rules, request_id, 0);
     }
     return msc_new_transaction(modsec, rules, 0);
-}
-
-static Transaction *create_request_transaction(
-        ModSecurity *modsec,
-        RulesSet *rules,
-        const haproxy_modsecurity_request *request) {
-    return create_request_transaction_with_id(modsec, rules,
-        request == 0 ? 0 : request->request_id);
 }
 
 static int process_request_connection(
@@ -1101,154 +1051,6 @@ static int process_request_headers(
         return -1;
     }
     return 0;
-}
-
-static int process_request_body(
-        Transaction *transaction,
-        const haproxy_modsecurity_request *request,
-        haproxy_modsecurity_decision *decision) {
-    haproxy_modsecurity_decision pending;
-    int has_pending;
-
-    if (request == 0 || (request->body_len > 0U && request->body == 0)) {
-        native_error_decision(decision, "invalid request body pointer");
-        return -1;
-    }
-    if (request->body != 0 && request->body_len > 0 &&
-            !msconnector_native_body_append_can_continue(
-                msc_append_request_body(transaction, request->body,
-                    (size_t)request->body_len))) {
-        native_error_decision(decision, "msc_append_request_body failed");
-        return -1;
-    }
-    if (capture_intervention(transaction, 2, decision, 0, 0) != 0) {
-        return -1;
-    }
-    pending = *decision;
-    has_pending = decision->disruptive;
-    if (!msconnector_native_phase_succeeded(msc_process_request_body(transaction))) {
-        native_error_decision(decision, "msc_process_request_body failed");
-        return -1;
-    }
-    if (capture_intervention(transaction, 2, decision, 0, 0) != 0) {
-        return -1;
-    }
-    if (has_pending) {
-        *decision = pending;
-    }
-    return 0;
-}
-
-static int validate_common_mapped_request(
-        const haproxy_modsecurity_engine *engine,
-        const haproxy_modsecurity_request *request,
-        haproxy_modsecurity_decision *decision);
-
-/* The one-shot evaluator owns these resources in dependency order. Release
- * only initialized resources, with the transaction before rules and engine. */
-static void cleanup_evaluation_resources(Transaction *transaction,
-        RulesSet *rules, ModSecurity *modsec) {
-    if (transaction != 0) {
-        msc_transaction_cleanup(transaction);
-    }
-    if (rules != 0) {
-        msc_rules_cleanup(rules);
-    }
-    if (modsec != 0) {
-        msc_cleanup(modsec);
-    }
-}
-
-static int evaluate_request_phases(Transaction *transaction,
-        const haproxy_modsecurity_request *request,
-        const char *safe_uri, const char *safe_method,
-        haproxy_modsecurity_decision *decision) {
-    if (process_request_connection(transaction, request, decision) != 0) {
-        return 1;
-    }
-    if (msc_process_uri(transaction, safe_uri, safe_method, request->http_version) != 1) {
-        native_error_decision(decision, "msc_process_uri failed");
-        return 1;
-    }
-    if (process_request_headers(transaction, request, decision) != 0 ||
-            capture_intervention(transaction, 1, decision, 0, 0) != 0) {
-        return 1;
-    }
-    if (decision->disruptive != 0) {
-        return 0;
-    }
-    if (process_request_body(transaction, request, decision) != 0) {
-        return 1;
-    }
-    /* process_request_body owns append capture and preserves native Reject
-     * through EOS; another collection here would overwrite that decision. */
-    return 0;
-}
-
-static int finish_evaluation_logging(Transaction *transaction,
-        haproxy_modsecurity_decision *decision) {
-    if (!msconnector_native_phase_succeeded(msc_process_logging(transaction))) {
-        decision->phase = 5;
-        native_error_decision(decision, "msc_process_logging failed");
-        return 1;
-    }
-    return 0;
-}
-
-static int eval_request_internal(
-        const haproxy_modsecurity_request *request,
-        const char *rules_text,
-        haproxy_modsecurity_decision *decision) {
-    ModSecurity *modsec = 0;
-    RulesSet *rules = 0;
-    Transaction *transaction = 0;
-    int rc = 1;
-    const char *safe_method;
-    const char *safe_uri;
-
-    if (decision == 0 || request == 0) {
-        return 1;
-    }
-    init_decision(decision, 0);
-    safe_method = request_text_or_default(request->method, "GET");
-    safe_uri = request_text_or_default(request->uri, "/");
-    if (!validate_common_mapped_request(0, request, decision)) {
-        return 1;
-    }
-
-    modsec = msc_init();
-    if (modsec == 0) {
-        native_error_decision(decision, "msc_init returned null");
-        decision->error_class = MSCONNECTOR_TRANSACTION_ERROR_ENGINE_UNAVAILABLE;
-        goto cleanup;
-    }
-    msc_set_connector_info(modsec,
-        "HAProxy SPOA live YAML runtime binding");
-
-    rules = msc_create_rules_set();
-    if (rules == 0) {
-        native_error_decision(decision, "msc_create_rules_set returned null");
-        decision->error_class = MSCONNECTOR_TRANSACTION_ERROR_ENGINE_UNAVAILABLE;
-        goto cleanup;
-    }
-    if (load_request_rules(rules, request, rules_text, decision) != 0) {
-        goto cleanup;
-    }
-    transaction = create_request_transaction(modsec, rules, request);
-    if (transaction == 0) {
-        native_error_decision(decision, "msc_new_transaction returned null");
-        decision->error_class = MSCONNECTOR_TRANSACTION_ERROR_ENGINE_UNAVAILABLE;
-        goto cleanup;
-    }
-    if (evaluate_request_phases(transaction, request, safe_uri, safe_method, decision) != 0 ||
-            finish_evaluation_logging(transaction, decision) != 0) {
-        goto cleanup;
-    }
-    rc = 0;
-
-cleanup:
-    cleanup_evaluation_resources(transaction, rules, modsec);
-    return rc;
 }
 
 int haproxy_modsecurity_engine_create(
@@ -1306,7 +1108,7 @@ int haproxy_modsecurity_engine_create(
         haproxy_modsecurity_engine_destroy(created);
         return 1;
     }
-    if (load_configured_rules(created->rules, config, 0, decision) != 0) {
+    if (load_configured_rules(created->rules, config, decision) != 0) {
         haproxy_modsecurity_engine_destroy(created);
         return 1;
     }
@@ -1462,11 +1264,10 @@ static int profile_has_haproxy_phase_routes(
                MSCONNECTOR_PHASE_RESPONSE_BODY) == MSCONNECTOR_TRANSACTION_PHASE_ROUTE_DIRECT;
 }
 
-static int begin_request_with_scope(
+int haproxy_modsecurity_transaction_begin_request_with_profile(
         haproxy_modsecurity_engine *engine,
         const haproxy_modsecurity_request *request,
         const char *profile_id,
-        int request_authorization_only,
         haproxy_modsecurity_decision *decision,
         haproxy_modsecurity_transaction **transaction) {
     haproxy_modsecurity_transaction *created;
@@ -1487,11 +1288,6 @@ static int begin_request_with_scope(
     if (!profile_has_haproxy_phase_routes(profile)) {
         copy_message(decision->log_message, sizeof(decision->log_message),
             "HAProxy transaction profile does not define the required direct P1/P2 and owned P3/P4 routes");
-        return 1;
-    }
-    if (request_authorization_only) {
-        copy_message(decision->log_message, sizeof(decision->log_message),
-            "request-only authorization is unavailable for HAProxy HTX");
         return 1;
     }
     if (!validate_common_mapped_request(engine, request, decision)) {
@@ -1533,7 +1329,6 @@ static int begin_request_with_scope(
         return 1;
     }
     created->contract_initialized = 1;
-    created->request_authorization_only = request_authorization_only;
     created->transaction = create_request_transaction_with_id(engine->modsec,
         engine->rules, created->request_id);
     if (created->transaction == 0) {
@@ -1548,25 +1343,6 @@ static int begin_request_with_scope(
     }
     *transaction = created;
     return 0;
-}
-
-int haproxy_modsecurity_transaction_begin_request_with_profile(
-        haproxy_modsecurity_engine *engine,
-        const haproxy_modsecurity_request *request,
-        const char *profile_id,
-        haproxy_modsecurity_decision *decision,
-        haproxy_modsecurity_transaction **transaction) {
-    return begin_request_with_scope(engine, request, profile_id, 0, decision,
-        transaction);
-}
-
-int haproxy_modsecurity_transaction_begin_request(
-        haproxy_modsecurity_engine *engine,
-        const haproxy_modsecurity_request *request,
-        haproxy_modsecurity_decision *decision,
-        haproxy_modsecurity_transaction **transaction) {
-    return haproxy_modsecurity_transaction_begin_request_with_profile(engine,
-        request, "haproxy-htx", decision, transaction);
 }
 
 int haproxy_modsecurity_transaction_append_request_body_chunk(
@@ -1600,52 +1376,6 @@ int haproxy_modsecurity_transaction_finish_request_body(
     phase = request_body_phase(transaction);
     phase.headers_required_message = "request headers must be processed before request body finalization";
     return finish_body(transaction, decision, &phase);
-}
-
-static int begin_atomic_request(
-        haproxy_modsecurity_engine *engine,
-        const haproxy_modsecurity_request *request,
-        int request_authorization_only,
-        haproxy_modsecurity_decision *decision,
-        haproxy_modsecurity_transaction **transaction) {
-    haproxy_modsecurity_transaction *created = 0;
-    int rc;
-
-    if (transaction == 0) {
-        init_decision(decision, 0);
-        copy_message(decision->log_message, sizeof(decision->log_message),
-            "missing transaction output");
-        return 1;
-    }
-    *transaction = 0;
-    rc = begin_request_with_scope(engine, request, "haproxy-htx",
-        request_authorization_only, decision, transaction);
-    created = *transaction;
-    if (rc != 0 || created == 0 || decision->disruptive != 0) {
-        return rc;
-    }
-    if (request != 0 && request->body != 0 && request->body_len > 0U &&
-            haproxy_modsecurity_transaction_append_request_body_chunk(created,
-                request->body, request->body_len, decision) != 0) {
-        return 1;
-    }
-    return haproxy_modsecurity_transaction_finish_request_body(created, decision);
-}
-
-int haproxy_modsecurity_transaction_begin(
-        haproxy_modsecurity_engine *engine,
-        const haproxy_modsecurity_request *request,
-        haproxy_modsecurity_decision *decision,
-        haproxy_modsecurity_transaction **transaction) {
-    return begin_atomic_request(engine, request, 0, decision, transaction);
-}
-
-int haproxy_modsecurity_transaction_begin_request_authorization(
-        haproxy_modsecurity_engine *engine,
-        const haproxy_modsecurity_request *request,
-        haproxy_modsecurity_decision *decision,
-        haproxy_modsecurity_transaction **transaction) {
-    return begin_atomic_request(engine, request, 1, decision, transaction);
 }
 
 msconnector_transaction_error_class haproxy_modsecurity_transaction_error_class(
@@ -2023,10 +1753,8 @@ int haproxy_modsecurity_transaction_finish_with_decision(
         }
     }
     if (result == 0) {
-        int finished = transaction->request_authorization_only ?
-            msconnector_transaction_contract_finish_request_authorization(&transaction->contract, 0U) :
-            msconnector_transaction_contract_finish(&transaction->contract, 0U);
-        result = finished == MSCONNECTOR_TRANSACTION_TRANSITION_OK ? 0 : 1;
+        result = msconnector_transaction_contract_finish(&transaction->contract, 0U) ==
+            MSCONNECTOR_TRANSACTION_TRANSITION_OK ? 0 : 1;
         if (result != 0 && decision != NULL) {
             transaction_failure(transaction, decision,
                 MSCONNECTOR_TRANSACTION_ERROR_CLEANUP_INCOMPLETE,
@@ -2053,85 +1781,3 @@ void haproxy_modsecurity_transaction_abort_with_error(
     transaction_cleanup(transaction, 0);
 }
 
-const char *haproxy_modsecurity_binding_scope(void) {
-    return "HAProxy libmodsecurity SPOA production binding with request, response-header, and bounded response-body support";
-}
-
-int haproxy_modsecurity_eval_request(
-        const haproxy_modsecurity_request *request,
-        haproxy_modsecurity_decision *decision) {
-    return eval_request_internal(request, 0, decision);
-}
-
-int haproxy_modsecurity_phase1_header_eval(
-        const char *method,
-        const char *uri,
-        const char *host,
-        const char *test_header_value,
-        haproxy_modsecurity_decision *decision) {
-    static const char rules_text[] =
-        "SecRuleEngine On\n"
-        "SecRequestBodyAccess Off\n"
-        "SecRule REQUEST_HEADERS:X-Haproxy-ModSecurity-Test "
-        "\"@streq block\" "
-        "\"id:1000001,phase:1,deny,status:403,"
-        "msg:'HAProxy ModSecurity binding self-test block'\"\n";
-    haproxy_modsecurity_header headers[2];
-    haproxy_modsecurity_request request;
-
-    if (host == 0 || host[0] == '\0') {
-        init_decision(decision, 1);
-        copy_message(decision->log_message, sizeof(decision->log_message),
-            "missing or invalid Host header");
-        return 1;
-    }
-    headers[0].name = "Host";
-    headers[0].value = host;
-    headers[1].name = "X-Haproxy-ModSecurity-Test";
-    headers[1].value = test_header_value != 0 ? test_header_value : "";
-    memset(&request, 0, sizeof(request));
-    request.method = method;
-    request.http_version = "1.1";
-    request.uri = uri;
-    request.client_ip = "192.0.2.10";
-    request.client_port = 12345;
-    request.server_ip = "198.51.100.20";
-    request.server_port = 8080;
-    request.headers = headers;
-    request.header_count = test_header_value != 0 && test_header_value[0] != '\0' ? 2U : 1U;
-    return eval_request_internal(&request, rules_text, decision);
-}
-
-int haproxy_modsecurity_crs_sqli_eval(
-        const char *method,
-        const char *uri,
-        const char *host,
-        const char *crs_preamble_file,
-        haproxy_modsecurity_decision *decision) {
-    static const char rules_text[] =
-        "SecRuleEngine On\n"
-        "SecAction \"id:199901,phase:2,pass,nolog\"\n";
-    haproxy_modsecurity_header headers[1];
-    haproxy_modsecurity_request request;
-
-    if (host == 0 || host[0] == '\0') {
-        init_decision(decision, 1);
-        copy_message(decision->log_message, sizeof(decision->log_message),
-            "missing or invalid Host header");
-        return 1;
-    }
-    headers[0].name = "Host";
-    headers[0].value = host;
-    memset(&request, 0, sizeof(request));
-    request.method = method;
-    request.http_version = "1.1";
-    request.uri = uri;
-    request.client_ip = "192.0.2.10";
-    request.client_port = 12345;
-    request.server_ip = "198.51.100.20";
-    request.server_port = 8080;
-    request.headers = headers;
-    request.header_count = 1U;
-    request.rules_file = crs_preamble_file;
-    return eval_request_internal(&request, rules_text, decision);
-}
