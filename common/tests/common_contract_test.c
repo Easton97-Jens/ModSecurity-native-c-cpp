@@ -18,7 +18,6 @@
 #include "msconnector/headers.h"
 #include "msconnector/integrity_event.h"
 #include "msconnector/json_escape.h"
-#include "msconnector/late_intervention.h"
 #include "msconnector/limits.h"
 #include "msconnector/log_sanitize.h"
 #include "msconnector/memory.h"
@@ -47,7 +46,7 @@ static void decisions_match_their_status(void) {
     intervention = msconnector_intervention_make(1, 302, "", "redirect");
     assert(msconnector_decision_from_intervention(&decision, &intervention,
         MSCONNECTOR_PHASE_REQUEST_HEADERS, "900", "rule"));
-    assert(msconnector_decision_is_deny(&decision) && decision.http_status >= 400);
+    assert(decision.kind == MSCONNECTOR_DECISION_KIND_DENY && decision.http_status >= 400);
     msconnector_decision_set_redirect(&decision, 302, "", "900", "rule");
     assert(!msconnector_decision_is_redirect(&decision) && decision.http_status == 500);
     msconnector_decision_set_redirect(&decision, 302, NULL, "900", "rule");
@@ -57,13 +56,9 @@ static void decisions_match_their_status(void) {
     msconnector_decision_set_error(&decision, 500, "failure");
     assert(decision.disruptive == 1 && msconnector_decision_is_disruptive(&decision));
 
-    decision = msconnector_decision_block(200, "900", "rule");
-    assert(msconnector_decision_is_deny(&decision) && decision.http_status >= 400);
-
-    intervention = msconnector_intervention_make(1, 403, NULL, "deny");
-    decision = msconnector_decision_make(MSCONNECTOR_STATUS_BLOCKED, intervention,
-        "900", "rule");
-    assert(msconnector_decision_is_deny(&decision));
+    /* A deny never answers with a success status. */
+    msconnector_decision_set_deny(&decision, 200, "900", "rule");
+    assert(decision.kind == MSCONNECTOR_DECISION_KIND_DENY && decision.http_status >= 400);
 }
 
 static int map_request(const msconnector_header *headers, size_t count,
@@ -156,14 +151,8 @@ static void limits_and_guards(void) {
     msconnector_allocator_init(&allocator, 64U);
     assert(msconnector_alloc_checked(&allocator, 32U, &block));
     msconnector_free_checked(&allocator, &block, 48U);
-    assert(block == NULL && !msconnector_allocator_within_limit(&allocator));
+    assert(block == NULL);
     assert(!msconnector_alloc_checked(&allocator, 1U, &other) && other == NULL);
-
-    assert(msconnector_protocol_kind_parse("H2") == MSCONNECTOR_PROTOCOL_HTTP_2);
-    assert(msconnector_protocol_kind_parse("http/1.1") == MSCONNECTOR_PROTOCOL_HTTP_1_1);
-    assert(msconnector_protocol_kind_parse("HTTP/1.0") == MSCONNECTOR_PROTOCOL_UNKNOWN);
-    assert(msconnector_validate_content_type_token("application/json"));
-    assert(!msconnector_validate_content_type_token("text/h\xc3\xa4ml"));
 }
 
 static void rule_ids_come_from_the_engine(void) {
@@ -204,9 +193,6 @@ static void log_text_stays_on_its_line(void) {
         assert(msconnector_sanitize_log_message(cases[index].input, size, out,
             sizeof(out), &truncated) == size);
         assert(!truncated && strcmp(out, cases[index].expected) == 0);
-        assert(msconnector_header_sanitize_value_for_log(cases[index].input, size,
-            out, sizeof(out), &truncated) == size);
-        assert(strcmp(out, cases[index].expected) == 0);
     }
     assert(msconnector_sanitize_log_message("abcdef", 6U, out, 4U, &truncated) == 6U);
     assert(truncated && strcmp(out, "abc") == 0);

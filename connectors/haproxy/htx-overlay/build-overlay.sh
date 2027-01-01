@@ -114,7 +114,7 @@ cp -R "$CONNECTOR_ROOT/common/include/msconnector" "$WORKTREE/include/"
 require_file "$CONNECTOR_ROOT/common/src/header_validation_internal.h" "Common internal header"
 cp "$CONNECTOR_ROOT/common/src/header_validation_internal.h" "$WORKTREE/src/header_validation_internal.h"
 
-COMMON_SOURCES='config.c config_parser.c directive_spec.c directive_adapter.c request_helpers.c response_helpers.c request_mapper_contract.c response_mapper_contract.c headers.c event.c event_jsonl.c json_escape.c rule_id.c log_sanitize.c redaction.c resource_limits.c dos_guard.c error.c status.c body_policy.c crs.c transaction_state.c decision.c decision_action.c late_intervention.c flow_guard.c integrity_event.c rule_loader.c http_status.c block_statuses.c path_policy.c intervention.c'
+COMMON_SOURCES='config.c config_parser.c directive_spec.c directive_adapter.c request_helpers.c response_helpers.c request_mapper_contract.c response_mapper_contract.c headers.c event.c event_jsonl.c json_escape.c rule_id.c log_sanitize.c resource_limits.c dos_guard.c error.c status.c body_policy.c transaction_state.c decision.c decision_action.c late_intervention.c flow_guard.c integrity_event.c rule_loader.c http_status.c block_statuses.c path_policy.c intervention.c'
 for source in $COMMON_SOURCES; do
     require_file "$CONNECTOR_ROOT/common/src/$source" "Common SDK source"
     cp "$CONNECTOR_ROOT/common/src/$source" "$WORKTREE/src/msconnector_$source"

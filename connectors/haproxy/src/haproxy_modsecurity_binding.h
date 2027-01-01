@@ -5,7 +5,6 @@
 #include <stddef.h>
 #include "msconnector/error.h"
 #include "msconnector/config.h"
-#include "msconnector/crs.h"
 #include "msconnector/decision_action.h"
 #include "msconnector/transaction_contract.h"
 
@@ -74,7 +73,6 @@ typedef struct haproxy_modsecurity_response {
 
 typedef struct haproxy_modsecurity_engine_config {
     msconnector_config common_config;
-    msconnector_crs_config crs_config;
     const char *connector_info;
     const char *modsecurity_conf;
     const char *crs_root;

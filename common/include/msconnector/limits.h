@@ -17,9 +17,6 @@ extern "C" {
 #define MSCONNECTOR_MAX_HOSTNAME_LENGTH 1024U
 #define MSCONNECTOR_MAX_PATH_LENGTH 4096U
 #define MSCONNECTOR_MAX_JSON_FIELD_LENGTH 1024U
-size_t msconnector_limit_header_count(void);
-size_t msconnector_limit_transaction_id_length(void);
-size_t msconnector_limit_log_message_length(void);
 #ifdef __cplusplus
 }
 #endif

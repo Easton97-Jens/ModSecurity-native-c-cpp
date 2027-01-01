@@ -32,7 +32,6 @@
 #include "msconnector/late_intervention.h"
 #include "msconnector/native_result.h"
 #include "msconnector/log_sanitize.h"
-#include "msconnector/redaction.h"
 #include "msconnector/resource_limits.h"
 #include "msconnector/rule_id.h"
 #include "msconnector/rule_loader.h"

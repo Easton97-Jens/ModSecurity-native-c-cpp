@@ -20,7 +20,6 @@ static const char *json_bool(int value) {
     return value ? EVENT_JSON_TRUE : EVENT_JSON_FALSE;
 }
 
-
 enum msconnector_event_json_text_index {
     EVENT_JSON_TIMESTAMP = 0,
     EVENT_JSON_LEVEL,
@@ -210,7 +209,6 @@ static int format_event_json(
         parts->previous_hash,
         parts->event_hash);
 }
-
 
 static size_t bounded_c_string_size(const char *src, size_t maximum) {
     size_t size = 0U;
@@ -449,10 +447,6 @@ static int event_uri_query_is_redacted(
     return 0;
 }
 
-int msconnector_event_uri_query_redacted(const char *uri) {
-    return event_uri_query_is_redacted(uri, NULL, NULL);
-}
-
 int msconnector_event_uri_redact_query_ex(
         const char *uri,
         char *dst,
@@ -505,7 +499,6 @@ int msconnector_event_uri_redact_query_ex(
     }
     return redacted;
 }
-
 
 int msconnector_event_uri_bound(
     const char *uri,
@@ -957,14 +950,6 @@ void msconnector_event_init(msconnector_event *event) {
     event->integrity.event_hash = 0U;
 }
 
-const char *msconnector_event_status_name(const msconnector_event *event) {
-    if (event == 0) {
-        return msconnector_status_name(MSCONNECTOR_STATUS_ERROR);
-    }
-
-    return msconnector_status_name(event->decision.status);
-}
-
 static int initialize_event_json_output(
     const msconnector_event *event,
     char *dst,
@@ -1290,48 +1275,4 @@ int msconnector_event_write_json_ex(
     written = write_event_json_parts(dst, dst_size, &parts, was_truncated,
         serialization_truncated, truncated);
     return written;
-}
-
-int msconnector_event_write_json(const msconnector_event *event, char *dst, size_t dst_size) {
-    int truncated = 0;
-    return msconnector_event_write_json_ex(event, dst, dst_size, &truncated);
-}
-
-void msconnector_event_set_phase4_hard_abort_after_200(
-    msconnector_event *event,
-    const char *connector,
-    const char *transaction_id,
-    const char *rule_id,
-    const char *reason) {
-    if (event == 0) {
-        return;
-    }
-
-    msconnector_event_init(event);
-    event->meta.level = msconnector_event_default_level(MSCONN_EVENT_PHASE4_HARD_ABORT_AFTER_200);
-    event->meta.message_id = MSCONN_EVENT_PHASE4_HARD_ABORT_AFTER_200;
-    event->meta.message = msconnector_event_default_message(MSCONN_EVENT_PHASE4_HARD_ABORT_AFTER_200);
-    event->meta.event = "phase4_hard_abort_after_200";
-    event->meta.connector = connector;
-    event->meta.transaction_id = transaction_id;
-    event->decision.phase = MSCONNECTOR_PHASE_RESPONSE_BODY;
-    event->decision.status = MSCONNECTOR_STATUS_BLOCKED;
-    event->decision.action = "abort_connection";
-    event->decision.requested_action = "deny";
-    event->decision.actual_action = "abort_connection";
-    event->http.http_status = 403;
-    event->http.original_http_status = 200;
-    event->http.visible_http_status = 200;
-    event->http.transport_result = "connection_aborted";
-    event->http.http_reason_phrase = msconnector_http_status_reason_phrase(403);
-    event->http.http_default_message = msconnector_http_status_default_message(403);
-    event->decision.rule_id = rule_id;
-    event->decision.reason = reason;
-    event->flags.late_intervention = 1;
-    event->flags.late_intervention_mode = "strict";
-    event->flags.response_started = 1;
-    event->flags.response_committed = 1;
-    event->flags.headers_sent = 1;
-    event->flags.body_started = 1;
-    event->flags.connection_aborted = 1;
 }

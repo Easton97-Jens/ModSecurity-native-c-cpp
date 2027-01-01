@@ -8,9 +8,6 @@ extern "C" {
 #endif
 void msconnector_request_init(msconnector_request *request);
 int msconnector_request_validate(const msconnector_request *request);
-int msconnector_request_has_header(const msconnector_request *request, const char *name);
-int msconnector_request_content_type_slice(const msconnector_request *request, const char **value, size_t *value_size);
-size_t msconnector_request_content_length(const msconnector_request *request, int *status);
 #ifdef __cplusplus
 }
 #endif

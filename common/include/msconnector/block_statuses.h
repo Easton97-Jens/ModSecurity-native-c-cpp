@@ -21,7 +21,6 @@ typedef struct msconnector_block_status_support {
 
 int msconnector_block_status_is_allowed(int status);
 int msconnector_block_status_normalize(int requested_status);
-const char *msconnector_http_status_name(int status);
 
 #ifdef __cplusplus
 }

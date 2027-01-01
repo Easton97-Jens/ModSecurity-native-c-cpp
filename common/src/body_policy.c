@@ -1,29 +1,12 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "msconnector/body_policy.h"
 
-#include <ctype.h>
-#include <stdint.h>
-#include <string.h>
-
 void msconnector_body_policy_init(msconnector_body_policy *policy) {
     if (policy == NULL) {
         return;
     }
     policy->request_body_mode = MSCONNECTOR_BODY_MODE_NONE;
     policy->response_body_mode = MSCONNECTOR_BODY_MODE_NONE;
-}
-
-const char *msconnector_body_mode_name(msconnector_body_mode mode) {
-    switch (mode) {
-    case MSCONNECTOR_BODY_MODE_NONE:
-        return "none";
-    case MSCONNECTOR_BODY_MODE_BUFFERED:
-        return "buffered";
-    case MSCONNECTOR_BODY_MODE_STREAMING:
-        return "streaming";
-    default:
-        return "unknown";
-    }
 }
 
 int msconnector_body_mode_is_supported(msconnector_body_mode mode) {

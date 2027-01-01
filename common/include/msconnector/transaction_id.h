@@ -32,10 +32,8 @@ typedef struct msconnector_transaction_id_context {
 } msconnector_transaction_id_context;
 
 typedef struct msconnector_transaction_id_result { msconnector_transaction_id_source source; char value[128]; } msconnector_transaction_id_result;
-int msconnector_transaction_id_validate(const char *value);
 int msconnector_transaction_id_copy(const char *value, char *out, size_t out_len);
 int msconnector_transaction_id_resolve(const msconnector_transaction_id_context *ctx, msconnector_transaction_id_result *out, msconnector_error *error);
-const char *msconnector_transaction_id_source_name(msconnector_transaction_id_source source);
 
 #ifdef __cplusplus
 }

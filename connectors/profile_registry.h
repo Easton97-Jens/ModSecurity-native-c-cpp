@@ -19,8 +19,6 @@ typedef enum msconnector_profile_id {
 } msconnector_profile_id;
 
 const msconnector_transaction_profile *
-msconnector_profile_registry_all(size_t *count);
-const msconnector_transaction_profile *
 msconnector_profile_registry_find(const char *profile_name);
 
 #ifdef __cplusplus

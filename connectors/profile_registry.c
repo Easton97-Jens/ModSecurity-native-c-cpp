@@ -19,14 +19,6 @@ static int equal_text(const char *left, const char *right) {
 }
 
 const msconnector_transaction_profile *
-msconnector_profile_registry_all(size_t *count) {
-    if (count != NULL) {
-        *count = sizeof(profiles) / sizeof(profiles[0]);
-    }
-    return profiles;
-}
-
-const msconnector_transaction_profile *
 msconnector_profile_registry_find(const char *profile_name) {
     if (profile_name == NULL || profile_name[0] == '\0') {
         return NULL;

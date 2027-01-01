@@ -76,11 +76,6 @@ const char *msconnector_error_default_message(msconnector_error_code code) {
     }
     return "Internal connector error";
 }
-enum msconnector_status msconnector_error_status(msconnector_error_code code) {
-    if (code == MSCONNECTOR_ERROR_NONE) { return MSCONNECTOR_STATUS_OK; }
-    if (code == MSCONNECTOR_ERROR_UNSUPPORTED_PHASE || code == MSCONNECTOR_ERROR_UNSUPPORTED_CAPABILITY) { return MSCONNECTOR_STATUS_UNSUPPORTED; }
-    return MSCONNECTOR_STATUS_ERROR;
-}
 int msconnector_error_http_status(msconnector_error_code code) {
     switch (code) {
     case MSCONNECTOR_ERROR_NONE: return 0;
@@ -96,28 +91,4 @@ int msconnector_error_http_status(msconnector_error_code code) {
     case MSCONNECTOR_ERROR_PHASE_SEQUENCE: return MSCONNECTOR_DEFAULT_ERROR_STATUS;
     default: return MSCONNECTOR_DEFAULT_ERROR_STATUS;
     }
-}
-int msconnector_error_is_fatal(msconnector_error_code code) { return code == MSCONNECTOR_ERROR_INVALID_CONFIG || code == MSCONNECTOR_ERROR_RULE_PARSE_FAILED || code == MSCONNECTOR_ERROR_RULE_LOAD_FAILED || code == MSCONNECTOR_ERROR_RUNTIME_UNAVAILABLE || code == MSCONNECTOR_ERROR_HOST_API_FAILURE || code == MSCONNECTOR_ERROR_MODSECURITY_FAILURE || code == MSCONNECTOR_ERROR_TIMEOUT || code == MSCONNECTOR_ERROR_IO || code == MSCONNECTOR_ERROR_PROTOCOL || code == MSCONNECTOR_ERROR_PHASE_SEQUENCE || code == MSCONNECTOR_ERROR_INTERNAL; }
-int msconnector_error_to_event(const msconnector_error *error, msconnector_event *event, const char *connector, const char *transaction_id) {
-    msconnector_error_code code;
-    int http_status;
-    if (event == 0 || error == 0 || error->code == MSCONNECTOR_ERROR_NONE) { return 0; }
-    code = error->code;
-    http_status = msconnector_error_http_status(code);
-    msconnector_event_init(event);
-    event->meta.connector = connector; event->meta.transaction_id = transaction_id;
-    if (code == MSCONNECTOR_ERROR_RULE_PARSE_FAILED) {
-        event->meta.message_id = MSCONN_EVENT_RULE_PARSE_ERROR;
-    } else if (code == MSCONNECTOR_ERROR_INVALID_CONFIG) {
-        event->meta.message_id = MSCONN_EVENT_CONFIG_ERROR;
-    } else if (msconnector_error_status(code) == MSCONNECTOR_STATUS_UNSUPPORTED) {
-        event->meta.message_id = MSCONN_EVENT_UNSUPPORTED_CAPABILITY;
-    } else {
-        event->meta.message_id = MSCONN_EVENT_INTERNAL_ERROR;
-    }
-    event->meta.message = error != 0 && error->message != 0 ? error->message : msconnector_error_default_message(code);
-    event->meta.level = msconnector_event_default_level(event->meta.message_id);
-    event->decision.status = msconnector_error_status(code); event->decision.action = "error"; event->decision.reason = event->meta.message;
-    event->http.http_status = http_status; event->http.http_reason_phrase = msconnector_http_status_reason_phrase(http_status); event->http.http_default_message = msconnector_http_status_default_message(http_status);
-    return 1;
 }

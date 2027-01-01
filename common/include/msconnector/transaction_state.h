@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #ifndef MSCONNECTOR_TRANSACTION_STATE_H
 #define MSCONNECTOR_TRANSACTION_STATE_H
-#include "msconnector/transaction.h"
+#include "msconnector/phase.h"
 #include "msconnector/transaction_contract.h"
 #ifdef __cplusplus
 extern "C" {

@@ -72,7 +72,6 @@ static inline size_t msconnector_log_copy_text(const char *src, size_t src_size,
 }
 
 size_t msconnector_sanitize_log_message(const char *src, size_t src_size, char *dst, size_t dst_size, int *truncated);
-size_t msconnector_redact_body_snippet(const unsigned char *src, size_t src_size, char *dst, size_t dst_size, int *truncated);
 #ifdef __cplusplus
 }
 #endif
