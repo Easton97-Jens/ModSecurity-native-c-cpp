@@ -32,7 +32,6 @@ typedef struct msconnector_body_policy {
 } msconnector_body_policy;
 
 void msconnector_body_policy_init(msconnector_body_policy *policy);
-const char *msconnector_body_mode_name(msconnector_body_mode mode);
 int msconnector_body_mode_is_supported(msconnector_body_mode mode);
 
 const char *msconnector_body_limit_outcome_name(

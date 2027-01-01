@@ -17,13 +17,3 @@ int msconnector_block_status_normalize(int requested_status) {
     }
     return requested_status;
 }
-
-const char *msconnector_http_status_name(int status) {
-    if (!msconnector_http_status_is_valid(status)) {
-        return "Unknown";
-    }
-    if (msconnector_http_status_info_find(status) == 0) {
-        return "Unknown";
-    }
-    return msconnector_http_status_reason_phrase(status);
-}

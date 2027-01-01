@@ -23,8 +23,6 @@ size_t msconnector_json_escaped_prefix_n(
     const char *src,
     size_t src_size,
     size_t max_escaped);
-/* True only when src is valid UTF-8 for the supplied byte count. */
-int msconnector_json_utf8_is_valid_n(const char *src, size_t src_size);
 #ifdef __cplusplus
 }
 #endif

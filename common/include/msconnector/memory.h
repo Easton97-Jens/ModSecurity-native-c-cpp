@@ -35,7 +35,6 @@ int msconnector_alloc_checked(msconnector_allocator *allocator, size_t size, voi
 void msconnector_free_checked(msconnector_allocator *allocator, void **ptr, size_t size);
 /* Clear a sensitive allocation with volatile stores before releasing it. */
 void msconnector_secure_zero(void *ptr, size_t size);
-int msconnector_allocator_within_limit(const msconnector_allocator *allocator);
 
 #ifdef __cplusplus
 }

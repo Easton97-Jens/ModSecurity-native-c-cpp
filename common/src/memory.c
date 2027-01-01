@@ -48,5 +48,3 @@ void msconnector_secure_zero(void *ptr, size_t size) {
         --size;
     }
 }
-
-int msconnector_allocator_within_limit(const msconnector_allocator *allocator) { return allocator != 0 && !allocator->accounting_failed && allocator->bytes_allocated <= allocator->max_bytes; }

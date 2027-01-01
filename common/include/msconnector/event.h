@@ -2,8 +2,8 @@
 #ifndef MSCONNECTOR_EVENT_H
 #define MSCONNECTOR_EVENT_H
 
+#include "msconnector/phase.h"
 #include "msconnector/status.h"
-#include "msconnector/transaction.h"
 #include <stddef.h>
 #include <stdint.h>
 
@@ -204,7 +204,6 @@ typedef struct msconnector_event {
 } msconnector_event;
 
 void msconnector_event_init(msconnector_event *event);
-const char *msconnector_event_status_name(const msconnector_event *event);
 const char *msconnector_event_default_message(const char *message_id);
 const char *msconnector_event_default_level(const char *message_id);
 /* True when every bounded transport provenance value is losslessly serializable. */
@@ -219,7 +218,6 @@ int msconnector_event_write_json_ex(
     char *dst,
     size_t dst_size,
     int *truncated);
-int msconnector_event_write_json(const msconnector_event *event, char *dst, size_t dst_size);
 /* True when every field except the URI can be written without loss. The URI is
  * the one field that may be shortened, see msconnector_event_copy_with_bounded_uri(). */
 int msconnector_event_is_serializable(const msconnector_event *event);
@@ -230,10 +228,8 @@ const char *msconnector_event_safe_connection_id(const msconnector_event *event)
 /* True for a transport case ID that is a bounded metadata token. */
 int msconnector_event_transport_case_id_is_valid(const char *value);
 
-/* Return non-zero when URI serialization must replace a non-empty query. */
-int msconnector_event_uri_query_redacted(const char *uri);
-/* Copy a URI's safe serialized representation without decoding or re-encoding it. */
-/* As above, and report when the complete safe representation did not fit. */
+/* Copy a URI's safe serialized representation without decoding or re-encoding it,
+ * and report when the complete safe representation did not fit. */
 int msconnector_event_uri_redact_query_ex(
     const char *uri,
     char *dst,
@@ -257,12 +253,6 @@ int msconnector_event_copy_with_bounded_uri(
     msconnector_event *projected,
     char *uri,
     size_t uri_size);
-void msconnector_event_set_phase4_hard_abort_after_200(
-    msconnector_event *event,
-    const char *connector,
-    const char *transaction_id,
-    const char *rule_id,
-    const char *reason);
 
 #ifdef __cplusplus
 }

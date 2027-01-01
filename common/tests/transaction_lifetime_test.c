@@ -227,7 +227,8 @@ static void contradictory_decisions_do_not_pass(void) {
     decision.status = MSCONNECTOR_STATUS_BLOCKED;
     assert(msconnector_transaction_decision_kind_from_engine(&decision) ==
         MSCONNECTOR_TRANSACTION_DECISION_INVALID_ENGINE_RESPONSE);
-    msconnector_decision_set_log_only(&decision, "late");
+    msconnector_decision_set_allow(&decision);
+    decision.kind = MSCONNECTOR_DECISION_KIND_LOG_ONLY;
     assert(msconnector_transaction_decision_kind_from_engine(&decision) ==
         MSCONNECTOR_TRANSACTION_DECISION_LOG_ONLY);
     decision.status = MSCONNECTOR_STATUS_UNSUPPORTED;

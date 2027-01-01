@@ -39,14 +39,6 @@ int msconnector_rule_loader_add_file(msconnector_rule_loader *loader, const char
     }
     msconnector_rule_load_stats_add_file(&loader->stats, 1); return 1;
 }
-int msconnector_rule_loader_add_remote(const msconnector_rule_loader *loader, const char *key, const char *url, msconnector_error *error) {
-    if (loader == 0) { return fail_error(error, MSCONNECTOR_ERROR_INTERNAL, "rule loader is required"); }
-    if (empty(key) || empty(url)) { return fail_error(error, MSCONNECTOR_ERROR_INVALID_CONFIG, "remote rule key and url are required"); }
-    (void)key;
-    (void)url;
-    return fail_error(error, MSCONNECTOR_ERROR_UNSUPPORTED_CAPABILITY,
-        "remote rule loading is disabled by security policy");
-}
 static int remote_pair_requested(const msconnector_config *config) {
     return !empty(config->rules_remote_key) || !empty(config->rules_remote_url);
 }
@@ -69,4 +61,3 @@ int msconnector_rule_loader_load_config(msconnector_rule_loader *loader, const m
     if (config->rules_file != 0 && !msconnector_rule_loader_add_file(loader, config->rules_file, error)) { return 0; }
     return 1;
 }
-const msconnector_rule_load_stats *msconnector_rule_loader_stats(const msconnector_rule_loader *loader) { return loader == 0 ? 0 : &loader->stats; }

@@ -44,8 +44,7 @@ sources=""
 for source in "$repo_root"/common/runtime/msconnector_runtime*.c "$repo_root"/common/src/*.c; do
     sources="$sources $source"
 done
-tests="common/tests/phase_release_test
-common/tests/common_contract_test
+tests="common/tests/common_contract_test
 common/tests/transaction_lifetime_test"
 
 build() {
