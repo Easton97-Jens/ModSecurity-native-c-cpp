@@ -6,8 +6,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-#include <sys/socket.h>
-#include <errno.h>
 
 #include "array.h"
 #include "base.h"
@@ -24,7 +22,6 @@
 #include "common/runtime/msconnector_runtime.h"
 #include "connectors/lighttpd/src/lighttpd_modsecurity_mapper.h"
 #include "msconnector/late_intervention.h"
-#include "msconnector/response_hold.h"
 #include "msconnector/transaction_contract.h"
 #include "connectors/profile_registry.h"
 
@@ -430,8 +427,8 @@ static handler_t mod_msconnector_error_response(
         const msconnector_runtime * const runtime,
         msconnector_error_code code,
         int backend_aborted) {
-    /* A backend that fails while its response is held back is no failure of
-     * the inspection. The client gets the gateway status for it. */
+    /* A backend that fails before its response is sent is no failure of the
+     * inspection. The client gets the gateway status for it. */
     int status = backend_aborted
         ? 502 : msconnector_runtime_error_http_status(runtime, code);
     if (status < 400 || status > 599) {
@@ -898,43 +895,6 @@ static plugin_body_hook_result mod_msconnector_abort_committed_response(
     return PLUGIN_BODY_HOOK_ABORT;
 }
 
-/* Shutdown the actual TCP connection, including all H2 streams. Ownership and
- * destruction stay with lighttpd's event loop; never close/free it in a hook. */
-static plugin_body_hook_result mod_msconnector_abort_held_connection(
-        request_st *r, const plugin_data *p, handler_ctx *ctx,
-        msconnector_decision *decision) {
-    msconnector_error runtime_error;
-
-    if (r->con == NULL || r->con->fd < 0 ||
-        (shutdown(r->con->fd, SHUT_RDWR) != 0 && errno != ENOTCONN)) {
-        (void)mod_msconnector_fail_request(r, p->runtime, ctx,
-            MSCONNECTOR_ERROR_HOST_API_FAILURE);
-        return PLUGIN_BODY_HOOK_ERROR;
-    }
-    r->keep_alive = 0;
-    decision->late_intervention = 0;
-    msconnector_error_init(&runtime_error);
-    if (msconnector_runtime_transaction_record_host_action(ctx->transaction,
-            decision, MSCONNECTOR_DECISION_ACTION_ABORT_CONNECTION, 0,
-            "connection_aborted", 1, &runtime_error) != 1) {
-        (void)mod_msconnector_fail_request(r, p->runtime, ctx, runtime_error.code);
-        return PLUGIN_BODY_HOOK_ERROR;
-    }
-    return PLUGIN_BODY_HOOK_ABORT;
-}
-
-static int mod_msconnector_complete_held_response(
-        const request_st *r, const handler_ctx *ctx) {
-    const buffer *type = http_header_response_get(r, HTTP_HEADER_CONTENT_TYPE,
-        CONST_STR_LEN("Content-Type"));
-
-    return !mod_msconnector_response_started(r) &&
-        ctx->response_body_next_offset <= MSCONNECTOR_RESPONSE_HOLD_LIMIT &&
-        r->http_status >= 200 && r->http_method != HTTP_METHOD_CONNECT &&
-        !msconnector_response_hold_exempt_type(type != NULL ? type->ptr : NULL,
-            type != NULL ? buffer_clen(type) : 0U);
-}
-
 static plugin_body_hook_result mod_msconnector_finish_response_body(
         request_st *r,
         const plugin_data *p,
@@ -1010,13 +970,6 @@ static plugin_body_hook_result mod_msconnector_finish_response_body(
         headers_committed,
         body_committed,
         phase4_mode == MSCONNECTOR_PHASE4_MODE_STRICT);
-
-    if (mod_msconnector_complete_held_response(r, ctx)) {
-        action = msconnector_response_hold_rule_action(phase4_mode);
-        if (action == MSCONNECTOR_LATE_INTERVENTION_ABORT_CONNECTION) {
-            return mod_msconnector_abort_held_connection(r, p, ctx, &decision);
-        }
-    }
 
     if (action == MSCONNECTOR_LATE_INTERVENTION_ABORT_CONNECTION) {
         return mod_msconnector_abort_committed_response(r, p, ctx, &decision);
@@ -1239,8 +1192,7 @@ REQUEST_FUNC(mod_msconnector_handle_uri_clean) {
         return HANDLER_GO_ON;
     }
 #ifdef LIGHTTPD_MSCONNECTOR_STREAM_HOOK_ABI_VERSION
-    /* Local files are inspected too, and a response of up to 64 KiB is held
-     * back until its Phase-4 decision exists. */
+    /* Local files are inspected too. */
     if (p->response_body_hooks_enabled) http_response_msconnector_inspect(r);
 #endif
     ctx_slot = (handler_ctx **)&r->plugin_ctx[p->id];

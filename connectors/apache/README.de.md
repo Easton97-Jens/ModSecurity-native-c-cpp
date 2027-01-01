@@ -228,15 +228,11 @@ direkt über `MODSECURITY_IN`, das den Body prüft.
 ## Kanonische Phase-4-Grenze
 
 Der Apache-Ausgabefilter wertet Phase-4-Regeln einmal aus, am Ende der Antwort.
-Er hängt jeden Daten-Bucket genau einmal an libModSecurity an. Eine Antwort bis
-64 KiB hält er zurück, bis Phase 4 entschieden ist. Eine größere Antwort gibt
-er frei, sobald sie diese Größe überschreitet; ihre weiteren Buckets gehen
-sofort an den nächsten Filter, und nur die Daten, die zusammen mit EOS
-eintreffen, warten auf `msc_process_response_body`. Der Filter kopiert die
-zurückgehaltenen Bytes. Viele kleine Buckets einer langsamen Quelle brauchen
-deshalb höchstens 64 KiB. Die Reihenfolge der Apache-Metadaten bleibt erhalten.
-Ein FLUSH entfällt, solange eine Antwort zurückgehalten wird, weil noch nichts
-gesendet werden darf.
+Er hängt jeden Daten-Bucket genau einmal an libModSecurity an und gibt ihn sofort
+an den nächsten Filter weiter. Nur die Daten, die zusammen mit EOS oder mit dem
+letzten Byte einer angekündigten Backend-Länge eintreffen, warten auf
+`msc_process_response_body`. Apache-Metadaten und FLUSH-Buckets behalten ihre
+Reihenfolge.
 
 Der Connector übergibt Response-Buckets unabhängig vom MIME-Typ an
 libModSecurity; die eigene `SecResponseBodyMimeType`-Konfiguration der Engine
@@ -249,8 +245,7 @@ erzwingt ein konfigurierbares kumuliertes WAF-Inspection-Limit des Connectors.
 libModSecurity besitzt die Inspection-Limits
 über `SecResponseBodyLimit` und `SecResponseBodyLimitAction`. Geprüfte
 Zähler, Lifecycle-/Fehlerbehandlung und die feste Apache-Sicherheitsgrenze für
-die Bucket-Anzahl bleiben aktiv. Das Zurückhalten bis 64 KiB entscheidet nur
-über die Auslieferung und begrenzt die Inspection nicht.
+die Bucket-Anzahl bleiben aktiv.
 
 An der normalen Entscheidungsgrenze sind Apaches `r->sent_bodyct` und
 `eos_sent` kein Commit-Nachweis: Upstream-Module können sie setzen, bevor
@@ -272,7 +267,7 @@ bricht in jedem Modus ab; nativer Status und erste Ursache bleiben erhalten.
 Es ist niemals ein Safe-Regelereignis. Siehe den
 [gemeinsamen Transaktionsvertrag](../../common/docs/transaction-phase-contract.de.md#optionale-späte-safe-regelereignisse). Ein P4-Deny oder
 Redirect ist für den Client nur sichtbar, solange die Antwort noch nicht
-freigegeben wurde. Für größere Antworten eignet sich P3; diese Phase
+begonnen hat. Für einen verlässlichen Status eignet sich P3; diese Phase
 entscheidet, bevor die Header gesendet werden.
 
 Ein normaler `r->prev`-interner Redirect, einschließlich eines ErrorDocument
@@ -295,24 +290,22 @@ bezeichnet weder H1 noch H2 als bestanden.
 
 ## Phase-4-Ergebnis je Antworttyp
 
-Eine gewöhnliche Antwort bis 64 KiB wartet auf die erfolgreiche Phase-4-
-Entscheidung am echten Bodyende. Bei einem gesunden Regeltreffer protokolliert
-Safe und liefert die Originalantwort. Strict hält das Original zurück und
-schließt die gesamte Clientverbindung einschließlich benachbarter HTTP/2-Streams
-dieses Hosts. Off setzt nativen Status oder Redirect um. Natives Reject und
-Verarbeitungsfehler bleiben in jedem Modus verbindliche Fehler. Größere und
-ausgenommene Streaming-Antworten behalten die dokumentierte späte Behandlung.
-Tabelle, Ausnahmen und Fehlerstatus stehen in
+Der Connector hält keine Antwort zurück. Header und Body gehen an den Client, wie
+der Host sie liefert, und Phase 4 wird am Ende des Bodys entschieden. Ist
+bis dahin nichts gesendet, erhält der Client in jedem Modus Status oder
+Weiterleitung der Regel. Sonst hat die Antwort schon begonnen.
+Safe liefert dann die Originalantwort und protokolliert den Treffer. Off und
+Strict brechen die Antwort ab: HTTP/1 schließt die Verbindung, HTTP/2
+setzt nur den betroffenen Stream zurück. Natives Reject und Verarbeitungsfehler
+werden in jedem Modus durchgesetzt. Tabelle und Fehlerfälle stehen in
 [Was der Client sieht, wenn eine Phase-4-Regel anschlägt](../../docs/phase4-response-result.de.md).
 
 Bei Apache gilt:
 
-- Eine statische Datei über 64 KiB kann den nativen Regelstatus erhalten, wenn
-  Apache die ganze Antwort vor dem ersten Commit präsentiert. Gesunde kleine
-  gehaltene Antworten folgen der oben beschriebenen Safe-/Strict-Policy.
-- `strict` und `off` halten auch bei einer größeren Backend-Antwort mit
-  `Content-Length` die letzten Bytes zurück. Der Client hat deshalb nie die
-  vollständige Antwort.
+- Übergibt Apache die ganze Antwort auf einmal, zum Beispiel eine statische Datei,
+  setzt die Regel noch den Status.
+- `strict` und `off` halten bei einer Backend-Antwort mit `Content-Length` die
+  letzten Bytes zurück. Der Client hat deshalb nie die vollständige Antwort.
 - Apache httpd bietet HTTP/1.1 und mit `mod_http2` auch HTTP/2. HTTP/3 gibt es
   dort nicht.
 

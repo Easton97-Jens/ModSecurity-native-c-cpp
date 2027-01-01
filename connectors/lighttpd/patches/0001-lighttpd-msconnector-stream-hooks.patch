@@ -11,9 +11,9 @@
 # duplicate body inspection.
 #
 # Local files and other entities that reach the queue without an append
-# callback are visited before the response headers are sent.  While a plugin
-# asked for inspection, a response of up to 64 KiB is held back until it is
-# complete, so its status can still change.
+# callback are visited before the response headers are sent.  No response is
+# held back for the inspection; server.stream-response-body decides when
+# lighttpd sends a backend response.
 #
 # Stopping a committed response closes an HTTP/1.x connection and resets only
 # the stream with HTTP/2.
@@ -794,46 +794,14 @@
      return rc;
  }
  
-@@ -707,6 +707,68 @@
+@@ -707,6 +707,36 @@
  }
  
  
-+/* Response bytes to queue before the response headers are sent, so that a
-+ * response up to this size is inspected in full while its status can change. */
-+#define HTTP_RESPONSE_MSCONNECTOR_HOLD 65536
-+
 +void
 +http_response_msconnector_inspect (request_st * const r)
 +{
 +    r->resp_body_entity_hook_wanted = 2;
-+    /* The minimal-buffering mode stops reading from the backend below the
-+     * hold size and would wait for a client that has not been sent anything. */
-+    r->conf.stream_response_body &= ~FDEVENT_STREAM_RESPONSE_BUFMIN;
-+}
-+
-+__attribute_pure__
-+static int
-+http_response_msconnector_hold (const request_st * const r)
-+{
-+    const buffer *type;
-+
-+    /* Minimal buffering is only set again for a protocol upgrade or when the
-+     * backend asks for incremental delivery.  Neither is held back. */
-+    if (!r->resp_body_entity_hook_wanted
-+        || r->resp_body_entity_hook_eos_sent
-+        || (r->conf.stream_response_body & FDEVENT_STREAM_RESPONSE_BUFMIN)
-+        || light_btst(r->resp_htags, HTTP_HEADER_UPGRADE)
-+        || r->http_method == HTTP_METHOD_CONNECT
-+        || chunkqueue_length(&r->write_queue) > HTTP_RESPONSE_MSCONNECTOR_HOLD)
-+        return 0;
-+    /* a stream can stay open without ever reaching the hold size */
-+    type = http_header_response_get(r, HTTP_HEADER_CONTENT_TYPE,
-+                                    CONST_STR_LEN("Content-Type"));
-+    return NULL == type
-+        || (!buffer_eq_icase_ssn(type->ptr, CONST_STR_LEN("text/event-stream"))
-+            && !buffer_eq_icase_ssn(type->ptr, CONST_STR_LEN("application/grpc"))
-+            && !buffer_eq_icase_ssn(type->ptr,
-+                 CONST_STR_LEN("multipart/x-mixed-replace")));
 +}
 +
 +/* Visit entity bytes that reached the queue without an append callback, for
@@ -863,7 +831,7 @@
  __attribute_noinline__
  static handler_t
  http_response_write_prepare(request_st * const r)
-@@ -747,6 +809,12 @@
+@@ -747,6 +777,12 @@
        default:
          return HANDLER_ERROR; /*(unexpected; plugin mis-coded)*/
      }
@@ -876,16 +844,6 @@
  
      if (r->resp_body_finished == 1) {
          /* check for Range request (current impl requires resp_body_finished) */
-@@ -993,7 +1061,8 @@
-             && (!r->resp_body_started
-                 || 0 == (r->conf.stream_response_body
-                          & (FDEVENT_STREAM_RESPONSE
--                           |FDEVENT_STREAM_RESPONSE_BUFMIN))))
-+                           |FDEVENT_STREAM_RESPONSE_BUFMIN))
-+                || http_response_msconnector_hold(r)))
-             return HANDLER_WAIT_FOR_EVENT; /* come back here */
-         /* response headers received from backend; start response */
-         __attribute_fallthrough__
 --- a/src/http-header-glue.c
 +++ b/src/http-header-glue.c
 @@ -15,6 +15,7 @@

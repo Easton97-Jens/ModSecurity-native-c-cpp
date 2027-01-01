@@ -24,21 +24,18 @@ stehen in [ORIGIN](ORIGIN.de.md) und
 
 ## Phase-4-Ergebnis je Antworttyp
 
-Eine gewöhnliche Antwort bis 64 KiB wartet auf die erfolgreiche Phase-4-
-Entscheidung am echten Bodyende. Bei einem gesunden Regeltreffer protokolliert
-Safe und liefert die Originalantwort. Strict hält das Original zurück und
-schließt die gesamte Clientverbindung einschließlich benachbarter HTTP/2- oder
-HTTP/3-Streams. Off setzt nativen Status oder Redirect um. Natives Reject und
-Verarbeitungsfehler bleiben in jedem Modus verbindliche Fehler. Größere und
-ausgenommene Streaming-Antworten behalten die dokumentierte späte Behandlung.
-Tabelle, Ausnahmen und Fehlerstatus stehen in
+Der Connector hält keine Antwort zurück. Header und Body gehen an den Client, wie
+der Host sie liefert, und Phase 4 wird am Ende des Bodys entschieden. Die
+Header werden nach Phase 3 weitergeleitet, die Antwort hat dann also immer
+begonnen.
+Safe liefert dann die Originalantwort und protokolliert den Treffer. Off und
+Strict brechen die Antwort ab: HTTP/1 schließt die Verbindung, HTTP/2 oder HTTP/3
+setzt nur den betroffenen Stream zurück. Natives Reject und Verarbeitungsfehler
+werden in jedem Modus durchgesetzt. Tabelle und Fehlerfälle stehen in
 [Was der Client sieht, wenn eine Phase-4-Regel anschlägt](../../docs/phase4-response-result.de.md).
 
 Bei HAProxy gilt:
 
-- `tune.bufsize` auf mindestens `81920` setzen. Die zurückgehaltene Antwort
-  wartet samt ihren Headern in diesem Puffer. Bei einem kleineren Wert warnt
-  HAProxy beim Start und gibt jede Antwort frei, die nicht hineinpasst.
 - Damit das Backend eine Anfrage erst nach der Entscheidung von Phase 2
   erhält, `option http-buffer-request` im Proxy und `request-body-mode
   buffered` am Filter setzen. Die Beispielkonfigurationen tun das. Vollständige

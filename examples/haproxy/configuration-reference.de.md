@@ -17,7 +17,7 @@ Kompatibilitätseinträge sind ausdrücklich als solche markiert und gehören ni
 | [`log`](#log) | Host | hosteigenes Konfigurationsfeld | nein | Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt. | Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich. | Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive. |
 | [`mode`](#mode) | Host | hosteigenes Konfigurationsfeld | nein | Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt. | Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich. | Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive. |
 | [`option`](#option) | Host | hosteigenes Konfigurationsfeld | nein | Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt. | Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich. | Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive. |
-| [`phase4-mode`](#phase4-mode) | Host / Connector | Aufzählung | nein | off | Die ausgewählte und eingecheckte native Nutzung ist ein HAProxy-Frontend. Der lokale Parser legt keine weiteren Host-Geltungsbereiche fest. | Der HTX-Filter hält eine Response von bis zu 64 KiB zurück, bis P4 entschieden hat; eine Ablehnung oder Weiterleitung ersetzt sie daher in jedem Modus vollständig. Der Modus gilt für eine größere Response, deren erste Bytes schon gesendet sind: safe liefert sie aus und zeichnet log_only auf; strict und off beenden sie, bei HTTP/1 mit dem Ende der Verbindung und bei HTTP/2 oder HTTP/3 mit einem Stream-Reset. |
+| [`phase4-mode`](#phase4-mode) | Host / Connector | Aufzählung | nein | off | Die ausgewählte und eingecheckte native Nutzung ist ein HAProxy-Frontend. Der lokale Parser legt keine weiteren Host-Geltungsbereiche fest. | Der HTX-Filter hält keine Response zurück. Er leitet die Header nach P3 und jeden Teil des Bodys nach der Prüfung weiter; eine P4-Entscheidung fällt deshalb immer nach dem Beginn der Response. Der Modus entscheidet: safe liefert die vollständige Response aus und zeichnet log_only auf; strict und off beenden sie, bei HTTP/1 mit dem Ende der Verbindung und bei HTTP/2 oder HTTP/3 mit einem Stream-Reset. |
 | [`rules-file`](#rules-file) | Host / Connector | Pfad | ja | kein Wert; erforderlich | Die ausgewählte und eingecheckte native Nutzung ist ein HAProxy-Frontend. Der lokale Parser legt keine weiteren Host-Geltungsbereiche fest. | Erforderliches rules-file-Argument des nativen HTX. |
 | [`server`](#server) | Host | hosteigenes Konfigurationsfeld | nein | Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt. | Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich. | Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive. |
 | [`timeout client`](#timeout-client) | Host | hosteigenes Konfigurationsfeld | nein | Kein Connector-Standardwert; dieses Hostfeld ist im Beispiel explizit gesetzt. | Der im eingecheckten Beispiel gezeigte Kontext; für alle hostspezifischen Kontexte ist die festgelegte Hostdokumentation maßgeblich. | Hosteigenes Feld im eingecheckten Beispiel; keine Connector-Direktive. |
@@ -411,7 +411,7 @@ Netzwerkadressen, Pfade und Logging-Ziele müssen durch den Betreiber gewählt u
 
 ### Kurzbeschreibung
 
-Der HTX-Filter hält eine Response von bis zu 64 KiB zurück, bis P4 entschieden hat; eine Ablehnung oder Weiterleitung ersetzt sie daher in jedem Modus vollständig. Der Modus gilt für eine größere Response, deren erste Bytes schon gesendet sind: safe liefert sie aus und zeichnet log_only auf; strict und off beenden sie, bei HTTP/1 mit dem Ende der Verbindung und bei HTTP/2 oder HTTP/3 mit einem Stream-Reset.
+Der HTX-Filter hält keine Response zurück. Er leitet die Header nach P3 und jeden Teil des Bodys nach der Prüfung weiter; eine P4-Entscheidung fällt deshalb immer nach dem Beginn der Response. Der Modus entscheidet: safe liefert die vollständige Response aus und zeichnet log_only auf; strict und off beenden sie, bei HTTP/1 mit dem Ende der Verbindung und bei HTTP/2 oder HTTP/3 mit einem Stream-Reset.
 
 ### Syntax
 
@@ -443,9 +443,9 @@ Zusammenführung: Kein Connector-lokaler Merge; Filterargumente initialisieren e
 
 ### Phasen und Laufzeitwirkung
 
-P1–P4-Relevanz: Nur P4. Der Modus schaltet die Response-Inspektion nicht ab und ändert das Ergebnis einer zurückgehaltenen Response nicht. SecResponseBodyMimeType wählt die geprüften Medientypen.
+P1–P4-Relevanz: Nur P4. Der Modus schaltet die Response-Inspektion nicht ab. SecResponseBodyMimeType wählt die geprüften Medientypen.
 
-Der HTX-Filter hält eine Response von bis zu 64 KiB zurück, bis P4 entschieden hat; eine Ablehnung oder Weiterleitung ersetzt sie daher in jedem Modus vollständig. Der Modus gilt für eine größere Response, deren erste Bytes schon gesendet sind: safe liefert sie aus und zeichnet log_only auf; strict und off beenden sie, bei HTTP/1 mit dem Ende der Verbindung und bei HTTP/2 oder HTTP/3 mit einem Stream-Reset.
+Der HTX-Filter hält keine Response zurück. Er leitet die Header nach P3 und jeden Teil des Bodys nach der Prüfung weiter; eine P4-Entscheidung fällt deshalb immer nach dem Beginn der Response. Der Modus entscheidet: safe liefert die vollständige Response aus und zeichnet log_only auf; strict und off beenden sie, bei HTTP/1 mit dem Ende der Verbindung und bei HTTP/2 oder HTTP/3 mit einem Stream-Reset.
 
 ### Validierung und Fehler
 
@@ -459,7 +459,7 @@ Quellenbasiertes Beispiel: [examples/haproxy/safe/haproxy-htx.cfg](../../example
 
 ### Sicherheit und Betrieb
 
-Eine größere Response kann schon passende Daten gesendet haben, und ihr Status lässt sich nicht mehr ändern. Event-Streams, gRPC, multipart/x-mixed-replace und Verbindungen nach einem Upgrade werden nie zurückgehalten. tune.bufsize muss mindestens 81920 sein; ein kleinerer Puffer gibt eine Response schon vor 64 KiB frei, und HAProxy warnt beim Start davor.
+Passende Daten können den Client schon erreicht haben, und der Status einer begonnenen Response lässt sich nicht mehr ändern. Nur Regeln aus P1 bis P3 wirken immer vor dem Beginn der Response.
 
 <a id="rules-file"></a>
 ## `rules-file`

@@ -312,7 +312,6 @@ static void apache_phase4_fail_normal_redirect(msc_t *msr,
 {
     if (msr != NULL)
     {
-        msc_discard_response_brigade(msr);
         msr->response_phase4_gate_failed = 1;
         msr->response_phase4_terminal_output =
             MSC_PHASE4_TERMINAL_OUTPUT_SEALED;

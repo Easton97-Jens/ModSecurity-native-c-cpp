@@ -16,7 +16,7 @@ Compatibility entries are explicitly labelled and are not part of the selected c
 | [`LoadModule`](#loadmodule) | Host | host-owned configuration field | no | No connector default; this host field is explicit in the example. | The context shown in the checked-in example; consult the pinned host documentation for all host-specific contexts. | Host-owned setting appearing in the checked-in example; it is not a connector directive. |
 | [`modsecurity`](#modsecurity) | Host / Connector | boolean | no | off | Apache RSRC_CONF \| ACCESS_CONF (server/vhost and per-directory contexts supported by Apache's context rules) | Gates connector transaction creation; it is not SecRuleEngine. |
 | [`modsecurity_phase4_log`](#modsecurity-phase4-log) | Host / Connector | path | no | none | Apache RSRC_CONF \| ACCESS_CONF (server/vhost and per-directory contexts supported by Apache's context rules) | Sets a connector event path; current Apache and NGINX paths also use it for earlier rule/intervention metadata, not only P4. |
-| [`modsecurity_phase4_mode`](#modsecurity-phase4-mode) | Host / Connector | enum | no | off | Apache RSRC_CONF \| ACCESS_CONF (server/vhost and per-directory contexts supported by Apache's context rules) | Apache holds a response of up to 64 KiB until P4 has decided, so a denial or a redirect replaces it completely in every mode. The mode applies to a larger response, whose first bytes have already left: safe delivers it and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 stream reset. |
+| [`modsecurity_phase4_mode`](#modsecurity-phase4-mode) | Host / Connector | enum | no | off | Apache RSRC_CONF \| ACCESS_CONF (server/vhost and per-directory contexts supported by Apache's context rules) | Apache holds no response back. It forwards each part of the body once it was inspected. A P4 decision that falls before the response has started replaces it in every mode. Afterwards the mode decides: safe delivers the complete response and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 stream reset. |
 | [`modsecurity_rules`](#modsecurity-rules) | Host / Connector | string | no | none; optional | Apache RSRC_CONF \| ACCESS_CONF (server/vhost and per-directory contexts supported by Apache's context rules) | Loads inline content through libmodsecurity during configuration loading. |
 | [`modsecurity_rules_file`](#modsecurity-rules-file) | Host / Connector | path | no | none; optional | Apache RSRC_CONF \| ACCESS_CONF (server/vhost and per-directory contexts supported by Apache's context rules) | Loads a local rule file through libmodsecurity during configuration loading. |
 | [`modsecurity_rules_remote`](#modsecurity-rules-remote) | Host / Connector | registered but always rejected directive | no | no usable value | Apache RSRC_CONF \| ACCESS_CONF (server/vhost and per-directory contexts supported by Apache's context rules) | Policy A rejects remote-rule configuration before a rule loader or network operation. |
@@ -355,7 +355,7 @@ Treat JSONL metadata as sensitive operational data and set safe ownership/rotati
 
 ### Short description
 
-Apache holds a response of up to 64 KiB until P4 has decided, so a denial or a redirect replaces it completely in every mode. The mode applies to a larger response, whose first bytes have already left: safe delivers it and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 stream reset.
+Apache holds no response back. It forwards each part of the body once it was inspected. A P4 decision that falls before the response has started replaces it in every mode. Afterwards the mode decides: safe delivers the complete response and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 stream reset.
 
 ### Syntax
 
@@ -387,9 +387,9 @@ Merge: Common scalar values use child-over-parent merge; rule sets are merged th
 
 ### Phases and runtime effect
 
-P4 only. The mode neither turns response inspection off nor changes the result of a held response. SecResponseBodyMimeType selects the inspected media types.
+P4 only. The mode does not turn response inspection off. SecResponseBodyMimeType selects the inspected media types.
 
-Apache holds a response of up to 64 KiB until P4 has decided, so a denial or a redirect replaces it completely in every mode. The mode applies to a larger response, whose first bytes have already left: safe delivers it and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 stream reset.
+Apache holds no response back. It forwards each part of the body once it was inspected. A P4 decision that falls before the response has started replaces it in every mode. Afterwards the mode decides: safe delivers the complete response and records log_only; strict and off end it with a closed HTTP/1 connection or an HTTP/2 stream reset.
 
 ### Validation and errors
 
@@ -403,7 +403,7 @@ Source-backed example: [examples/apache/safe/httpd.conf](../../examples/apache/s
 
 ### Safety and operations
 
-A larger response can already have sent matching data, and its status can no longer change. Event streams, gRPC, multipart/x-mixed-replace and upgraded connections are never held.
+Matching data can already have reached the client, and the status of a started response can no longer change. Only rules of P1 to P3 always act before the response starts.
 
 <a id="modsecurity-rules"></a>
 ## `modsecurity_rules`

@@ -53,11 +53,11 @@ evaluation through `SecRuleEngine Off`.
 
 [rules/request-only.conf](rules/request-only.conf) enables request inspection.
 [rules/p1-p4-safe.conf](rules/p1-p4-safe.conf) adds response inspection and local
-illustration rule `9002801`. Apache appends each data bucket to the engine. It
-holds a response of up to 64 KiB until P4 has decided, so a denial replaces it
-completely. A larger response is forwarded while it is inspected. A disruptive
-result for it comes after response commitment: Safe records it as `log_only`
-and continues.
+illustration rule `9002801`. Apache appends each data bucket to the
+engine and forwards it. It holds no response back. A disruptive result usually
+comes after response commitment: Safe records it as `log_only` and continues.
+Only when nothing was sent yet, for example for a static file, a denial replaces
+the response.
 
 ## Strict profile boundary <a id="strict-profile-boundary"></a>
 

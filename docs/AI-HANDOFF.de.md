@@ -26,10 +26,8 @@ beiden Repositories zu mergen, sobald CI und Sonar grün sind.
 
 ## Relevante Komponenten und erledigte Arbeit
 
-- Common: `response_hold.h` enthält die Grenze von 64 KiB und die Medientypen,
-  die nie zurückgehalten werden.
-- Apache: `connectors/apache/src/msc_filters.c` hält die Antwort zurück und
-  `msc_request_hold.c` den Request-Body;
+- Apache: `connectors/apache/src/msc_filters.c` prüft die Antwort und
+  `msc_request_hold.c` hält den Request-Body zurück;
   `msc_apache_mapper.c` übergibt den Pfad und die annehmende Adresse.
 - NGINX: `ngx_http_modsecurity_body_filter.c` und
   `ngx_http_modsecurity_header_filter.c`.
@@ -46,9 +44,11 @@ Ergebnisse stehen in
 
 ## Entscheidungen, verworfene Ansätze und offene Arbeiten
 
-- Entscheidung der Eigentümerseite vom 24.12.2026: Jeder Connector hält eine
-  Antwort bis 64 KiB zurück, bis Phase 4 entschieden ist. HTTP/2 und HTTP/3 sind
-  gewünscht, wo der Server sie anbietet.
+- Entscheidung der Eigentümerseite vom 31.12.2026: Kein Connector hält eine
+  Antwort für Phase 4 zurück. Alle Hosts folgen den Pull Requests #464–#466 von
+  ModSecurity-nginx; das größere JSONL-Ereignisprotokoll bleibt vorerst. Das
+  ersetzt die Entscheidung vom 24.12.2026, bis 64 KiB zurückzuhalten. HTTP/2 und
+  HTTP/3 sind gewünscht, wo der Server sie anbietet.
 - Der Ausgabefilter von Apache bleibt vor `mod_headers`. Hinter `mod_deflate`
   würde Phase 4 komprimierte Bodys prüfen.
 - Fünf Protokoll-Flags von NGINX bleiben `not_implemented`, obwohl der Live-Test

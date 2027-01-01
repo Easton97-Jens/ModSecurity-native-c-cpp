@@ -138,17 +138,17 @@ authorization contract does not qualify an unlimited request stream. Consumers m
 | Block | deny | <code>rule_block</code> | required | fail closed | terminal then cleanup |
 | Redirect | redirect | <code>rule_redirect</code> | required | fail closed | terminal then cleanup |
 | Rate limit | rate-limit | <code>rule_rate_limit</code> | required | fail closed | terminal then cleanup |
-| Explicit log-only / validated committed or held Safe P4 rule | log-only with original status, headers and body preserved | <code>log_only</code> | required for the Safe rule | optional event failure is warning-only; real failures remain terminal | native audit and cleanup remain required |
-| Enforce / Strict | runtime-backed adapter: reject startup without a proven post-commit action; native denial before commit except that a healthy complete small held P4 rule closes the entire connection; use only the proven action after commit | <code>enforce</code>; startup rejection has no transaction event | required | fail closed | terminal then cleanup |
+| Explicit log-only / validated committed Safe P4 rule | log-only with original status, headers and body preserved | <code>log_only</code> | required for the Safe rule | optional event failure is warning-only; real failures remain terminal | native audit and cleanup remain required |
+| Enforce / Strict | runtime-backed adapter: reject startup without a proven post-commit action; native denial before commit; use only the proven action after commit | <code>enforce</code>; startup rejection has no transaction event | required | fail closed | terminal then cleanup |
 | Engine timeout or unavailable | deny before commit; stop I/O after commit | <code>engine_timeout</code> / <code>engine_unavailable</code> | none | fail closed / stop I/O in every mode | terminal then cleanup |
 | Invalid engine response | deny before commit; stop I/O after commit | <code>invalid_engine_response</code> | none | fail closed / stop I/O in every mode | terminal then cleanup |
 | Native body-limit Reject | retain native status before commit; stop I/O after commit | <code>body_limit</code> | none | fail closed in every mode | terminal then cleanup |
 | Host-resource/connector/protocol/early-cleanup error | deny before commit; stop I/O after commit | <code>connector_error</code> / <code>protocol_error</code> | none | fail closed / stop I/O in every mode | terminal then cleanup |
 | Client cancel / upstream disconnect | abort affected connection or stream | <code>client_cancel</code> / <code>upstream_disconnect</code> | none | stop I/O | terminal then cleanup |
 
-The engine decision and observed host action remain distinct. The healthy held
-P4 policy below overrides the base rule action; it never overrides native
-Reject or a technical failure.
+The engine decision and observed host action remain distinct.
+The Safe policy for a committed response below replaces the base rule action; it
+never replaces native Reject or a technical failure.
 
 A disruptive rule decision without a bounded rule ID becomes
 <code>invalid_engine_response</code>, never Allow. A post-commit host must not
@@ -157,11 +157,9 @@ invent a new status or silently upgrade Safe to enforcement.
 ## Optional late Safe rule events
 
 Only a healthy, successfully completed P4 with a validated, causally
-correlated disruptive rule decision qualifies. The response must either already
-be committed or be an ordinary complete held response of at most 64 KiB, with
-real EOS, all four phases complete, no active phase and no earlier error. The
-held Safe path preserves original headers and body; held Strict requires the
-entire physical connection to close before those bytes are sent. Native
+correlated disruptive rule decision qualifies. The response must already be
+committed, with real EOS, all four phases complete, no active phase and no
+earlier error. Native
 Reject, engine/API/processing errors, prior mandatory event errors and native
 audit failures never qualify. Failure of this optional event's sink, short
 write, serialization or event-only allocation is diagnosed as a warning; it
@@ -204,16 +202,14 @@ the normal Safe/Strict and response-commit policy after this canonicalization.
 All four adapters follow the same steps:
 
 1. Each body block is appended to the engine once, before it is forwarded.
-2. The adapter holds a response of up to 64 KiB until Phase 4 is decided. The
-   limit is `MSCONNECTOR_RESPONSE_HOLD_LIMIT` in
-   `msconnector/response_hold.h`. Streaming media types are never held.
+2. The adapter holds nothing back. Apache and lighttpd pass a response that the
+   host delivers at once only after the decision; HAProxy always forwards the
+   headers after Phase 3.
 3. The real end of the response finishes Phase 4 exactly once. A length limit,
    a timeout, or a client disconnect is not an end of the response.
-4. For a healthy ordinary complete held P4 rule, Safe logs and releases the
-   original response; Strict withholds it and closes the entire connection,
-   including neighbouring multiplexed streams; Off uses the native status or
-   redirect. Other precommit native failures retain their mandatory handling.
-   After commitment, the documented late mode selects logging or termination.
+4. Before commitment every mode uses the native status or redirect. Afterwards
+   Safe logs a healthy rule and lets the response continue, while Off and Strict
+   end the HTTP/1 connection or only the affected HTTP/2 or HTTP/3 stream.
 
 NGINX reads file-only buffers into one reusable 32 KiB range. A malformed or
 short file read fails closed before anything of that buffer is forwarded.

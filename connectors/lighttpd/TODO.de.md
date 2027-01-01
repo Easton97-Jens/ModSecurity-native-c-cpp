@@ -54,7 +54,7 @@ erklärt.
 | --- | --- |
 | Phasen 1 bis 4 | 227 Prüfungen in jedem der Modi `safe`, `strict` und `off`: erlauben, mit `403` sperren und umleiten |
 | Protokolle | HTTP/1.1 und HTTP/2, jeweils mit und ohne TLS |
-| Antwortgrößen | Antworten von 0 Byte bis 16 MB; bis 64 KiB sieht der Client immer die Entscheidung, darüber gilt der gewählte Modus |
+| Antwortgrößen | Antworten von 0 Byte bis 16 MB, gemessen mit dem früheren Zurückhalten; für das heutige Verhalten wiederholen |
 | Anfrage-Bodys | `Content-Length` und Chunked, langsame Clients, Bodys über dem Limit, fehlerhafte Chunks und beide Header zugleich |
 | Kompression durch den Host | Inhalt und Entscheidungen stimmen. lighttpd komprimiert nur eine Antwort, die schon vollständig vorliegt. Eine Backend-Antwort über 64 KiB kann daher unkomprimiert beim Client ankommen. |
 | OWASP CRS 4.30.0 | 24 Prüfungen: normale Anfragen gehen durch, Angriffe werden gesperrt |
@@ -98,7 +98,7 @@ Code und Build:
 nicht zum Repository gehört. Eine spätere Änderung kann dieses Verhalten
 brechen, ohne dass ein Test fehlschlägt.
 
-**Stand:** Der gemeinsame Held-Runner unterstützt derzeit die anderen drei Hosts. lighttpd-Integration und echte Ausführung benötigen weiterhin die vertrauenswürdige Namespace-Voraussetzung ohne Host-Root auf dem freigegebenen Host.
+**Stand:** Der gemeinsame Late-Response-Runner unterstützt derzeit die anderen drei Hosts. lighttpd-Integration und echte Ausführung benötigen weiterhin die vertrauenswürdige Namespace-Voraussetzung ohne Host-Root auf dem freigegebenen Host.
 
 **Schritte:**
 

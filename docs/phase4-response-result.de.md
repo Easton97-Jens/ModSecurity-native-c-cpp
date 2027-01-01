@@ -2,84 +2,75 @@
 
 **Sprache:** [English](phase4-response-result.md) | Deutsch
 
-Phase 4 prüft den Response-Body. Eine Regel wie `phase:4,deny,status:403` kann
-den Status nur ändern, solange noch kein Teil der Antwort weitergeleitet wurde.
-Apache, HAProxy und lighttpd verwenden diese begrenzte Rückhaltung: **Eine
-Antwort bis 64 KiB (65536 Bytes) wartet, bis Phase 4 entschieden ist.**
+Phase 4 prüft den Response-Body und wird an seinem Ende entschieden. Eine Regel
+wie `phase:4,deny,status:403` kann den Status nur ändern, solange noch kein Teil
+der Antwort gesendet wurde. **Kein Connector hält für diese Entscheidung eine
+Antwort zurück.** Das Verhalten folgt auf allen vier Hosts den Pull Requests
+#464–#466 von ModSecurity-nginx.
 
-## Apache, HAProxy und lighttpd: Ergebnis nach Größe der Antwort
+## Ergebnis nach Modus
 
-| Antwort | `safe` | `strict` | `off` (Voreinstellung) |
+| Stand bei der Entscheidung von Phase 4 | `safe` | `strict` | `off` (Voreinstellung) |
 | --- | --- | --- | --- |
-| Gewöhnlicher vollständiger Body bis 64 KiB | Gesunden Regeltreffer protokollieren; Originalstatus, Header und Body ausliefern | Originalantwort zurückhalten und gesamte Verbindung schließen | Status oder Weiterleitung der Regel |
-| Größer, ein Teil wurde schon weitergeleitet | Vollständige Antwort mit ursprünglichem Status; der Treffer wird protokolliert | Die Antwort wird abgebrochen | Die Antwort wird abgebrochen |
+| Noch nichts gesendet | Status oder Weiterleitung der Regel | Status oder Weiterleitung der Regel | Status oder Weiterleitung der Regel |
+| Die Antwort hat begonnen | Vollständige Antwort mit ursprünglichem Status; der Treffer wird protokolliert | Die Antwort wird abgebrochen | Die Antwort wird abgebrochen |
 
-- Gezählt werden die Bytes des Bodys, egal ob das Backend eine
-  `Content-Length`, Chunks oder am Ende einen Verbindungsschluss sendet.
-- Held Strict schließt die physische Verbindung einschließlich benachbarter
-  HTTP/2- oder HTTP/3-Streams. Nur den betroffenen Stream zurückzusetzen genügt
-  nicht. Ohne gesendete Antwort enthält das Hostaktionsereignis
-  `visible_http_status=0`.
-- Bei einer bereits weitergeleiteten größeren Antwort verwendet der Abbruch die
-  unterstützte Verbindungs-/Streamaktion des Hosts. Bereits gesendete Bytes
-  lassen sich nicht zurückholen.
-- Ohne `Content-Length` kann der Client schon alle Bytes des Bodys haben, wenn
-  die Entscheidung fällt, denn das Ende der Antwort steht vorher nicht fest. Er
-  erkennt trotzdem, dass die Antwort ungültig ist: Der letzte Chunk fehlt, der
-  Stream von HTTP/2 oder HTTP/3 wird zurückgesetzt, oder HAProxy setzt die
-  TCP-Verbindung einer Antwort zurück, die mit der Verbindung endet.
-- Auch eine größere Antwort kann den Status der Regel erhalten, wenn der Host
-  die ganze Antwort hat, bevor er das erste Byte weiterleitet. Beispiele sind
-  eine statische Datei bei Apache und `server.stream-response-body = 0` bei
-  lighttpd. Darauf ist kein Verlass.
+- „Abgebrochen“ heißt: HTTP/1 schließt die Verbindung. HTTP/2 und HTTP/3 setzen
+  nur den betroffenen Stream zurück; die anderen Streams und spätere Anfragen
+  laufen weiter.
+- Bereits gesendete Bytes lassen sich nicht zurückholen. Der Client kann bei der
+  Entscheidung schon den ganzen Body haben. Er erkennt trotzdem, dass die
+  Antwort ungültig ist: Der letzte Chunk oder das letzte angekündigte Byte
+  fehlt, der Stream wird zurückgesetzt, oder HAProxy setzt die TCP-Verbindung
+  einer Antwort zurück, die mit der Verbindung endet.
 - `off` schaltet die Prüfung nicht ab. Der Modus mildert die Entscheidung der
   Engine nur nicht ab.
+- Sollen Daten den Client sicher nicht erreichen, eine Regel der Phasen 1 bis 3
+  verwenden. Diese Phasen sind vor dem Beginn der Antwort entschieden.
 
-Das Warten verzögert das erste Byte einer kleinen Antwort, bis die Antwort
-vollständig ist. Es begrenzt nicht, was die Engine prüft. Das bleibt Aufgabe
-von `SecResponseBodyLimit` und `SecResponseBodyLimitAction`, siehe
-[Zuständigkeit für Body-Grenzen](phase4-mode-budget.de.md).
+## Wann die Entscheidung den Status noch ändert
 
-## Antworten, die nie zurückgehalten werden
+Auf die erste Tabellenzeile ist kein Verlass. Sie hängt vom Host und vom Backend
+ab.
 
-Diese Antworten können lange offen bleiben und werden sofort weitergeleitet.
-Für einen späten Treffer gilt die zweite Zeile der Tabelle.
+| Host | Noch nichts gesendet, wenn |
+| --- | --- |
+| Apache | der Host die ganze Antwort auf einmal übergibt, zum Beispiel eine statische Datei oder eine kurze Backend-Antwort mit `Content-Length` |
+| NGINX | ein anderer Hostfilter die Header noch nicht freigegeben hat |
+| HAProxy | nie; die Header werden nach Phase 3 weitergeleitet |
+| lighttpd | `server.stream-response-body` auf `0` steht, der Voreinstellung von lighttpd; der Host sammelt dann die ganze Antwort |
 
-- Medientypen `text/event-stream`, `application/grpc` samt Varianten und
-  `multipart/x-mixed-replace`
-- Zwischenantworten (`1xx`), Protokollwechsel und `CONNECT`
-- lighttpd: eine Backend-Antwort, die schrittweise Auslieferung verlangt
-
-## Fehler, während eine Antwort zurückgehalten wird
+## Fehler
 
 Die Safe-Ausnahme gilt nur für eine gesunde, zugeordnete Regelentscheidung nach
-allen vier Phasen und echtem Engine-EOS. Natives Body-Limit-Reject, Engine- und
-Transportfehler sowie frühere verpflichtende Ereignisfehler bleiben Fehler.
-Optionale Safe-Ereignisfehler erzeugen eine Warnung; natives Audit und Cleanup
-laufen weiterhin genau einmal. Ein fehlendes Ereignis belegt keinen
-erfolgreichen Schreibvorgang.
+allen vier Phasen und dem echten Ende der Antwort. Natives Body-Limit-Reject,
+Engine- und Transportfehler sowie frühere verpflichtende Ereignisfehler bleiben
+in jedem Modus Fehler. Lässt sich ein optionales Safe-Ereignis nicht schreiben,
+entsteht eine Warnung; natives Audit und Cleanup laufen weiterhin genau einmal.
+Ein fehlendes Ereignis belegt keinen erfolgreichen Schreibvorgang.
 
-| Ereignis | Status für den Client |
-| --- | --- |
-| Das Backend beendet seine Antwort zu früh | `502` |
-| Der Connector oder die Engine scheitert | `500` |
+| Ereignis | Noch nichts gesendet | Die Antwort hat begonnen |
+| --- | --- | --- |
+| Das Backend beendet seine Antwort zu früh | `502` | Die Antwort wird abgebrochen |
+| Der Connector oder die Engine scheitert | `500` | Die Antwort wird abgebrochen |
 
-Wurde das erste Byte schon weitergeleitet, wird die Antwort in beiden Fällen
-abgebrochen.
+Bei NGINX folgt eine unvollständige Backend-Antwort der nativen Reihenfolge,
+siehe unten. Was die Engine prüft, bestimmen `SecResponseBodyLimit` und
+`SecResponseBodyLimitAction`, siehe
+[Zuständigkeit für Body-Grenzen](phase4-mode-budget.de.md).
 
 ## Einstellungen am Host
 
 | Host | Einstellung |
 | --- | --- |
 | Apache | Keine |
-| NGINX | Native Reihenfolge in jedem Modus; veraltete Direktive `modsecurity_phase4_streaming_only` entfernen |
-| HAProxy | `tune.bufsize` auf mindestens `81920` setzen. Die zurückgehaltene Antwort wartet in diesem Puffer. Bei einem kleineren Wert startet HAProxy mit einer Warnung und gibt jede Antwort frei, die nicht hineinpasst |
-| lighttpd | Keine; das Warten gilt bei jedem Wert von `server.stream-response-body` |
+| NGINX | Veraltete Direktive `modsecurity_phase4_streaming_only` entfernen |
+| HAProxy | Keine; Phase 4 braucht keinen Mindestwert für `tune.bufsize` mehr |
+| lighttpd | `server.stream-response-body` bestimmt, ob der Host die Antwort zuerst sammelt, siehe oben |
 
 ## NGINX: native Streaming-Reihenfolge
 
-NGINX folgt dem P4-Verhalten der Upstream-PRs #464–#466 und hält keine 64 KiB
-zusätzlich zurück. `off` erhält die native Entscheidung. Eine gesunde späte
+`off` erhält die native Entscheidung. Eine gesunde späte
 P4-Regel wird in `safe` nur protokolliert; `strict` und `off` beenden HTTP/1
 oder resetten nur den betroffenen H2/H3-Stream. Andere Streams und Folgeanfragen
 derselben Verbindung funktionieren weiter. Vor der Headerfreigabe verwenden
@@ -120,4 +111,4 @@ Die Build-Voraussetzungen stehen in der README des jeweiligen Connectors:
 [HAProxy](../connectors/haproxy/README.de.md),
 [lighttpd](../connectors/lighttpd/README.de.md).
 
-Bei zusammengehörigem gepatchtem lighttpd-Core und Modul sind Antwortheader-Erzeuger und Phase 3 vor Beginn der Nutzbyteprüfung abgeschlossen. Eine vollständig gehaltene Chunked-Upstream-Antwort kann mit ihrer exakten Content-Length gesendet werden; das ändert die Transportrahmung, nicht die geprüften Nutzbytes.
+Bei zusammengehörigem gepatchtem lighttpd-Core und Modul sind Antwortheader-Erzeuger und Phase 3 vor Beginn der Nutzbyteprüfung abgeschlossen. Eine Chunked-Upstream-Antwort, die der Host vollständig gesammelt hat, kann mit ihrer exakten Content-Length gesendet werden; das ändert die Transportrahmung, nicht die geprüften Nutzbytes.

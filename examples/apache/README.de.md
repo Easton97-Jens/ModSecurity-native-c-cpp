@@ -57,10 +57,10 @@ Engine-Regelauswertung über `SecRuleEngine Off`.
 [rules/request-only.conf](rules/request-only.conf) aktiviert Request-Inspektion.
 [rules/p1-p4-safe.conf](rules/p1-p4-safe.conf) ergänzt Response-Inspektion und
 die lokale Beispielregel `9002801`. Apache hängt jeden Daten-Bucket an die
-Engine an. Eine Response bis 64 KiB hält Apache zurück, bis P4 entschieden hat;
-eine Ablehnung ersetzt sie dann vollständig. Eine größere Response wird
-weitergeleitet, während sie geprüft wird. Ein disruptives Ergebnis kommt für sie
-nach dem Response-Commit: Safe zeichnet es als `log_only` auf und setzt fort.
+Engine an und leitet ihn weiter. Apache hält keine Response zurück. Ein
+disruptives Ergebnis kommt meist nach dem Response-Commit: Safe zeichnet es als
+`log_only` auf und setzt fort. Nur wenn noch nichts gesendet wurde, zum Beispiel
+bei einer statischen Datei, ersetzt eine Ablehnung die Response.
 
 ## Strict-Profilgrenze <a id="strict-profilgrenze"></a>
 

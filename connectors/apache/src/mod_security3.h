@@ -120,11 +120,9 @@ typedef struct
 {
     uint64_t body_bytes_seen;
     uint64_t body_bytes_inspected;
-    apr_size_t brigade_bucket_count;
     int body_truncated;
     int headers_seen;
     int body_seen;
-    apr_bucket_brigade *brigade;
     int gate_failed;
     enum msc_phase4_terminal_output_state terminal_output;
     int terminal_error_redirect_seen;
@@ -226,11 +224,9 @@ typedef struct
 #define response_request_time_snapshot response_request.request_time_snapshot
 #define response_body_bytes_seen response.body_bytes_seen
 #define response_body_bytes_inspected response.body_bytes_inspected
-#define response_brigade_bucket_count response.brigade_bucket_count
 #define response_body_truncated response.body_truncated
 #define response_headers_seen response.headers_seen
 #define response_body_seen response.body_seen
-#define response_brigade response.brigade
 #define response_phase4_gate_failed response.gate_failed
 #define response_phase4_terminal_output response.terminal_output
 #define response_phase4_terminal_error_redirect_seen response.terminal_error_redirect_seen

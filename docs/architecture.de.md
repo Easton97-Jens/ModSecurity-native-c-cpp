@@ -50,8 +50,7 @@ Filter in den ausgewählten Host-Build. Jede besitzt ein ausgewähltes natives P
 | HAProxy | Nativer HTX-Filter | HTX-End-of-Stream |
 | lighttpd | Gepatchtes natives Modul | Dekodiertes Entity-Body-EOS im passenden gepatchten Host |
 
-Alle vier Hosts halten eine Antwort bis 64 KiB zurück, bis Phase 4 entschieden
-ist, siehe
+Kein Host hält eine Antwort zurück, bis Phase 4 entschieden ist, siehe
 [Was der Client sieht, wenn eine Phase-4-Regel anschlägt](phase4-response-result.de.md).
 
 Jeder Connector-Guide dokumentiert seinen hostspezifischen Pfad, Lifecycle,
@@ -66,7 +65,7 @@ Buildpfad, Grenzen, Kompatibilitätspfade, Betrieb und Validierung:
 | P1 | Request-Header-Verarbeitung nach Connection-/URI-Voraussetzungen | Request-Metadaten mappen und einen zulässigen Eingriff vor Commit anwenden | Connection und URI sind Voraussetzungen, nicht P1 selbst |
 | P2 | Request-Body anhängen und abschließen | Nur wie vom ausgewählten Hostpfad erlaubt streamen oder puffern; einmal bei Request-EOS abschließen | Body-Unterstützung ist profilspezifisch |
 | P3 | Response-Header-Verarbeitung | Ursprungsstatus erhalten und feststellen, ob Header noch veränderbar sind | Ein P3-Ergebnis belegt kein P4-Verhalten |
-| P4 | Response-Body anhängen und abschließen | Begrenzte Chunks verarbeiten, die ausgewählte Host-Release-Grenze einhalten und späten Eingriff sicher auflösen; eine Response bis 64 KiB zurückhalten, bis P4 entschieden hat | Aktion nach Commit bleibt host- und nachweisabhängig |
+| P4 | Response-Body anhängen und abschließen | Begrenzte Chunks verarbeiten, die ausgewählte Host-Release-Grenze einhalten und späten Eingriff sicher auflösen; keine Response für die Entscheidung zurückhalten | Aktion nach Commit bleibt host- und nachweisabhängig |
 | Logging | Transaktionslogging und Cleanup | Payload-sichere Metadaten ausgeben und Host-/Engine-Zustand genau einmal freigeben | Logs sind laufbezogene Nachweise, keine Laufzeitgarantie |
 
 Die Engine-seitige öffentliche Reihenfolge basiert auf libmodsecurity-v3-Aufrufen
@@ -107,11 +106,10 @@ Das ausgewählte Safe-P4-Verhalten ist konservativ: Eine Bedingung nach Commit
 wird als begrenzte, payload-sichere Beobachtung aufgezeichnet, sofern der
 ausgewählte Hostpfad und Laufzeitnachweis keine client-sichtbare Aktion
 belegen. Ein Dokumentationslabel wie <code>strict</code> ist kein Nachweis für
-einen Abbruch oder HTTP-Fehler. Jeder Connector hält eine Response bis 64 KiB
-zurück, bis P4 entschieden hat, und leitet eine größere weiter, während sie
-geprüft wird; siehe
+einen Abbruch oder HTTP-Fehler. Kein Connector hält eine Response zurück;
+jeder Teil wird nach seiner Prüfung weitergeleitet; siehe
 [Was der Client bei einem Phase-4-Treffer sieht](phase4-response-result.de.md).
-Nach der Commit-Grenze verwendet ein gewöhnliches disruptives P4-Ergebnis Safe <code>log_only</code> oder Strict
+Nach der Commit-Grenze verwendet ein gewöhnliches disruptives P4-Ergebnis Safe <code>log_only</code> oder Strict/Off
 <code>abort_connection</code>; es kann das weitergereichte Präfix nicht
 umschreiben. Ein natives Body-Limit-Reject der Engine ist ein terminaler
 Inspektionsfehler und bricht eine bereits committete Response in jedem
