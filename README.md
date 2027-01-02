@@ -23,29 +23,17 @@ Read [Migration](docs/migration.md) before reusing older settings.
 
 ## Connector status
 
-The four product integrations run inside their host process. The selected
-reference configurations completed host qualification on 2026-12-29: six
-600-second Safe/Strict/Off profiles per host, with and without CRS PL1, and
-separate 128-active-transfer performance gates. The 24 selected profiles contain
-1454400 requests without wrong Allow/Deny decisions or unexpected 5xx.
-[ADR-006](docs/decisions/ADR-006-production-readiness-criteria.md) remains the
-acceptance contract for each deployment tuple. The canonical selected core has
-no recorded run for the current sources; the
-[readiness report](reports/current/readiness.md) tracks that separately.
+Checked on `2027-01-02` UTC. Common run ID: `release20270102-core-v3`. Actual tested Native candidate: `9b5f0d7b1fc70017435d1dcd0d9cba38f02c0a97`; Framework `6ffbd93728e301853f4b022a1002d1933d8c590c`; MRTS `488e75388d917615feecab91650c3278b9c78b1e`. The current checkout has the same `common/` and `connectors/` trees. Documentation outside those trees does not rename the run.
 
-The final lighttpd runtime inputs are the core patch in Native `b960f096` and the
-Framework changes integrated through [PR #340](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/340)
-as `8620f918`. Its [Change Record](reports/audits/change-records/CR-20261229-lighttpd-header-order.md)
-records full H1/H2/TLS, P2, duration and performance evidence. Existing
-Apache/NGINX and [HAProxy records](reports/audits/change-records/CR-20261229-native-todo-phase4-observations.md)
-retain their actual run identities; unchanged implementation inputs are bound by
-content equivalence. Documentation and pin updates do not rename earlier runs.
+All four native integrations pass the current selected H1 core and complete artifact validation. The [readiness report](reports/current/readiness.md) separates this qualification from the extended catalog and records current source binding. Broader deployment criteria in [ADR-006](docs/decisions/ADR-006-production-readiness-criteria.md) remain separate; these bounded runs do not claim complete R1 through R8 fulfillment.
 
-The [version lock](ci/tooling/project-versions.lock.json) selects the Framework.
-Use the checks of the exact selected revision and the release's source lock and
-qualification attachments. CI/build results alone do not replace host evidence;
-arbitrary additional filters, configurations and 10000 observed concurrency are
-not covered by the recorded reference profiles.
+Separate load qualification passes 24/24 profiles, each 600 real seconds with 10000 continuously renewed client slots, totalling 6526860 correct measured requests. It retains Native `3670f849d775b8f8b73074aa295b15ba2c86966c` / Framework `f4437881f8b539a1892f92154a00518d5ae35d65` as the actual load tuple. P95/P99 include an intentional ten-second backend delay. These are not pure connector latency or maximum throughput. The historical comparison matrix remains 285/288 PASS / INCOMPLETE; return to cold RSS/descriptors is reported separately.
+
+Seven additional functional reports cover 82 logical controls: bounded H1/H2 and NGINX/HAProxy H3 controls, lighttpd H2c, and 37 HAProxy request-spool controls with allowed bodies through the actually tested 2 MiB at `tune.bufsize=65536`. This is not a universal request-body limit or complete H2/H3 load qualification. Earlier TLS and performance runs retain their historical tuples.
+
+Advisory and raw receipts remain private. Public summaries do not allow a complete public recount of raw data. v0.1.0 stays unchanged. Documentation does not promote any capability manifest; the revision-bound disposable report promotes only flags actually supported by its run.
+
+[Qualification summary](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.2.0/QUALIFICATION.md) · [Load summary](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.2.0/LOADTEST-10000-600s.md) · [SOURCE-LOCK.json](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.2.0/SOURCE-LOCK.json) · [SHA256SUMS](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.2.0/SHA256SUMS)
 
 **On this page:** [Overview](#status-overview) · [Comparison](#status-comparison) ·
 [Apache](#status-apache) · [NGINX](#status-nginx) · [HAProxy](#status-haproxy) ·
@@ -55,10 +43,10 @@ not covered by the recorded reference profiles.
 
 | Profile | Native integration | Available path | Qualified scope / deployment check |
 | --- | --- | --- | --- |
-| `apache` | HTTPD module | Request/response phases through the Apache filter chain | Six duration profiles and both performance gates; verify the target ABI/TLS configuration |
-| `nginx` | NGINX HTTP module | Request/response phases with a matching host/module build | Six duration profiles and both performance gates; verify the target ABI/TLS configuration |
-| `haproxy-htx` | Filter compiled into HAProxy | Native HTX phases and late response handling | Request-spool and H2/H3 controls, six duration profiles and performance gates |
-| `lighttpd-patched` | Module with the patched core | Native stream hooks and the shared runtime | Full H1/H2/TLS, preventive P2, six duration profiles and performance gates |
+| `apache` | HTTPD module | Request/response phases through the Apache filter chain | Current selected H1 core and six duration profiles; verify the target ABI/TLS configuration |
+| `nginx` | NGINX HTTP module | Request/response phases with a matching host/module build | Current selected H1 core and six duration profiles; verify the target ABI/TLS configuration |
+| `haproxy-htx` | Filter compiled into HAProxy | Native HTX phases and late response handling | Current selected H1 core, six duration profiles and bounded request-spool/H2/H3 controls |
+| `lighttpd-patched` | Module with the patched core | Native stream hooks and the shared runtime | Current selected H1 core, six duration profiles and bounded H2c controls; matched patched core/module |
 
 <a id="what-each-connector-can-do"></a>
 
@@ -167,9 +155,9 @@ selected configuration and measured run; no universal maximum is claimed here.
 | Native C/C++ product and compatible Framework pin | Integrated; selected by the version lock |
 | Build individual connectors without the internal builder | Documented in the four manual compiler guides |
 | Current master CI and exact-commit automatic-analysis gate | Check the selected revision; the release requires both gates on its exact master |
-| Selected four-host functional/protocol/CRS acceptance | Recorded reference profiles passed; retain source/profile/run-specific evidence |
-| Throughput, latency, RAM and ten-minute stability targets | All selected host profiles and dedicated performance gates passed |
-| Production deployment | Use the exact released source tuple and qualified configuration; changed tuples need their own acceptance |
+| Selected four-host functional/protocol/CRS acceptance | Current selected H1 core and 24 CRS/no-CRS duration profiles passed; bounded protocol controls remain separate |
+| Current 10000-slot, 600-second load | 24/24 profiles passed; delay-inclusive latency, comparative performance and cold resource return retain their separate scopes |
+| Production deployment | Validate the actual ABI, TLS and rules configuration; these bounded results do not assert complete ADR-006 fulfillment |
 
 <a id="choose-a-native-integration"></a>
 

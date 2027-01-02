@@ -2,71 +2,20 @@
 
 **Language:** English | [Deutsch](AI-HANDOFF.de.md)
 
-## Snapshot and goal
+Checked on `2027-01-02` UTC. Common run ID: `release20270102-core-v3`. Actual tested Native candidate: `9b5f0d7b1fc70017435d1dcd0d9cba38f02c0a97`; Framework `6ffbd93728e301853f4b022a1002d1933d8c590c`; MRTS `488e75388d917615feecab91650c3278b9c78b1e`. The current checkout has the same `common/` and `connectors/` trees. Documentation outside those trees does not rename the run.
 
-Snapshot **2026-12-25 UTC** (Claude Code). Goal: all four native connectors,
-Apache, NGINX, HAProxy (HTX), and lighttpd, work and answer alike where the
-hosts allow it, and the documentation says what each of them can do.
+## Verified state
 
-- Merged: the corrections of the C review (Parent #595, Framework #314) and
-  the removal of the retired connectors (Parent #602, Framework #316, #318).
-- Merged: the common Phase 4 behavior, HTTP/2 and HTTP/3, the same request view
-  for rules, and the tables in the [README](../README.md) (Parent #607).
-- Merged: Apache holds the request body until Phase 2 is decided (Parent #613).
-- In this change: the unused response companion is removed. HAProxy inspects
-  everything in its own process.
-- Archive: the branch `master_archiv_20261224` in both repositories keeps
-  every removed file.
+Official pin PR #51 is integrated as `28b1ac0a0e0c90f5c5559b5cff482f3509dc18a9`. This documentation adds retest qualification on that official master without product changes or another submodule pin.
 
-Read back the current head, CI state before continuing. On
-2026-12-24 the owner allowed merging the pull requests of this task in both
-repositories once CI and Sonar are green.
+Separate load qualification passes 24/24 profiles, each 600 real seconds with 10000 continuously renewed client slots, totalling 6526860 correct measured requests. It retains Native `3670f849d775b8f8b73074aa295b15ba2c86966c` / Framework `f4437881f8b539a1892f92154a00518d5ae35d65` as the actual load tuple. P95/P99 include an intentional ten-second backend delay. These are not pure connector latency or maximum throughput. The historical comparison matrix remains 285/288 PASS / INCOMPLETE; return to cold RSS/descriptors is reported separately.
 
-## Relevant components and completed work
+PASS covers the selected native HTTP/1.1 core and complete artifact validation, not the entire extended catalog. Safe logs the late Phase-4 rule decision; first bytes arrive before EOS without fully holding the response. Strict, further protocols, compression, audit and reload need their own evidence. Unexecuted cases stay unexecuted.
 
-- Apache: `connectors/apache/src/msc_filters.c` inspects the response and
-  `msc_request_hold.c` holds the request body;
-  `msc_apache_mapper.c` maps the path and the accepting address.
-- NGINX: `ngx_http_modsecurity_body_filter.c` and
-  `ngx_http_modsecurity_header_filter.c`.
-- HAProxy: `htx-overlay/haproxy_modsecurity_htx_filter.c`.
-- lighttpd: the core patch with stream hook interface 3 and
-  `module/mod_msconnector.c`.
+## Continuation and boundaries
 
-What the client sees is described in
-[phase4-response-result.md](phase4-response-result.md), the protocols in
-[protocol-parity.md](protocol-parity.md), and the request view in
-[connectors/README.md](connectors/README.md#what-rules-see). Results are in
-[CR-20261225-connector-parity](../reports/audits/change-records/CR-20261225-connector-parity.md).
+Complete final documentation checks, PR CI, authorized regular integration and exact final master CI before the conditionally authorized release. Publish only after successful completion. Do not rename earlier qualified runs; record product-tree equivalence in the final source lock.
 
-## Decisions, rejected approaches and open work
+Advisory and raw receipts remain private. Public summaries do not allow a complete public recount of raw data. v0.1.0 stays unchanged. Documentation does not promote any capability manifest; the revision-bound disposable report promotes only flags actually supported by its run.
 
-- Owner decision of 2026-12-31: no connector holds a response back for Phase 4.
-  All hosts follow the upstream ModSecurity-nginx pull requests #464–#466; the
-  larger JSONL event log stays for now. This replaces the decision of 2026-12-24
-  to hold up to 64 KiB. HTTP/2 and HTTP/3 are wanted where the host offers them.
-- The Apache output filter stays before `mod_headers`. Behind `mod_deflate`,
-  Phase 4 would inspect compressed bodies.
-- Five NGINX protocol flags stay `not_implemented`, although the live test
-  passed. A positive state requires a runner in the Framework.
-- Do not change the branches `ModSecurity-conectoren`, `master2`, `rust` and
-  `codex/rust-migration-20261222`.
-- Approved by the owner for later pull requests, each with proof that nothing
-  needs the files: `connectors/_template`, the Go tool files, unused Common
-  sources and a shorter `.gitleaksignore`. Since 2026-12-25 also the outdated
-  product facts in `.codex/context/`; the rules in those files stay unchanged.
-
-## Repository-derived start, build and test commands
-
-Use current `AGENTS.md`, routed policies, the root `Makefile` and the pinned
-Framework. Relevant checks: `make quick-check`,
-`common/tests/run-unit-tests.sh`, `make check-bilingual-docs`,
-`make check-doc-links`, `ci/tools/new-change-record.py check` with the
-Framework in `PYTHONPATH`, and `git diff --check`.
-
-## Next steps
-
-1. Deliver the approved removals, Framework references first.
-2. Remove the branches for the earlier Connector from the Framework tests.
-3. Repair the opt-in HTTP/2 acceptance run for HAProxy in the Framework.
-4. Run the canonical evidence targets of all four hosts.
+[Current readiness report](../reports/current/readiness.md)

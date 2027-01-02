@@ -9,7 +9,21 @@ alle vier Connectoren. Diese Seite beschreibt jede offene Aufgabe für HAProxy:
 warum sie wichtig ist, wie weit sie ist, was zu tun ist und wann sie fertig
 ist.
 
-## Aktueller Wartungsstand (2026-12-30 UTC)
+<!-- release-retest-metrics -->
+## Erneute Abnahme (2027-01-01 UTC)
+
+**Aktueller Lastnachweis:** Alle sechs Profile dieses Connectors bestehen die unabhängige Nachzählung: `safe`, `strict`, `off`, jeweils ohne CRS und mit CRS PL1; je 600 echte Sekunden mit 10000 ständig erneuerten Client-Slots. Insgesamt 1596991 korrekte Messfenster-Anfragen, keine Anfragefehler, unerwarteten 5xx, OOM oder Workerwechsel. Geprüfte Grenze der gesamten Testgruppe einschließlich Client, Backend und Belegauswertung: 4 GiB, höchster Peak 1.972 GiB. Das ist keine Mindestanforderung des Connectors.
+
+**Quellbindung und Umfang:** Die Lastmessungen behalten Native `3670f849d775b8f8b73074aa295b15ba2c86966c` und Framework `f4437881f8b539a1892f92154a00518d5ae35d65` als tatsächlich getestetes Tupel. Die Zuordnung zum Release-Produktcode steht in [SOURCE-LOCK.json](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.2.0/SOURCE-LOCK.json). Die aktuelle ausgewählte Kernabnahme und ihre tatsächliche Laufkennung stehen im [gemeinsamen Readinessbericht](../../reports/current/readiness.de.md); die Schritte unten beschreiben deren Abschlussbedingungen.
+
+**Einordnung:** H1-GET mit eindeutigen kleinen Antworten, zehn Sekunden absichtlicher Backendverzögerung und fortlaufend erneuerten Slots. P95/P99 enthalten diese Verzögerung und sind keine reine Connector-Latenz. Offene Backend-Anfragen werden getrennt von den Slots beobachtet. Frühere erfolglose oder abgebrochene Versuche bleiben unqualifiziert; ihre Bewertung wird nicht ersetzt. Rohbelege bleiben privat.
+
+**Ressourcenerholung:** Nach 60 Sekunden Ruhe ist die kombinierte Kaltstartbedingung in 0/6 Profilen beobachtet: Deskriptoren 6/6, RSS-Summe 0/6. RSS-Summen können geteilte Seiten mehrfach zählen. Diese Werte sind von den bestandenen 600-Sekunden-Profilen getrennt; die ursprüngliche weitergehende Erholungsbedingung und die historische Vergleichsmatrix werden nicht pauschal erledigt markiert.
+
+[Geprüfte Lastzusammenfassung](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.2.0/LOADTEST-10000-600s.de.md), [Einzelwerte JSON](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.2.0/LOADTEST-10000-600s.json), [CSV](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.2.0/LOADTEST-10000-600s.csv) und [Prüfsummen](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.2.0/SHA256SUMS) gehören zur Abnahme von `v0.2.0`. v0.1.0 bleibt als historischer Release unverändert.
+
+<a id="aktueller-wartungsstand-2026-12-30-utc"></a>
+## Historische Abnahme von v0.1.0 (2026-12-30 UTC)
 
 Abgenommener Release: [v0.1.0](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/tag/v0.1.0), Native `aeff626f387fa9dc577f9f41cc4457329cdf2471`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`. Der abschließend integrierte Produktstand ist geprüft; alte Kandidatenangaben zu `07c5dbe` und offenen Framework-Folgepatches sind überholt. Die Standardauswahl bleibt 66 Ausführungen / 100 Fälle; Capability-Flags werden durch diese Dokumentationsaktualisierung nicht hochgestuft.
 
@@ -20,7 +34,7 @@ Dieser Connector besteht sechs zusätzliche volle 600-Sekunden-Profile mit jewei
 Der veröffentlichte 10000-Slot-Lauf verwendet H1-GET mit kleinen eindeutigen Antworten und einer absichtlichen Backendverzögerung von zehn Sekunden. Die zusätzliche H1/H2c-Vergleichsmatrix wurde inzwischen ausgeführt; ihr tatsächlicher Umfang, verbleibende nicht qualifizierte Zellen, Ressourcenerholung und Veröffentlichung stehen im Lasttestabschnitt unten. Kanonische Promotion und übrige Funktionsaufgaben bleiben getrennt.
 
 
-## Übersicht der offenen Arbeit
+## Aufgabenübersicht
 
 | Nr. | Aufgabe | Priorität |
 | --- | --- | --- |
@@ -87,30 +101,28 @@ Code und Build:
 **Erledigt, wenn:** Der Lauf endet mit dem heutigen Overlay-Build mit Exit-Code
 0.
 
-## Offene Aufgaben im Einzelnen
+## Aufgaben im Einzelnen
 
 ### 1. Nachweislauf für HAProxy aufzeichnen
 
-**Warum:** Ein kanonischer Laufzeitnachweis muss das tatsächliche native Hostprofil, ausgewählte Fälle, Quellrevisionen und den Lauf nennen. Ein gültiger Fehlerbericht ist keine bestandene Hostabnahme.
+**Warum:** Der Nachweis muss das tatsächliche native Hostprofil, die ausgewählten Fälle, Quellrevisionen und den Lauf nennen. Ein gültiger Fehlerbericht ist keine bestandene Hostabnahme.
 
-**Nachweisstatus:** `NOT_EXECUTED` (NOT EXECUTED, nicht ausgeführt) bezeichnet Anforderungen, die der ausgewählte Lauf nicht ausgeführt hat. Diese Fälle zählen nicht als PASS.
+**Abschlussstatus:** Der [aktuelle Readinessbericht](../../reports/current/readiness.de.md) ist die gemeinsame Statusquelle für den ausgewählten Kern aller vier Connectoren. Er nennt die tatsächlich geprüfte Revision und Laufkennung. Ein Stempel `status=none` oder `status=stale` ist keine aktuelle Runtime-Promotion. So hängt der Status nicht von vier getrennt gepflegten Kopien derselben Ergebniszahlen ab.
 
-**Stand:** Framework-Parserkorrektur #342 und offizieller Pin-PR #18 sind regulär integriert. Der frische exakte Masterlauf `native-pin18-master-h1-v1` und `evidence-check-haproxy` enden jeweils mit Exit 0: gültiger Teilbericht mit 34 PASS, 132 NOT_EXECUTED, zwei NOT_APPLICABLE, null FAIL/BLOCKED, `source_failure=false`. Sein Gesamtstatus bleibt NOT_EXECUTED und `production_ready=false`; keine vollständige 168-Fälle-Abnahme. Native `9d3735800a0b4bb8289d46dacd67d5bd06f70407`, Framework `24a03c0ab1c7810ddeb93ff5536490212698f5c9`, beide Quellen sauber. Der vorherige Parserfehler und der separat erfolgreiche Kandidatenlauf bleiben mit ihren ursprünglichen Identitäten erhalten. 20 Capability-Namen sind tatsächlich verifiziert; die gemeinsame Berichtspromotion bleibt offen.
+**Profil und Ablauf:** Ausgewählt ist `native-htx-filter`. Voraussetzung sind saubere gepinnte Quellen, die verwalteten Build-Voraussetzungen und ausdrücklich gewählter externer Testspeicher (`TEST_STORAGE_ROOT`, Build-/Cache-/Runtime-/Nachweiswurzeln).
 
-**Kompatibilitätshistorie und Nachweisgrenze:** `make no-crs-baseline-haproxy` wurde mit `NO_CRS_RUN_ID=canonical-master038-v1` ausgeführt; dieser generische Kompatibilitätsversuch ist keine ausgewählte native Hostabnahme. `NOT_EXECUTED` (NOT EXECUTED, nicht ausgeführt) bedeutet, dass eine Anforderung in der dokumentierten Auswahl nicht ausgeführt wurde. Der Quellstatus `implemented_not_asserted` bedeutet Implementierung ohne passende Laufzeitbehauptung. Keiner dieser Status zählt als PASS; nur dokumentierte verifizierte Fälle dürfen Laufzeitaussagen stützen.
+1. `ON_DEMAND_TESTS=1 NO_CRS_RUN_ID=<run-id> make full-lifecycle-haproxy-htx` ausführen. Fehlende Voraussetzungen und Exit-Code 77 zählen nicht als bestanden.
+2. `NO_CRS_RUN_ID=<run-id> make evidence-check-haproxy` für denselben Lauf ausführen. Die vollständigen Artefakte unter `EVIDENCE_ROOT` aufbewahren. Ein erfolgreicher Validator allein macht fehlgeschlagene oder blockierte Fälle nicht zu PASS.
+3. Für alle vier Connectoren dieselbe ausdrückliche Laufkennung verwenden und `make check-four-native-core-completion` bestehen.
+4. `make capabilities-all-connectors-evidence` mit `CAPABILITY_REPORT_RUN_ID=<run-id>` und `CAPABILITY_REPORT_EVIDENCE_ROOT` erzeugen. Nur tatsächlich im Lauf belegte `capabilities_verified` dürfen in dieser wegwerfbaren Berichtssicht hochgestuft werden. Der eingecheckte Capability-Katalog bleibt unverändert.
 
-**Schritte:**
+**Kompatibilitätsroute:** `make no-crs-baseline-haproxy` bleibt eine Kompatibilitäts-/Smoke-Route und ersetzt den ausgewählten Full-Lifecycle-Lauf nicht. `NOT EXECUTED` und `NOT_EXECUTED` bedeuten nicht ausgeführt und zählen niemals als PASS.
 
-- [x] Den tatsächlichen generischen Versuch und seinen Fehler/Blocker aufbewahren, statt ihn als nicht ausgeführt oder bestanden auszugeben.
-- [x] Gepinnten nativen Build und Profilvoraussetzungen in sauberen Quellen und explizit gewähltem externen Testspeicher (`TEST_STORAGE_ROOT`, Build-/Cache-/Runtime-/Nachweiswurzeln) abschließen.
-- [x] `ON_DEMAND_TESTS=1 NO_CRS_RUN_ID=native-pin18-master-h1-v1 make full-lifecycle-haproxy-htx` ausführen. Fehlende Voraussetzungen und Exit-Code 77 zählen nicht als bestanden. Der frühere Fehler bleibt erhalten; der neue Zielaufruf validiert ausschließlich den oben genannten Teilumfang.
-- [x] `NO_CRS_RUN_ID=native-pin18-master-h1-v1 make evidence-check-haproxy` ausführen und die vollständigen Artefakte unter `EVIDENCE_ROOT` aufbewahren. Ein erfolgreicher Validator allein macht fehlgeschlagene/blockierte Fälle nicht zu PASS.
-- [x] Den begrenzten HAProxy-Parser-Folgepunkt integrieren und den frischen nativen Teilnachweis samt vollständiger Artefaktprüfung bestehen. Nicht ausgeführte Katalogfälle bleiben nicht ausgeführt.
-- [ ] Nach Validierung aller vier passenden Läufe `make capabilities-all-connectors-evidence` mit explizitem `CAPABILITY_REPORT_RUN_ID` und `CAPABILITY_REPORT_EVIDENCE_ROOT` erzeugen. Nur die tatsächlich im Lauf belegten `capabilities_verified` in dieser wegwerfbaren Berichtssicht hochstufen.
+**Historische Versuche:** Der generische Kompatibilitätsversuch `canonical-master038-v1` war keine ausgewählte native Hostabnahme. Der zuvor dokumentierte native Lauf `native-master038-h1-v1` (Native `038077dc24774dbd3a331b83dddde1b851c18609`, Framework `8620f918ed7aa70e8b2920bf5f255c5e4d568225`): 34 PASS, 132 NOT_EXECUTED und zwei NOT_APPLICABLE. Frühere Fehler und Teilberichte bleiben erhalten; ein neuer Lauf überschreibt ihre Bewertung nicht. `NOT_EXECUTED` bedeutet nicht ausgeführt, `implemented_not_asserted` Implementierung ohne passende Laufzeitbehauptung. Keiner dieser Status zählt als PASS.
 
 **Dateien:** [`capabilities.json`](capabilities.json); Framework: `connector_suite/connector.mk`, `ci/checks/catalog/no_crs_baseline.py`, `connector_suite/modsecurity_connector_ci/evidence/collectors/connector_capabilities.py`.
 
-**Erledigt, wenn:** Die ausgewählten nativen H1-Pflichten für die genannte Revision bestehen, die vollständige Artefaktprüfung desselben Laufs besteht und jedes hochgestufte Berichtsflag diesen Lauf nennt. Der eingecheckte Capability-Katalog bleibt auf den Quellenvertrag beschränkt; weitere Protokolle, Audit und Reload benötigen eigene Nachweise.
+**Erledigt, wenn:** Die ausgewählten nativen H1-Pflichten und die vollständige Artefaktprüfung desselben Laufs bestehen, der gemeinsame Kernabschluss besteht und jedes hochgestufte Berichtsflag diesen Lauf nennt. Erweiterte Katalogfälle, weitere Protokolle, Audit und Reload benötigen eigene Nachweise. Rohbelege bleiben privat; veröffentlichte Zusammenfassungen nennen ihren tatsächlichen Umfang.
 
 ### 2. Regeln direkt in der HAProxy-Konfiguration erlauben
 
@@ -170,9 +182,11 @@ Ergebnis bleibt als Artefakt erhalten.
 
 ### 5. Lasttests durchführen
 
+**Erneute 600-Sekunden-Abnahme (2027-01-01):** Die sechs aktuellen 10000-Slot-Profile sind unabhängig bestanden (1596991 korrekte Messfenster-Anfragen). Ihre [Einzelwerte](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.2.0/LOADTEST-10000-600s.json) gehören zu einem eigenen Quellen-Tupel und ersetzen die ältere 288-Zellen-Vergleichsmatrix nicht. Die kombinierte Kaltstartbedingung ist nach 60 Sekunden in 0/6 Profilen beobachtet; Deskriptoren 6/6, RSS-Summe 0/6. Die weitergehende Aufgabe bleibt offen, soweit ihre Bedingungen nicht belegt sind.
+
 **Warum:** Die veröffentlichten sechs H1-Dauerprofile mit 10000 fortlaufenden Slots bleiben ein eigener Nachweis. Die jetzt ausgeführte Vergleichsmatrix misst andere Protokolle, Antwortgrößen und Hostanordnungen.
 
-**Stand:** Alle 36 geplanten Vergleichszellen dieses Connectors wurden ausgeführt: 36 PASS, 0 nicht qualifiziert. 2294573 korrekte Messfenster-Belege der bestandenen Zellen wurden unabhängig nachgezählt. Gesamtmatrix: 285/288 PASS, drei nicht qualifizierte Zellen. Die Rohversuche bleiben erhalten. Die ursprüngliche Bedingung zur Rückkehr von Speicher und Deskriptoren auf den Ausgangswert ist noch nicht vollständig belegt; die Aufgabe bleibt offen. Der geprüfte Vergleichsbericht und die bereinigten Originalbelege sind ausdrücklich als INCOMPLETE veröffentlicht.
+**Historischer Vergleich:** Alle 36 geplanten Vergleichszellen dieses Connectors wurden ausgeführt: 36 PASS, 0 nicht qualifiziert. 2294573 korrekte Messfenster-Belege der bestandenen Zellen wurden unabhängig nachgezählt. Gesamtmatrix: 285/288 PASS, drei nicht qualifizierte Zellen. Die Rohversuche bleiben erhalten. Die ursprüngliche Bedingung zur Rückkehr von Speicher und Deskriptoren auf den Ausgangswert ist noch nicht vollständig belegt; die Aufgabe bleibt offen. Der geprüfte Vergleichsbericht und die bereinigten Originalbelege sind ausdrücklich als INCOMPLETE veröffentlicht.
 
 **Veröffentlichter Vergleich:** [Deutscher Bericht](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE.de.md), [JSON](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE.json), [CSV](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE.csv), [Originalbelege und Offlineprüfung](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/COMPARISON-288-H1-H2C-INCOMPLETE-EVIDENCE.tar.gz) und [SHA-256-Prüfsummen](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.1.0/SHA256SUMS-COMPARISON-288). Das Archiv erhält nicht erfolgreiche Zellen und frühere Versuche; die übrigen Abnahmebedingungen bleiben offen.
 

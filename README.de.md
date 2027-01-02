@@ -23,31 +23,17 @@ Vor der Wiederverwendung alter Einstellungen [Migration](docs/migration.de.md) l
 
 ## Connector-Status
 
-Die vier Produktintegrationen laufen im jeweiligen Hostprozess. Die ausgewählten
-Referenzkonfigurationen bestanden am 2026-12-29 die Hostabnahme: je sechs
-600-Sekunden-Profile Safe/Strict/Off mit und ohne CRS PL1 sowie getrennte
-Leistungsgates mit 128 aktiven Transfers. Die 24 ausgewählten Profile umfassen
-1454400 Anfragen ohne falsche Allow-/Deny-Entscheidungen oder unerwartete 5xx.
-[ADR-006](docs/decisions/ADR-006-production-readiness-criteria.de.md) bleibt der
-Abnahmevertrag für jedes Deployment-Tupel. Für den kanonischen ausgewählten Kern
-liegt zu den aktuellen Quellen kein Lauf vor; das führt der
-[Readiness-Bericht](reports/current/readiness.de.md) getrennt.
+Prüfdatum: `2027-01-02` UTC. Gemeinsame Laufkennung: `release20270102-core-v3`. Tatsächlich getesteter Native-Kandidat: `9b5f0d7b1fc70017435d1dcd0d9cba38f02c0a97`; Framework `6ffbd93728e301853f4b022a1002d1933d8c590c`; MRTS `488e75388d917615feecab91650c3278b9c78b1e`. Der aktuelle Checkout hat dieselben `common/`- und `connectors/`-Bäume. Dokumentation außerhalb dieser Bäume benennt den Lauf nicht um.
 
-Die finalen lighttpd-Laufzeiteingaben sind der Core-Patch aus Native `b960f096`
-und die über [PR #340](https://github.com/Easton97-Jens/ModSecurity-test-Framework/pull/340)
-als `8620f918` integrierten Framework-Änderungen. Der
-[Änderungsnachweis](reports/audits/change-records/CR-20261229-lighttpd-header-order.de.md)
-dokumentiert vollständige H1-/H2-/TLS-, P2-, Dauer- und Leistungsbelege. Vorhandene
-Apache-/NGINX- und [HAProxy-Nachweise](reports/audits/change-records/CR-20261229-native-todo-phase4-observations.de.md)
-behalten ihre tatsächlichen Laufidentitäten; unveränderte Implementierungseingaben
-sind über Inhaltsgleichheit gebunden. Dokumentations- und Pinupdates benennen
-frühere Läufe nicht um.
+Alle vier nativen Integrationen bestehen den aktuellen ausgewählten H1-Kern und dessen vollständige Artefaktprüfung. Der [Readinessbericht](reports/current/readiness.de.md) trennt diese Abnahme vom erweiterten Katalog und nennt die aktuelle Quellbindung. Die weitergehenden Deployment-Kriterien in [ADR-006](docs/decisions/ADR-006-production-readiness-criteria.de.md) bleiben separat; diese abgegrenzten Läufe behaupten keine vollständige Erfüllung von R1 bis R8.
 
-Die [Versionslockdatei](ci/tooling/project-versions.lock.json) wählt das Framework.
-Prüfungen der exakt ausgewählten Revision sowie Quelllock und Abnahmeanhänge des
-Releases verwenden. CI-/Buildergebnisse ersetzen keine Hostnachweise; beliebige
-weitere Filter, Konfigurationen und beobachtete 10000-Parallelität werden durch
-die aufgezeichneten Referenzprofile nicht abgedeckt.
+Die getrennte Lastabnahme besteht 24/24 Profile, je 600 echte Sekunden mit 10000 ständig erneuerten Client-Slots, insgesamt 6526860 korrekte Messfenster-Anfragen. Sie behält Native `3670f849d775b8f8b73074aa295b15ba2c86966c` / Framework `f4437881f8b539a1892f92154a00518d5ae35d65` als tatsächliches Last-Tupel. Zehn Sekunden absichtliche Backendverzögerung sind in P95/P99 enthalten. Die Werte enthalten die Backendverzögerung; sie messen weder die reine Connector-Latenz noch den Maximaldurchsatz. Die historische Vergleichsmatrix bleibt 285/288 PASS / INCOMPLETE; Rückkehr zu Kaltstart-RSS/Deskriptoren bleibt separat ausgewiesen.
+
+Die sieben zusätzlichen Funktionsberichte umfassen 82 logische Kontrollen: begrenzte H1/H2- und NGINX-/HAProxy-H3-Kontrollen, lighttpd-H2c sowie 37 HAProxy-Request-Spool-Kontrollen mit erlaubten Bodys bis zu den tatsächlich geprüften 2 MiB bei `tune.bufsize=65536`. Das ist keine universelle Request-Body-Grenze oder vollständige H2/H3-Lastabnahme. Frühere TLS- und Leistungsläufe bleiben an ihre historischen Tupel gebunden.
+
+Advisory und Rohbelege bleiben privat. Die veröffentlichten Zusammenfassungen erlauben keine vollständige öffentliche Nachzählung der Rohdaten. v0.1.0 bleibt unverändert. Kein Capability-Manifest wird durch diese Dokumentation hochgestuft; der revisionsgebundene Bericht promotet nur tatsächlich belegte Flags in seiner wegwerfbaren Ansicht.
+
+[Abnahmezusammenfassung](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.2.0/QUALIFICATION.de.md) · [Lastzusammenfassung](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.2.0/LOADTEST-10000-600s.de.md) · [SOURCE-LOCK.json](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.2.0/SOURCE-LOCK.json) · [SHA256SUMS](https://github.com/Easton97-Jens/ModSecurity-native-c-cpp/releases/download/v0.2.0/SHA256SUMS)
 
 **Auf dieser Seite:** [Übersicht](#status-overview) · [Vergleich](#status-comparison) ·
 [Apache](#status-apache) · [NGINX](#status-nginx) · [HAProxy](#status-haproxy) ·
@@ -57,10 +43,10 @@ die aufgezeichneten Referenzprofile nicht abgedeckt.
 
 | Profil | Native Integration | Vorhandener Weg | Abgenommener Umfang / Deployment-Prüfung |
 | --- | --- | --- | --- |
-| `apache` | HTTPD-Modul | Request-/Response-Phasen über die Apache-Filterkette | Sechs Dauerprofile und beide Leistungsgates; Ziel-ABI/TLS-Konfiguration prüfen |
-| `nginx` | NGINX-HTTP-Modul | Request-/Response-Phasen mit passendem Host-/Modulbuild | Sechs Dauerprofile und beide Leistungsgates; Ziel-ABI/TLS-Konfiguration prüfen |
-| `haproxy-htx` | In HAProxy einkompilierter Filter | Native HTX-Phasen und Late-Response-Behandlung | Request-Spool- und H2/H3-Kontrollen, sechs Dauerprofile und Leistungsgates |
-| `lighttpd-patched` | Modul mit gepatchtem Core | Native Stream-Hooks und gemeinsame Runtime | Vollständiges H1/H2/TLS, präventives P2, sechs Dauerprofile und Leistungsgates |
+| `apache` | HTTPD-Modul | Request-/Response-Phasen über die Apache-Filterkette | Aktueller ausgewählter H1-Kern und sechs Dauerprofile; Ziel-ABI/TLS-Konfiguration prüfen |
+| `nginx` | NGINX-HTTP-Modul | Request-/Response-Phasen mit passendem Host-/Modulbuild | Aktueller ausgewählter H1-Kern und sechs Dauerprofile; Ziel-ABI/TLS-Konfiguration prüfen |
+| `haproxy-htx` | In HAProxy einkompilierter Filter | Native HTX-Phasen und Late-Response-Behandlung | Aktueller ausgewählter H1-Kern, sechs Dauerprofile und begrenzte Request-Spool-/H2/H3-Kontrollen |
+| `lighttpd-patched` | Modul mit gepatchtem Core | Native Stream-Hooks und gemeinsame Runtime | Aktueller ausgewählter H1-Kern, sechs Dauerprofile und begrenzte H2c-Kontrollen; passender gepatchter Core/Modul |
 
 <a id="was-jeder-connector-kann"></a>
 
@@ -169,9 +155,9 @@ ein allgemeiner Höchstwert wird hier nicht behauptet.
 | Natives C/C++-Produkt und kompatibler Framework-Pin | Integriert; Auswahl über die Versionslockdatei |
 | Einzelne Connectoren ohne internen Builder bauen | In den vier manuellen Compiler-Guides dokumentiert |
 | Aktuelle Master-CI und commitgenaues Automatic-Analysis-Gate | Ausgewählte Revision prüfen; der Release verlangt beide Gates für seinen exakten Master |
-| Ausgewählte Vier-Host-Funktions-/Protokoll-/CRS-Abnahme | Aufgezeichnete Referenzprofile bestanden; quell-/profil-/laufbezogene Nachweise erhalten |
-| Durchsatz-, Latenz-, RAM- und zehnminütige Stabilitätsziele | Alle ausgewählten Hostprofile und getrennten Leistungsgates bestanden |
-| Produktivdeployment | Exaktes veröffentlichtes Quelltupel und abgenommene Konfiguration verwenden; geänderte Tupel brauchen eigene Abnahme |
+| Ausgewählte Vier-Host-Funktions-/Protokoll-/CRS-Abnahme | Aktueller ausgewählter H1-Kern und 24 CRS-/No-CRS-Dauerprofile bestanden; begrenzte Protokollkontrollen bleiben getrennt |
+| Aktuelle Last mit 10000 Slots und 600 Sekunden | 24/24 Profile bestanden; Latenz einschließlich Verzögerung, Leistungsvergleich und Kaltstart-Ressourcenrückkehr behalten ihren eigenen Umfang |
+| Produktivdeployment | Tatsächliche ABI-, TLS- und Regelkonfiguration prüfen; diese abgegrenzten Ergebnisse behaupten keine vollständige ADR-006-Erfüllung |
 
 <a id="native-integration-auswählen"></a>
 
