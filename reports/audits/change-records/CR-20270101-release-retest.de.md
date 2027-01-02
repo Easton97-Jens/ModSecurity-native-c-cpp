@@ -22,6 +22,8 @@ Alle vier Connectoren: sechs unabhängig geprüfte Profile mit je 600 echten Sek
 
 Nur Dokumentation und Nachweiszuordnung ändern sich. Alle acht TODO-Seiten verwenden den gemeinsamen Readinessbericht für den Kernstatus, dokumentieren die gepflegten Make-Ziele und trennen aktuelle Lastdaten von historischen Versuchen. Die TODO-Änderungen werden vor der kanonischen Quellenfixierung abgeschlossen. Nachfolgende Readiness-/Kernberichte ändern `common/` und `connectors/` nicht mehr.
 
+Der erste CI-Lauf verlangte zusätzlich die lesbare Statusform `NOT EXECUTED`. Die Readinessberichte nennen jetzt beide gültigen Schreibweisen `NOT EXECUTED` und `NOT_EXECUTED` und ordnen sie ausdrücklich nicht ausgeführten Fällen zu. Die bestehende Prüfregel, die Auswahl, die Ergebnisse und die Produktquellen bleiben unverändert.
+
 ## Geänderte Dateien
 
 - `README.de.md`
@@ -45,7 +47,7 @@ Nur Dokumentation und Nachweiszuordnung ändern sich. Alle acht TODO-Seiten verw
 
 ## Ausgeführte Befehle
 
-Der 18-Dateien-Kandidat bestand auf Linux `git diff --check`, `ci/tools/new-change-record.py check`, `make check-bilingual-docs check-doc-links`, `ci/tools/check-readiness-evidence.py`, `make check-no-crs-doc-consistency` und den vollständig redigierten Scan des Dokumentationspakets mit Gitleaks 8.30.1, jeweils mit Exit 0. Nach Aktualisierung dieses Nachweises wird dasselbe vollständige Prüfpaket vor dem Commit erneut angewendet. Die vier normalen `full-lifecycle-*`-Ziele, ihre vollständigen `evidence-check-*`-Validatoren und beide gemeinsamen Gates sind im Runtime-Evidence-Abschnitt dem tatsächlichen Lauf zugeordnet. Common-Tests einschließlich ASan/UBSan und `make quick-check` des unveränderten Produktcodes bestanden ebenfalls.
+Der 18-Dateien-Kandidat bestand auf Linux `git diff --check`, `ci/tools/new-change-record.py check`, `make check-bilingual-docs check-doc-links`, `ci/tools/check-readiness-evidence.py`, `make check-no-crs-doc-consistency`, `make check-remaining-connectors-claim-policy` und den vollständig redigierten Scan des Dokumentationspakets mit Gitleaks 8.30.1, jeweils mit Exit 0. Nach Aktualisierung dieses Nachweises wird dasselbe vollständige Prüfpaket vor dem Commit erneut angewendet. Die vier normalen `full-lifecycle-*`-Ziele, ihre vollständigen `evidence-check-*`-Validatoren und beide gemeinsamen Gates sind im Runtime-Evidence-Abschnitt dem tatsächlichen Lauf zugeordnet. Common-Tests einschließlich ASan/UBSan und `make quick-check` des unveränderten Produktcodes bestanden ebenfalls.
 
 ## Security-Auswirkung
 

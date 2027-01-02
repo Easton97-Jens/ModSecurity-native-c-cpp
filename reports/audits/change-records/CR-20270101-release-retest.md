@@ -22,6 +22,8 @@ All four connectors: six independently verified profiles, each 600 real seconds 
 
 Only documentation and evidence attribution change. All eight TODO pages use common readiness for core status, document maintained Make targets and separate current load data from historical attempts. TODO changes are completed before freezing canonical sources. Later readiness/core reports do not change `common/` or `connectors/`.
 
+The first CI run additionally required the readable status form `NOT EXECUTED`. The readiness reports now name both valid spellings, `NOT EXECUTED` and `NOT_EXECUTED`, and explicitly associate them with unexecuted cases. The existing check, selection, results and product sources remain unchanged.
+
 ## Changed files
 
 - `README.de.md`
@@ -45,7 +47,7 @@ Only documentation and evidence attribution change. All eight TODO pages use com
 
 ## Commands executed
 
-On Linux, the 18-file candidate passed `git diff --check`, `ci/tools/new-change-record.py check`, `make check-bilingual-docs check-doc-links`, `ci/tools/check-readiness-evidence.py`, `make check-no-crs-doc-consistency` and a fully redacted Gitleaks 8.30.1 scan of the documentation payload, each with exit 0. After updating this record, the same full check set is applied again before committing. The four normal `full-lifecycle-*` targets, complete `evidence-check-*` validators and both joint gates are bound to their actual run under Runtime evidence. Common tests including ASan/UBSan and `make quick-check` of unchanged product code also passed.
+On Linux, the 18-file candidate passed `git diff --check`, `ci/tools/new-change-record.py check`, `make check-bilingual-docs check-doc-links`, `ci/tools/check-readiness-evidence.py`, `make check-no-crs-doc-consistency`, `make check-remaining-connectors-claim-policy` and a fully redacted Gitleaks 8.30.1 scan of the documentation payload, each with exit 0. After updating this record, the same full check set is applied again before committing. The four normal `full-lifecycle-*` targets, complete `evidence-check-*` validators and both joint gates are bound to their actual run under Runtime evidence. Common tests including ASan/UBSan and `make quick-check` of unchanged product code also passed.
 
 ## Security impact
 

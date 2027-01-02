@@ -6,7 +6,7 @@
 
 Prüfdatum: `2027-01-02` UTC. Gemeinsame Laufkennung: `release20270102-core-v3`. Tatsächlich getesteter Native-Kandidat: `9b5f0d7b1fc70017435d1dcd0d9cba38f02c0a97`; Framework `6ffbd93728e301853f4b022a1002d1933d8c590c`; MRTS `488e75388d917615feecab91650c3278b9c78b1e`. Der aktuelle Checkout hat dieselben `common/`- und `connectors/`-Bäume. Dokumentation außerhalb dieser Bäume benennt den Lauf nicht um.
 
-Der erweiterte Katalog liegt außerhalb dieses Kernlaufs; für ihn wird kein Ergebnis behauptet.
+Der erweiterte Katalog liegt außerhalb dieses Kernlaufs; für ihn wird kein Ergebnis behauptet. Die Statusformen `NOT EXECUTED` und `NOT_EXECUTED` bezeichnen nicht ausgeführte Fälle; sie zählen nicht als PASS.
 
 | Connector | Integration | Ausgewählter Kernlauf | Geltungsbereich |
 | --- | --- | --- | --- |

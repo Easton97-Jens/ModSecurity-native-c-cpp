@@ -6,7 +6,7 @@
 
 Checked on `2027-01-02` UTC. Common run ID: `release20270102-core-v3`. Actual tested Native candidate: `9b5f0d7b1fc70017435d1dcd0d9cba38f02c0a97`; Framework `6ffbd93728e301853f4b022a1002d1933d8c590c`; MRTS `488e75388d917615feecab91650c3278b9c78b1e`. The current checkout has the same `common/` and `connectors/` trees. Documentation outside those trees does not rename the run.
 
-The extended catalog is outside this core run; no result is asserted for it.
+The extended catalog is outside this core run; no result is asserted for it. The status forms `NOT EXECUTED` and `NOT_EXECUTED` mean unexecuted cases; they do not count as PASS.
 
 | Connector | Integration | Selected core | Scope |
 | --- | --- | --- | --- |
