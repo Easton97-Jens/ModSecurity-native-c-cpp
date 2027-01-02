@@ -2,76 +2,20 @@
 
 **Sprache:** [English](AI-HANDOFF.md) | Deutsch
 
-## Stand und Ziel
+Prüfdatum: `2027-01-02` UTC. Gemeinsame Laufkennung: `release20270102-core-v3`. Tatsächlich getesteter Native-Kandidat: `9b5f0d7b1fc70017435d1dcd0d9cba38f02c0a97`; Framework `6ffbd93728e301853f4b022a1002d1933d8c590c`; MRTS `488e75388d917615feecab91650c3278b9c78b1e`. Der aktuelle Checkout hat dieselben `common/`- und `connectors/`-Bäume. Dokumentation außerhalb dieser Bäume benennt den Lauf nicht um.
 
-Stand **2026-12-25 UTC** (Claude Code). Ziel: Alle vier nativen Connectoren,
-Apache, NGINX, HAProxy (HTX) und lighttpd, funktionieren und antworten gleich,
-soweit die Server es zulassen. Die Dokumentation sagt, was jeder kann.
+## Geprüfter Stand
 
-- Gemergt: die Korrekturen der C-Prüfung (Parent #595, Framework #314) und die
-  Löschung der eingestellten Connectoren (Parent #602, Framework #316, #318).
-- Gemergt: das gemeinsame Verhalten in Phase 4, HTTP/2 und HTTP/3, dieselbe
-  Sicht der Regeln auf eine Anfrage und die Tabellen in der
-  [README](../README.de.md) (Parent #607).
-- Gemergt: Apache hält den Request-Body zurück, bis Phase 2 entschieden ist
-  (Parent #613).
-- In dieser Änderung: Der ungenutzte Response-Companion ist entfernt. HAProxy
-  prüft alles im eigenen Prozess.
-- Archiv: Der Branch `master_archiv_20261224` in beiden Repositories enthält
-  jede gelöschte Datei.
+Der offizielle Pin-PR #51 ist als `28b1ac0a0e0c90f5c5559b5cff482f3509dc18a9` integriert. Diese Dokumentation ergänzt die erneute Abnahme auf diesem offiziellen Master ohne Produktänderung oder weiteren Submodul-Pin.
 
-Vor dem Weiterarbeiten aktuellen Head, CI- und Sonar-Stand neu lesen. Am
-24.12.2026 hat die Eigentümerseite erlaubt, die Pull Requests dieser Aufgabe in
-beiden Repositories zu mergen, sobald CI und Sonar grün sind.
+Die getrennte Lastabnahme besteht 24/24 Profile, je 600 echte Sekunden mit 10000 ständig erneuerten Client-Slots, insgesamt 6526860 korrekte Messfenster-Anfragen. Sie behält Native `3670f849d775b8f8b73074aa295b15ba2c86966c` / Framework `f4437881f8b539a1892f92154a00518d5ae35d65` als tatsächliches Last-Tupel. Zehn Sekunden absichtliche Backendverzögerung sind in P95/P99 enthalten. Die Werte enthalten die Backendverzögerung; sie messen weder die reine Connector-Latenz noch den Maximaldurchsatz. Die historische Vergleichsmatrix bleibt 285/288 PASS / INCOMPLETE; Rückkehr zu Kaltstart-RSS/Deskriptoren bleibt separat ausgewiesen.
 
-## Relevante Komponenten und erledigte Arbeit
+PASS gilt für den ausgewählten nativen HTTP/1.1-Kern und seine vollständigen Artefaktprüfungen, nicht für den gesamten erweiterten Katalog. Safe protokolliert die späte Phase-4-Regelentscheidung; erste Bytes gehen vor EOS hinaus, ohne vollständiges Zurückhalten der Antwort. Strict, weitere Protokolle, Kompression, Audit und Reload benötigen ihre jeweils eigenen Nachweise. Nicht ausgeführte Fälle bleiben nicht ausgeführt.
 
-- Apache: `connectors/apache/src/msc_filters.c` prüft die Antwort und
-  `msc_request_hold.c` hält den Request-Body zurück;
-  `msc_apache_mapper.c` übergibt den Pfad und die annehmende Adresse.
-- NGINX: `ngx_http_modsecurity_body_filter.c` und
-  `ngx_http_modsecurity_header_filter.c`.
-- HAProxy: `htx-overlay/haproxy_modsecurity_htx_filter.c`.
-- lighttpd: der Core-Patch mit Stream-Hook-Schnittstelle 3 und
-  `module/mod_msconnector.c`.
+## Fortsetzung und Grenzen
 
-Was der Client sieht, steht in
-[phase4-response-result.de.md](phase4-response-result.de.md), die Protokolle in
-[protocol-parity.de.md](protocol-parity.de.md) und die Sicht der Regeln in
-[connectors/README.de.md](connectors/README.de.md#was-die-regeln-sehen). Die
-Ergebnisse stehen in
-[CR-20261225-connector-parity](../reports/audits/change-records/CR-20261225-connector-parity.de.md).
+Finale Dokumentationsprüfungen, PR-CI, autorisierte reguläre Integration und die genaue finale Master-CI vor dem bedingt freigegebenen Release prüfen. Der Release darf nur nach erfolgreichem Abschluss veröffentlicht werden. Frühere freigegebene Läufe nicht umbenennen; Produktbaumgleichheit in der finalen Quellbindung festhalten.
 
-## Entscheidungen, verworfene Ansätze und offene Arbeiten
+Advisory und Rohbelege bleiben privat. Die veröffentlichten Zusammenfassungen erlauben keine vollständige öffentliche Nachzählung der Rohdaten. v0.1.0 bleibt unverändert. Kein Capability-Manifest wird durch diese Dokumentation hochgestuft; der revisionsgebundene Bericht promotet nur tatsächlich belegte Flags in seiner wegwerfbaren Ansicht.
 
-- Entscheidung der Eigentümerseite vom 31.12.2026: Kein Connector hält eine
-  Antwort für Phase 4 zurück. Alle Hosts folgen den Pull Requests #464–#466 von
-  ModSecurity-nginx; das größere JSONL-Ereignisprotokoll bleibt vorerst. Das
-  ersetzt die Entscheidung vom 24.12.2026, bis 64 KiB zurückzuhalten. HTTP/2 und
-  HTTP/3 sind gewünscht, wo der Server sie anbietet.
-- Der Ausgabefilter von Apache bleibt vor `mod_headers`. Hinter `mod_deflate`
-  würde Phase 4 komprimierte Bodys prüfen.
-- Fünf Protokoll-Flags von NGINX bleiben `not_implemented`, obwohl der Live-Test
-  erfolgreich war. Ein positiver Wert verlangt einen Runner im Framework.
-- Die Branches `ModSecurity-conectoren`, `master2`, `rust` und
-  `codex/rust-migration-20261222` nicht ändern.
-- Von der Eigentümerseite für spätere Pull Requests freigegeben, jeweils mit
-  Nachweis, dass nichts die Dateien braucht: `connectors/_template`, die
-  Go-Werkzeugdateien, ungenutzte Common-Quellen und eine kürzere
-  `.gitleaksignore`. Seit dem 2026-12-25 auch die veralteten Produktangaben in
-  `.codex/context/`; die Regeln in diesen Dateien bleiben unverändert.
-
-## Start-, Build- und Testbefehle aus dem Repository
-
-Aktuelle `AGENTS.md`, die verlinkten Richtlinien, das Root-`Makefile` und das
-gepinnte Framework verwenden. Relevante Prüfungen: `make quick-check`,
-`common/tests/run-unit-tests.sh`, `make check-bilingual-docs`,
-`make check-doc-links`, `ci/tools/new-change-record.py check` mit dem
-Framework im `PYTHONPATH` und `git diff --check`.
-
-## Nächste Schritte
-
-1. Die freigegebenen Löschungen liefern, zuerst die Verweise im Framework.
-2. Die Zweige für den früheren Connector aus den Framework-Tests entfernen.
-3. Den optionalen HTTP/2-Abnahmelauf für HAProxy im Framework reparieren.
-4. Die kanonischen Nachweisläufe für alle vier Server ausführen.
+[Aktueller Readinessbericht](../reports/current/readiness.de.md)

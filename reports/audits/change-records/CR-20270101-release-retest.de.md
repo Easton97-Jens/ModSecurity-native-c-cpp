@@ -4,11 +4,11 @@
 
 ## Identität
 
-| Field | Value |
+| Feld | Wert |
 | --- | --- |
 | Change-ID | CR-20270101-release-retest |
-| Datum (UTC) | 2027-01-01 |
-| Basis-Revision | `23cefe04bb322f897a6f59560592b4bf9c3acfb7` |
+| Datum (UTC) | 2027-01-02 |
+| Basis-Revision | `28b1ac0a0e0c90f5c5559b5cff482f3509dc18a9` |
 
 ## Motivation und Problemstellung
 
@@ -24,6 +24,8 @@ Nur Dokumentation und Nachweiszuordnung ändern sich. Alle acht TODO-Seiten verw
 
 ## Geänderte Dateien
 
+- `README.de.md`
+- `README.md`
 - `connectors/apache/TODO.de.md`
 - `connectors/apache/TODO.md`
 - `connectors/haproxy/TODO.de.md`
@@ -32,12 +34,18 @@ Nur Dokumentation und Nachweiszuordnung ändern sich. Alle acht TODO-Seiten verw
 - `connectors/lighttpd/TODO.md`
 - `connectors/nginx/TODO.de.md`
 - `connectors/nginx/TODO.md`
+- `docs/AI-HANDOFF.de.md`
+- `docs/AI-HANDOFF.md`
 - `reports/audits/change-records/CR-20270101-release-retest.de.md`
 - `reports/audits/change-records/CR-20270101-release-retest.md`
+- `reports/current/core-completion.de.md`
+- `reports/current/core-completion.md`
+- `reports/current/readiness.de.md`
+- `reports/current/readiness.md`
 
 ## Ausgeführte Befehle
 
-`make check-bilingual-docs` und `make check-doc-links` bestanden bereits für die vorläufigen acht Methodenänderungen auf Linux. `ci/tools/new-change-record.py create --name release-retest --base-revision 23cefe04bb322f897a6f59560592b4bf9c3acfb7` erstellte dieses Paar. Die Common-Tests und `make quick-check` des eingefrorenen Last-Tupels bestanden. Finale Kandidatenprüfungen und CI werden vor Integration gesondert abgeschlossen; vorläufige Prüfungen werden nicht als finale umbenannt.
+Der 18-Dateien-Kandidat bestand auf Linux `git diff --check`, `ci/tools/new-change-record.py check`, `make check-bilingual-docs check-doc-links`, `ci/tools/check-readiness-evidence.py`, `make check-no-crs-doc-consistency` und den vollständig redigierten Scan des Dokumentationspakets mit Gitleaks 8.30.1, jeweils mit Exit 0. Nach Aktualisierung dieses Nachweises wird dasselbe vollständige Prüfpaket vor dem Commit erneut angewendet. Die vier normalen `full-lifecycle-*`-Ziele, ihre vollständigen `evidence-check-*`-Validatoren und beide gemeinsamen Gates sind im Runtime-Evidence-Abschnitt dem tatsächlichen Lauf zugeordnet. Common-Tests einschließlich ASan/UBSan und `make quick-check` des unveränderten Produktcodes bestanden ebenfalls.
 
 ## Security-Auswirkung
 
@@ -47,7 +55,7 @@ Keine Änderung an Produktcode, Regeln, Prüfkriterien, Berechtigungen oder Gehe
 
 24/24 aktuelle Dauerprofile bestehen mit insgesamt 6526860 korrekten Messfenster-Anfragen, ohne Anfragefehler, unerwartete 5xx, OOM oder Workerwechsel. Tatsächliches Last-Tupel: Native `3670f849d775b8f8b73074aa295b15ba2c86966c`, Framework `f4437881f8b539a1892f92154a00518d5ae35d65`. Fünf frühere erfolglose/abgebrochene Versuche bleiben unqualifiziert, einschließlich drei OOM des damaligen Beleglesers. Dessen private Streaming-Korrektur erhält die Auswahlregeln; kein Produktfehler wurde daraus abgeleitet. Sieben getrennte Berichte enthalten zusätzlich 82 bestandene logische Funktionskontrollen mit ihrem jeweiligen Quellen-Tupel.
 
-Der frische gemeinsame kanonische Lauf dieses fertigen TODO-Kandidaten steht noch aus. Der aktuelle Readiness-Stempel bleibt `status=none`; es wird noch keine aktuelle Kern-Promotion behauptet.
+Der frische gemeinsame Lauf `release20270102-core-v3` besteht die vier ausgewählten nativen H1-Profile, jede vollständige Artefaktprüfung desselben Laufs, `make check-four-native-core-completion` und `make capabilities-all-connectors-evidence`. Getesteter Native-Kandidat: `9b5f0d7b1fc70017435d1dcd0d9cba38f02c0a97`. Nicht ausgeführte erweiterte Fälle bleiben nicht ausgeführt.
 
 ## Bekannte Einschränkungen
 
@@ -59,8 +67,8 @@ Keine pauschale Produktionsfreigabe beliebiger Host-/Modul-/TLS-/Regel-Konfigura
 
 ## Nicht ausgeführte Prüfungen mit Begründung
 
-Keine neue tiefe Sicherheitsprüfung entsprechend der Benutzervorgabe. Keine Wiederholung der gesamten historischen 288-Zellen-Vergleichsmatrix und keine stillschweigende Erledigung ihrer drei unqualifizierten Zellen. Keine vollständige H2/H3-Lastabnahme. Finale aktuelle PR-/Master-CI und Veröffentlichung stehen bis zu ihrem tatsächlichen Abschluss aus.
+Keine neue tiefe Sicherheitsprüfung entsprechend der Benutzervorgabe. Keine Wiederholung der gesamten historischen 288-Zellen-Vergleichsmatrix und keine stillschweigende Erledigung ihrer drei unqualifizierten Zellen. Keine vollständige H2/H3-Lastabnahme. PR-/Master-CI einschließlich des exakten Sonar-Master-Gates wird separat für den jeweiligen GitHub-Commit nachgewiesen; dieser Nachweis behauptet keinen künftigen Ausgang.
 
 ## Finaler Diff- und Review-Status
 
-Aufgabeneigener Dokumentationsstand auf Basis des regulär integrierten Pin-PR #48. Framework- und MRTS-Pins bleiben unverändert. Kein Master-Direktpush, Force-Push oder Gate-Bypass. Finale Diff-/Sprachprüfung, Geheimnisscan und konkrete PR-/Merge-Fakten werden vor Auslieferung aktualisiert; dieser Nachweis erfindet keine künftige Freigabe.
+18 aufgabeneigene EN/DE-Dokumentationsdateien auf Basis des separat geprüften offiziellen Pin-Masters; keine Änderung an Produktcode oder Framework-/MRTS-Pins. Die acht TODO-Dateien wurden vor dem gemeinsamen Kernlauf eingefroren. Nachfolgende Readiness-, Kern-, README-, Übergabe- und Nachweisänderungen liegen außerhalb von `common/` und `connectors/`. Finale CI-, Merge- und Release-Fakten bleiben revisionsgebunden auf GitHub und in der veröffentlichten Quellbindung nachprüfbar. Kein Master-Direktpush, Force-Push oder Gate-Bypass.

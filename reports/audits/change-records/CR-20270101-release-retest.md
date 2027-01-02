@@ -7,8 +7,8 @@
 | Field | Value |
 | --- | --- |
 | Change ID | CR-20270101-release-retest |
-| Date (UTC) | 2027-01-01 |
-| Base revision | `23cefe04bb322f897a6f59560592b4bf9c3acfb7` |
+| Date (UTC) | 2027-01-02 |
+| Base revision | `28b1ac0a0e0c90f5c5559b5cff482f3509dc18a9` |
 
 ## Motivation and problem statement
 
@@ -24,6 +24,8 @@ Only documentation and evidence attribution change. All eight TODO pages use com
 
 ## Changed files
 
+- `README.de.md`
+- `README.md`
 - `connectors/apache/TODO.de.md`
 - `connectors/apache/TODO.md`
 - `connectors/haproxy/TODO.de.md`
@@ -32,12 +34,18 @@ Only documentation and evidence attribution change. All eight TODO pages use com
 - `connectors/lighttpd/TODO.md`
 - `connectors/nginx/TODO.de.md`
 - `connectors/nginx/TODO.md`
+- `docs/AI-HANDOFF.de.md`
+- `docs/AI-HANDOFF.md`
 - `reports/audits/change-records/CR-20270101-release-retest.de.md`
 - `reports/audits/change-records/CR-20270101-release-retest.md`
+- `reports/current/core-completion.de.md`
+- `reports/current/core-completion.md`
+- `reports/current/readiness.de.md`
+- `reports/current/readiness.md`
 
 ## Commands executed
 
-`make check-bilingual-docs` and `make check-doc-links` already passed for the preliminary eight method updates on Linux. `ci/tools/new-change-record.py create --name release-retest --base-revision 23cefe04bb322f897a6f59560592b4bf9c3acfb7` created this pair. Common tests and `make quick-check` of the frozen load tuple passed. Final candidate checks and CI are completed separately before integration; preliminary checks are not relabelled as final.
+On Linux, the 18-file candidate passed `git diff --check`, `ci/tools/new-change-record.py check`, `make check-bilingual-docs check-doc-links`, `ci/tools/check-readiness-evidence.py`, `make check-no-crs-doc-consistency` and a fully redacted Gitleaks 8.30.1 scan of the documentation payload, each with exit 0. After updating this record, the same full check set is applied again before committing. The four normal `full-lifecycle-*` targets, complete `evidence-check-*` validators and both joint gates are bound to their actual run under Runtime evidence. Common tests including ASan/UBSan and `make quick-check` of unchanged product code also passed.
 
 ## Security impact
 
@@ -47,7 +55,7 @@ No product code, rules, qualification predicates, permissions or secrets change.
 
 24/24 current duration profiles pass with 6526860 correct measured requests and no request errors, unexpected 5xx, OOM or worker changes. Actual load tuple: Native `3670f849d775b8f8b73074aa295b15ba2c86966c`, Framework `f4437881f8b539a1892f92154a00518d5ae35d65`. Five earlier unsuccessful/aborted attempts remain unqualified, including three OOM of the earlier proof reader. Its private streaming correction preserves selection predicates; no product defect was inferred. Seven separate reports contain another 82 passing logical functional controls, each with its actual source tuple.
 
-The fresh common canonical run of this finished TODO candidate has not run yet. The current readiness stamp remains `status=none`; no current selected-core promotion is claimed yet.
+Fresh common run `release20270102-core-v3` passes the four selected native H1 profiles, every complete same-run artifact validation, `make check-four-native-core-completion` and `make capabilities-all-connectors-evidence`. Tested Native candidate: `9b5f0d7b1fc70017435d1dcd0d9cba38f02c0a97`. Unexecuted extended cases stay unexecuted.
 
 ## Known limitations
 
@@ -59,8 +67,8 @@ No blanket production approval of arbitrary host/module/TLS/rule configurations.
 
 ## Checks not run and rationale
 
-No new deep security audit, as requested by the user. No repetition of the entire historical 288-cell comparison matrix or implied completion of its three unqualified cells. No complete H2/H3 load acceptance. Final current PR/master CI and publication remain pending until actually completed.
+No new deep security audit, as requested by the user. No repetition of the entire historical 288-cell comparison matrix or implied completion of its three unqualified cells. No complete H2/H3 load acceptance. PR/master CI, including the exact Sonar master gate, is evidenced separately for each GitHub commit; this record claims no future outcome.
 
 ## Final diff and review status
 
-Task-owned documentation based on regularly integrated pin PR #48. Framework and MRTS pins stay unchanged. No direct master push, force-push or gate bypass. Final diff/language review, secret scan and concrete PR/merge facts are updated before delivery; this record invents no future authorization.
+18 task-owned EN/DE documentation files based on the separately verified official pin master; no product-code or Framework/MRTS pin change. The eight TODO files were frozen before the joint core run. Later readiness, core, README, handoff and Change Record updates remain outside `common/` and `connectors/`. Final CI, merge and release facts remain revision-bound on GitHub and in the published source lock. No direct master push, force-push or gate bypass.
